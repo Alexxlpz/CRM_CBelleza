@@ -374,7 +374,7 @@
                         </ol>
                         <ol class="pin-legend">
                             <li><b>4</b><span><strong>Hora.</strong> Huecos de 30 minutos, separados en mañana y tarde.</span></li>
-                            <li><b>5</b><span><strong>«Solicitar cita»</strong> la deja como solicitud. Si el centro acepta automáticamente, el botón dice <strong>«Reservar cita»</strong> y queda confirmada al momento.</span></li>
+                            <li><b>5</b><span><strong>«Solicitar cita»</strong> la deja como solicitud. Si el centro acepta automáticamente, el botón dice <strong>«Reservar cita»</strong> y queda confirmada al momento. La primera vez en cada centro sale una casilla opcional para dejar que guarde tu ficha técnica (alergias, tipo de piel…); no se vuelve a preguntar.</span></li>
                         </ol>
                     </div>
 
@@ -426,7 +426,7 @@
                     <li><span>Volver a reservar lo mismo</span><span>En el historial, «Volver a reservar» abre la reserva con ese tratamiento elegido.</span></li>
                     <li><span>Valorar una cita</span><span>De 1 a 5 ★ y un comentario, durante 90 días. Tras una cita sale una vez «¿Qué tal tu cita?» en «Mis reservas», el buscador o la portada (nunca mientras reservas); tocar una estrella abre la valoración.</span></li>
                     <li><span>Ver mis puntos</span><span>Tarjeta «Mis puntos»: cuántos llevas y cuántos faltan para la recompensa.</span></li>
-                    <li><span>Mis datos y Google Calendar</span><span>«Mi Perfil»: datos, contraseña (pide la actual) e interruptor «Ver mis citas en Google Calendar».</span></li>
+                    <li><span>Mis datos y Google Calendar</span><span>«Mi Perfil»: datos, contraseña (pide la actual) e interruptor «Ver mis citas en Google Calendar». «Tu ficha en los centros» dice a qué centros has dejado guardar tu ficha técnica; para retirarlo o borrar esos datos se habla con el centro.</span></li>
                 </ul>
 
                 <div class="diagram-title">Preguntas que suelen surgir</div>
@@ -566,7 +566,8 @@
                             <li>Buscador y resumen (total, fichas al día, pendientes, citas). «Registrado» = el cliente tiene cuenta.</li>
                             <li>«Nuevo Cliente» da de alta a alguien a mano (también desde «Nueva cita»). Si alguien de la cartera ya tiene ese teléfono o correo, avisa y deja elegir entre abrir su ficha o darlo de alta igualmente. Quien borra su cuenta deja de tener ficha: sus citas pasadas salen como «Cliente eliminado».</li>
                             <li><strong>«Editar datos»</strong> en la ficha corrige el nombre, el teléfono y el correo de un cliente que dio de alta el centro y aún no tiene cuenta. Quien tiene cuenta los cambia desde su perfil.</li>
-                            <li>La <strong>ficha</strong> tiene el historial (con filtro y buscador sin tildes), la ficha técnica y los avisos.</li>
+                            <li>La <strong>ficha</strong> tiene el historial (con filtro y buscador sin tildes), la ficha técnica y los avisos. Solo mirarla no guarda nada: la ficha técnica se crea al pulsar «Guardar».</li>
+                            <li><strong>Consentimiento:</strong> la ficha técnica puede llevar datos de salud. Si una clienta con cuenta no lo dio al reservar, sale la casilla «La clienta ha dado su consentimiento» y sin marcarla no se guarda nada escrito. Las clientas dadas de alta por el centro lo dan en el propio centro y no llevan casilla.</li>
                             <li>Arriba de la ficha, un <strong>resumen</strong>: visitas (citas completadas), gasto total (lo cobrado en ellas más sus compras; solo lo ve el dueño, el resto del equipo ve «*****,** €»), última visita y el tratamiento que más repite. <strong>«Darle cita»</strong> abre «Nueva cita» de la agenda con ese cliente ya elegido.</li>
                             <li><strong>Vender producto:</strong> eliges el producto escaneando su código de barras con la cámara («Escanear»), con un lector USB o buscándolo por su nombre, pones la cantidad (1 a 99) y ves el stock antes y después. Nunca se vende más de lo que hay; «Anular» devuelve las unidades.</li>
                             <li><strong>Tarjeta de puntos:</strong> si el centro la tiene, la ficha enseña los puntos y el botón para canjear la recompensa.</li>
@@ -641,6 +642,7 @@
                     <ul>
                         <li>El <strong>dueño</strong> es quien dio de alta el centro. Puede ceder el centro a otra persona del equipo.</li>
                         <li><strong>Administración</strong> (el correo de <code>CRM_ADMIN_EMAIL</code>) no entra en los centros: solo revisa y publica los nuevos.</li>
+                        <li>El dueño acepta el <strong>contrato de encargo</strong> (<code>/encargo</code>) al dar de alta el centro. En los centros de antes sale un aviso en su panel, «Falta aceptar el contrato de encargo», con el botón para aceptarlo.</li>
                         <li>Un centro nuevo <strong>nace oculto</strong> y sale en el buscador cuando administración lo publica.</li>
                     </ul>
                 </div>

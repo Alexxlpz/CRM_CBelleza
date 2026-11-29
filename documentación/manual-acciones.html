@@ -256,6 +256,14 @@
                                 <td>✅ Permitido</td>
                             </tr>
                             <tr>
+                                <td><code>/encargo</code></td>
+                                <td><span class="http-get">GET</span></td>
+                                <td>Contrato de encargo del tratamiento (art. 28 RGPD), enlazado desde los términos, la privacidad y el alta de centro</td>
+                                <td>✅ Permitido</td>
+                                <td>✅ Permitido</td>
+                                <td>✅ Permitido</td>
+                            </tr>
+                            <tr>
                                 <td><code>/contact, /register-center</code></td>
                                 <td><span class="http-get">GET</span> <span class="http-post">POST</span></td>
                                 <td>Formulario de contacto y solicitud de alta de centro (también /contacto, /alta-centro)</td>
@@ -755,6 +763,14 @@
                                 <td>👑 Solo el dueño</td>
                             </tr>
                             <tr>
+                                <td><code>/worker/center/dpa</code></td>
+                                <td><span class="http-post">POST</span></td>
+                                <td>Aceptar el contrato de encargo desde el aviso del panel (centros anteriores a él o con una versión nueva)</td>
+                                <td>❌ Login</td>
+                                <td>❌ Bloqueado</td>
+                                <td>👑 Solo el dueño</td>
+                            </tr>
+                            <tr>
                                 <td><code>/worker/google-calendar/connect | disconnect, /callback</code></td>
                                 <td><span class="http-get">GET</span> <span class="http-post">POST</span></td>
                                 <td>Activar o desactivar Google Calendar</td>
@@ -1236,7 +1252,7 @@
                         <li><strong><code>GET /worker/clients</code>:</strong> cartera del centro con buscador (<code>?search=</code>) y resumen. <code>GET /worker/clients/search</code> devuelve JSON para el buscador de «Nueva cita».</li>
                         <li><strong><code>POST /worker/clients/create</code>:</strong> alta manual (<code>name</code>, <code>phone</code>, <code>email</code>, <code>initialNotes</code>, <code>confirmDuplicate</code>). Siempre crea un cliente nuevo: el teléfono se guarda con el formato del registro (prefijo del país del centro) y el correo tiene que ser válido. Si alguien de la cartera del centro ya tiene ese teléfono o correo, no da de alta a nadie y vuelve a «Clientes» con el aviso «Abrir su ficha» / «Dar de alta igualmente» (este reenvía con <code>confirmDuplicate=true</code>); desde «Nueva cita» pide elegirlo en el buscador. Si el correo ya es de otra cuenta, el cliente se guarda sin él. Sin correo recibe uno interno <code>cliente_&lt;teléfono&gt;@cbelleza.local</code>, que la ficha no enseña.</li>
                         <li><strong><code>POST /worker/clients/{clientId}/contact</code>:</strong> «Editar datos» de la ficha (todo el equipo). Corrige <code>name</code>, <code>phone</code> y <code>email</code> solo de un cliente creado por el centro: sin contraseña ni Google, sin borrar y sin ficha ni citas en otro centro (<code>ClientCardService.canEditContact</code>). Correo vacío = uno interno; si el correo ya es de otra cuenta, se guarda el resto y se avisa.</li>
-                        <li><strong><code>/worker/clients/{clientId}</code></strong> y <strong><code>POST /{clientId}/card</code>:</strong> ver y guardar la ficha técnica (valores en JSON en <code>client_cards.data_json</code>). La ficha incluye el historial de citas (las 6 últimas y «Ver las N citas»; con filtro por tratamiento y buscador en notas y resúmenes, en el navegador, que buscan en todas), las ventas (el total en euros solo para el dueño) y la tarjeta de puntos.</li>
+                        <li><strong><code>/worker/clients/{clientId}</code></strong> y <strong><code>POST /{clientId}/card</code>:</strong> ver y guardar la ficha técnica (valores en JSON en <code>client_cards.data_json</code>; una por centro y cliente, y solo se crea al guardar). Con una clienta con cuenta que aún no ha dado su consentimiento, el formulario lleva la casilla <code>healthConsent</code> «La clienta ha dado su consentimiento»: sin ella no se guarda nada escrito (lo frenan el navegador y el servidor) y al marcarla se apunta quién y cuándo. La clienta también lo da al reservar por primera vez en el centro (casilla opcional <code>healthConsent</code> de la reserva); las clientas sin cuenta no lo necesitan. La ficha incluye el historial de citas (las 6 últimas y «Ver las N citas»; con filtro por tratamiento y buscador en notas y resúmenes, en el navegador, que buscan en todas), las ventas (el total en euros solo para el dueño) y la tarjeta de puntos.</li>
                         <li><strong><code>/worker/clients/template</code>:</strong> campos de la ficha del centro (<code>text</code>, <code>textarea</code>, <code>select</code>, <code>checkbox</code>, <code>date</code>, <code>number</code>).</li>
                     </ul>
                 </div>

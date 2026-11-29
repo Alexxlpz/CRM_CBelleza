@@ -122,7 +122,7 @@
                     <div><b>≈140</b><span>rutas HTTP</span></div>
                     <div><b>50</b><span>servicios</span></div>
                     <div><b>28</b><span>entidades JPA</span></div>
-                    <div><b>35</b><span>migraciones (V1–V35)</span></div>
+                    <div><b>36</b><span>migraciones (V1–V36)</span></div>
                     <div><b>482</b><span>tests (+9 en la API)</span></div>
                 </div>
             </section>
@@ -686,7 +686,7 @@
                     <table class="doc-table">
                         <thead><tr><th>Tabla</th><th>Columnas y reglas que conviene saber</th></tr></thead>
                         <tbody>
-                            <tr><td><code>centers</code></td><td><code>slug</code> único y fijo (enlace corto <code>/c/{slug}</code>; no cambia al renombrar), <code>published</code> (oculto = fuera del buscador, 404 y sin reservas), <code>approval_token_hash</code> + <code>approval_requested_at</code> (caduca a los 30 días), <code>photo_updated_at</code> (versiona la URL de la foto), <code>instagram</code>/<code>tiktok</code>/<code>facebook</code>/<code>website</code>.</td></tr>
+                            <tr><td><code>centers</code></td><td><code>slug</code> único y fijo (enlace corto <code>/c/{slug}</code>; no cambia al renombrar), <code>published</code> (oculto = fuera del buscador, 404 y sin reservas), <code>approval_token_hash</code> + <code>approval_requested_at</code> (caduca a los 30 días), <code>photo_updated_at</code> (versiona la URL de la foto), <code>instagram</code>/<code>tiktok</code>/<code>facebook</code>/<code>website</code>, <code>dpa_version</code> + <code>dpa_accepted_at</code> + <code>dpa_accepted_by</code> (contrato de encargo aceptado, sin clave ajena para que quede aunque se borre la cuenta).</td></tr>
                             <tr><td><code>users</code></td><td><code>hasAccount()</code> = tiene contraseña o Google. Sin cuenta: clientes dados de alta a mano y trabajadores invitados. <code>deleted_at</code>: cuenta vaciada por RGPD (sin nombre, correo ni acceso; sus citas pasadas siguen contando). Correos internos <code>cliente_…@cbelleza.local</code> para clientes sin correo.</td></tr>
                             <tr><td><code>treatments</code></td><td><code>treatment_type</code>, <code>price</code>, <code>duration_minutes</code>, <code>offer_price</code> + <code>offer_ends_on</code>, <code>hidden</code> (fuera de la carta sin borrar). Sin filas en <code>treatment_workers</code> = lo hace todo el equipo.</td></tr>
                             <tr><td><code>appointments</code></td><td><code>status</code> (ver ciclo de vida), <code>price</code> y <code>duration_minutes</code> copiados al pedirla, <code>previous_date_time</code>, <code>proposal_expires_at</code>, <code>reminder_sent_at</code>, <code>treatment_summary</code> + <code>treatment_alert</code>, <code>google_event_id</code>/<code>google_event_owner_id</code> y <code>client_google_event_id</code>.</td></tr>
@@ -695,7 +695,7 @@
                             <tr><td><code>products</code></td><td><code>center_id</code> nulo = catálogo general. <code>barcode</code> (EAN/UPC), <code>photo_source</code> (nula = la subió el centro; <code>OPEN_BEAUTY_FACTS</code> = crédito CC BY-SA).</td></tr>
                             <tr><td><code>loyalty_movements</code></td><td>Puntos que se guardan al ganarse (cambiar la configuración no altera el pasado). <code>appointment_id</code> único: una cita no suma dos veces.</td></tr>
                             <tr><td><code>reviews</code></td><td>Solo de una cita completada, una por cita. <code>reply</code>/<code>replied_at</code>: respuesta pública del dueño.</td></tr>
-                            <tr><td><code>client_cards</code></td><td>Una por centro y cliente; <code>data_json</code> con los valores de los campos de <code>client_card_templates.fields_json</code>. Un campo cuyo nombre hable de alergias sale como aviso en la agenda.</td></tr>
+                            <tr><td><code>client_cards</code></td><td>Una por centro y cliente (restricción única desde V36; solo se crea al guardar); <code>health_consent_at</code> + <code>health_consent_by_id</code>: consentimiento para datos de salud (sin él, en clientas con cuenta no se guarda nada escrito); <code>data_json</code> con los valores de los campos de <code>client_card_templates.fields_json</code>. Un campo cuyo nombre hable de alergias sale como aviso en la agenda.</td></tr>
                         </tbody>
                     </table>
                 </div></div></details>
@@ -1428,7 +1428,7 @@
                             <text x="470" y="40" text-anchor="middle" class="tt">V11–V18</text>
                             <text x="650" y="40" text-anchor="middle" class="tt">V19–V25</text>
                             <text x="830" y="40" text-anchor="middle" class="tt">V26–V30</text>
-                            <text x="1000" y="40" text-anchor="middle" class="tt">V31–V35</text>
+                            <text x="1000" y="40" text-anchor="middle" class="tt">V31–V36</text>
                             <rect x="30" y="85" width="160" height="150" rx="10" class="bx b-client"/>
                             <text x="110" y="108" text-anchor="middle" class="lb">La base</text>
                             <text x="42" y="132" class="lbs">esquema inicial</text>
@@ -1474,7 +1474,7 @@
                             <text x="942" y="168" class="lbs">unirse al equipo,</text>
                             <text x="942" y="186" class="lbs">caducidad del alta</text>
                             <text x="942" y="204" class="lbs">editar carta/stock</text>
-                            <text x="942" y="222" class="lbs">redes del centro</text>
+                            <text x="942" y="222" class="lbs">redes · consentimiento</text>
                         </svg>
                     </div>
                     <p class="swipe-hint">Desliza el dibujo hacia los lados para verlo entero →</p>
@@ -1482,7 +1482,7 @@
                 </figure>
 
                 <ul class="tasks">
-                    <li><span>Nombre</span><span><code>V36__descripcion_en_espanol.sql</code>, con un comentario arriba que explique cada columna y el porqué.</span></li>
+                    <li><span>Nombre</span><span><code>V37__descripcion_en_espanol.sql</code>, con un comentario arriba que explique cada columna y el porqué.</span></li>
                     <li><span>SQL</span><span>Compatible con H2 y PostgreSQL a la vez (H2 en el perfil dev; tests y producción en PostgreSQL).</span></li>
                     <li><span>Nunca</span><span>Editar una migración ya aplicada: Flyway compara la suma de comprobación y la app no arrancaría.</span></li>
                     <li><span>Columnas nuevas en tablas con datos</span><span>Nulables o con <code>DEFAULT</code>, y rellenar las filas viejas en la misma migración.</span></li>
@@ -1496,7 +1496,7 @@
                         <div class="section-icon">✅</div>
                         <div>
                             <h2>Tests</h2>
-                            <p style="margin: 0; font-size: 0.95rem;">491 tests en 58 clases (25 nov 2026), contra PostgreSQL 16 en Docker (Testcontainers) con los datos demo</p>
+                            <p style="margin: 0; font-size: 0.95rem;">505 tests en 60 clases (29 nov 2026), contra PostgreSQL 16 en Docker (Testcontainers) con los datos demo</p>
                         </div>
                     </div>
                 </div>
@@ -1538,7 +1538,7 @@
                 </div>
 
                 <ol class="flow">
-                    <li><strong>Migración</strong><span><code>V36__…sql</code>, H2 + PostgreSQL</span></li>
+                    <li><strong>Migración</strong><span><code>V37__…sql</code>, H2 + PostgreSQL</span></li>
                     <li><strong>Entidad y repo</strong><span>consultas con <code>centerId</code>, <code>@EntityGraph</code></span></li>
                     <li><strong>Servicio</strong><span>reglas, <code>BusinessRuleException</code> en español</span></li>
                     <li><strong>Controlador</strong><span>record de <code>forms/</code>; ¿en <code>TeamRoutes</code>?</span></li>
