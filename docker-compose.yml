@@ -10,6 +10,10 @@ x-logs: &logs
 
 services:
   app:
+    # Nombre fijo con el número de versión. En el NAS, «Construir» de Container Manager NO vuelve a compilar si la
+    # imagen ya existe: arrancaría la versión vieja sin avisar. Al subir una versión nueva, cambia este número
+    # (el mismo que <version> de pom.xml, sin -beta) y así se compila seguro.
+    image: cuquora-app:0.10.0
     build:
       context: .
       dockerfile: Dockerfile

@@ -61,5 +61,7 @@ updates:
       # PostgreSQL 16 → 17 no se puede hacer solo cambiando la imagen: hay que volcar y restaurar los datos
       - dependency-name: postgres
         update-types: [version-update:semver-major]
+      # Imagen propia que se compila en el NAS: no está en ningún registro
+      - dependency-name: cuquora-app
     commit-message:
       prefix: "deps(docker)"

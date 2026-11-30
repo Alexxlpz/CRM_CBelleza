@@ -91,7 +91,7 @@
                 <div class="hero-meta-row">
                     <div class="hero-meta-item">
                         <span>Versión:</span>
-                        <strong>0.10.0-beta · documentación del 23 de noviembre de 2026 · en cuquora.com</strong>
+                        <strong>0.10.0-beta + cambios sin publicar · documentación del 30 de noviembre de 2026 · en cuquora.com</strong>
                     </div>
                     <div class="hero-meta-item">
                         <span>Tecnología:</span>
@@ -778,7 +778,7 @@ mvn test</code></pre>
                             <text x="830" y="164" text-anchor="middle" class="ts">perfil prod</text>
                             <rect x="940" y="110" width="120" height="80" rx="10" class="bx b-info"/>
                             <text x="1000" y="143" text-anchor="middle" class="tt c-worker">PostgreSQL</text>
-                            <text x="1000" y="164" text-anchor="middle" class="ts">datos en volume2</text>
+                            <text x="1000" y="164" text-anchor="middle" class="ts">datos en volume1</text>
                             <rect x="940" y="230" width="120" height="70" rx="10" class="bx b-off"/>
                             <text x="1000" y="258" text-anchor="middle" class="tt">backup-db.sh</text>
                             <text x="1000" y="278" text-anchor="middle" class="ts">cada noche, 30 días</text>
@@ -808,7 +808,7 @@ mvn test</code></pre>
                             <tr><th>Pieza</th><th>Qué hace</th></tr>
                         </thead>
                         <tbody>
-                            <tr><td><strong>NAS Synology</strong></td><td>Ejecuta la app y PostgreSQL con Docker (Container Manager). Los datos de la base de datos van en <code>volume2</code>.</td></tr>
+                            <tr><td><strong>NAS Synology</strong></td><td>Ejecuta la app y PostgreSQL con Docker (Container Manager). Los datos de la base de datos van en <code>volume1</code>.</td></tr>
                             <tr><td><strong>Túnel de Cloudflare</strong></td><td>El contenedor <code>cloudflared</code> abre una conexión de salida hacia Cloudflare y le pasa las visitas de <code>cuquora.com</code> a <code>http://app:8080</code>. No hay que abrir puertos en el router y Cloudflare pone el HTTPS.</td></tr>
                             <tr><td><strong>Perfil <code>prod</code></strong></td><td>Activo por defecto en Docker. La app no arranca si falta algo importante en el <code>.env</code> (<code>SITE_URL</code> con https, claves largas, cookies seguras, sin H2 ni cuentas demo) y el log dice qué corregir.</td></tr>
                             <tr><td><strong>Brevo</strong></td><td>Envía todos los correos como «Cuquora &lt;citas@cuquora.com&gt;». El dominio está autenticado con SPF, DKIM y DMARC en el DNS de Cloudflare.</td></tr>
@@ -823,7 +823,7 @@ mvn test</code></pre>
                 <ol class="text-secondary" style="margin-left: 1.5rem; font-size: 0.92rem;">
                     <li>Copia al NAS <code>pom.xml</code>, <code>src/</code>, <code>docker-compose.yml</code> y <code>docker/</code>. No hace falta <code>target/</code>, <code>.git</code>, <code>.idea</code> ni la documentación.</li>
                     <li>El <code>.env</code> del NAS es el <code>.env.produccion</code> del equipo, renombrado. Lleva además <code>COMPOSE_PROFILES=cloudflare</code> y <code>CLOUDFLARE_TUNNEL_TOKEN</code>. No se sube a git.</li>
-                    <li>En Container Manager, en el proyecto, «Acción» › «Construir». Las migraciones de Flyway se aplican solas al arrancar.</li>
+                    <li>En Container Manager, en el proyecto, «Acción» › «Construir». Las migraciones de Flyway se aplican solas al arrancar. En cada versión nueva, cambia antes el número de <code>image: cuquora-app:…</code> en <code>docker-compose.yml</code>: si la imagen ya existe, «Construir» no vuelve a compilar y arranca la versión vieja sin avisar.</li>
                     <li>Comprueba en el registro de la app «Producción: configuración revisada» y «Started», y en el de <code>cloudflared</code> «Registered tunnel connection».</li>
                 </ol>
                 <div class="callout callout-warning">
@@ -942,7 +942,7 @@ mvn test</code></pre>
             <li><a href="evolucion-proyecto.html">Evolución & Commits</a></li>
         </ul>
         <p>© 2026 Cuquora CRM — Plataforma de Gestión para Centros de Estética y Bienestar.</p>
-        <p class="text-muted" style="font-size: 0.8rem;">Documentación de la versión 0.10.0-beta (23 de noviembre de 2026), en HTML sin dependencias, dentro del repositorio CRM_CBelleza.</p>
+        <p class="text-muted" style="font-size: 0.8rem;">Documentación de la versión 0.10.0-beta y los cambios sin publicar (30 de noviembre de 2026), en HTML sin dependencias, dentro del repositorio CRM_CBelleza.</p>
     </footer>
 
 </body>

@@ -6,6 +6,8 @@
 # Nombres y puerto propios: así no choca con los contenedores de producción (crm_cbelleza_*) si están en este equipo.
 services:
   app:
+    # Imagen propia para no pisar la de producción (cuquora-app:<versión>) si las dos están en el mismo equipo
+    image: cuquora-local-app
     container_name: cuquora_local_app
     ports: !override
       - "127.0.0.1:8090:8080"

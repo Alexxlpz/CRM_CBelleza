@@ -16,7 +16,7 @@ Mientras Cuquora esté en beta, las versiones son `0.x.y-beta`:
 Al sacar una versión:
 
 1. Pasa lo de «Sin publicar» a una sección nueva con su número y la fecha.
-2. Pon el mismo número en `<version>` de `pom.xml`.
+2. Pon el mismo número en `<version>` de `pom.xml` y, sin `-beta`, en `image: cuquora-app:…` de `docker-compose.yml` (si no cambia, Container Manager del NAS no vuelve a compilar).
 3. Haz el commit y una etiqueta: `git tag -a v0.10.1-beta -m "Cuquora 0.10.1-beta"`.
 
 ## [Sin publicar]
@@ -29,6 +29,8 @@ Al sacar una versión:
 ### Cambiado
 
 - **El buscador lleva a la ficha pública**: quien busca sin haber iniciado sesión pasa a `/c/<nombre>` (información, carta, reseñas y «Solicitar cita», que pide entrar) en vez de chocar con la pantalla de inicio de sesión. Con sesión sigue yendo a la ficha con el calendario para reservar.
+- **La imagen de la app lleva el número de versión** (`image: cuquora-app:0.10.0` en `docker-compose.yml`): «Construir» en Container Manager del NAS no vuelve a compilar si la imagen ya existe, así que al cambiar el número en cada versión se compila seguro. El Docker local usa su propia imagen (`cuquora-local-app`) para no pisarla.
+- **Dependencias revisadas cada semana** con Dependabot (lunes a las 7:00): los dos `pom.xml`, los `Dockerfile` y `docker-compose.yml`. Las versiones menores y los parches llegan juntos y no se proponen saltos de versión mayor de PostgreSQL ni del JDK.
 - **Los tests usan PostgreSQL 16 de verdad** (Testcontainers, el mismo que producción) en vez de H2. Hace falta tener Docker Desktop abierto al pasar los tests.
 
 ### Arreglado

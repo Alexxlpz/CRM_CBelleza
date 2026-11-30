@@ -70,8 +70,11 @@ Así está montado cuquora.com.
 2. El `.env` del NAS es tu `.env.produccion` renombrado a `.env`, con `COMPOSE_PROFILES=cloudflare`, `CLOUDFLARE_TUNNEL_TOKEN`,
    `PRODUCT_API_KEY`, `PRODUCT_API_DB_PASSWORD` y `APP_DB_PASSWORD`. Si el NAS ya tiene su `.env`, añádele la línea
    `APP_DB_PASSWORD=` de tu `.env.produccion` antes de construir: sin ella, el proyecto no arranca y lo dice.
-3. Los datos de PostgreSQL van en `volume2`.
-4. Container Manager > Proyecto > **Acción > Construir**. La primera vez baja todas las dependencias de Maven; las
+3. Los datos de PostgreSQL van en `/volume1/docker-storage/cuquora/postgres` (lo dice `docker-compose.yml`).
+4. Si es una versión nueva, cambia antes el número de `image: cuquora-app:…` en `docker-compose.yml` (el de `<version>`
+   de `pom.xml`, sin `-beta`). Si la imagen ya existe, «Construir» no vuelve a compilar y arranca la versión vieja sin
+   avisar; si ya pasó, borra la imagen de la app en Container Manager > Imagen y vuelve a construir.
+   Después, Container Manager > Proyecto > **Acción > Construir**. La primera vez baja todas las dependencias de Maven; las
    siguientes, mientras no cambie ningún `pom.xml`, se las saltan y solo compilan el código (mucho más rápido). Para cambiar solo el `.env` (por ejemplo `CRM_FROM_EMAIL`), edítalo y vuelve a construir.
 5. Mira el registro de la app («Producción: configuración revisada» y «Started») y el de `cloudflared` («Registered tunnel connection»).
 6. Copia de seguridad cada noche: Panel de control > **Programador de tareas** > Crear > Tarea programada > Script definido por el usuario.

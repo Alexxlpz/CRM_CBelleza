@@ -99,7 +99,7 @@
                     </div>
                     <div class="hero-meta-item">
                         <span>Commits Registrados:</span>
-                        <strong>92 commits (hasta el 22 nov 2026; 0.9.0-beta + cambios sin publicar)</strong>
+                        <strong>103 commits (hasta el 29 nov 2026; 0.10.0-beta + cambios sin publicar)</strong>
                     </div>
                     <div class="hero-meta-item">
                         <span>Metodología:</span>
@@ -122,10 +122,10 @@
                 </div>
 
                 <div class="stats">
-                    <div><b>92</b><span>commits</span></div>
+                    <div><b>103</b><span>commits</span></div>
                     <div><b>10</b><span>fases</span></div>
-                    <div><b>35</b><span>migraciones de base de datos</span></div>
-                    <div><b>457</b><span>tests (21 nov)</span></div>
+                    <div><b>36</b><span>migraciones de base de datos</span></div>
+                    <div><b>505</b><span>tests (27 nov)</span></div>
                     <div><b>0.9.0</b><span>beta, en cuquora.com</span></div>
                 </div>
 
@@ -1428,6 +1428,62 @@
                                 <li>En <code>/worker/**</code> todo es del dueño salvo lo que lista <code>TeamRoutes</code> (sustituye a <code>@CenterOwnerOnly</code>). Publicar o rechazar un centro pide la sesión de administración (<code>AdminAccess</code>).</li>
                                 <li>«Hoy» del panel sin las citas completadas, en una fila que se desliza de lado. El resumen de la ficha del cliente usa la hora del centro.</li>
                                 <li>Tests: <code>TeamRoutesTests</code>, <code>PasswordLimitsTests</code>, <code>CenterRejectionTests</code> ampliado.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+
+                    <!-- 23-24 nov: revisión de diseño y 0.10.0-beta -->
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-content">
+                            <div class="timeline-header">
+                                <span class="commit-hash">a46067b · eab484c · d62f329 · 217a100 · ce34c53</span>
+                                <span class="commit-date">📅 23 y 24 de Noviembre, 2026</span>
+                                <span class="commit-author">👤 alejandro</span>
+                            </div>
+                            <h4>Revisión de diseño y versión 0.10.0-beta</h4>
+                            <ul class="text-secondary" style="margin-left: 1.5rem; font-size: 0.88rem;">
+                                <li>Arreglado el error 500 del panel y la agenda de un centro recién dado de alta (la plantilla de ficha ya no se guarda al leerla). «Primeros pasos» con dibujos para el centro nuevo.</li>
+                                <li>Portada para clientas («Buscar un centro» / «Tengo un centro», tres pasos dibujados, sin cifras inventadas). «Mis reservas»: próximas, historial plegado y puntos.</li>
+                                <li>Un solo juego de botones <code>.btn</code> en toda la web y botones y campos con la letra de la página. «A más de 100 km» en el buscador.</li>
+                                <li>La trabajadora estándar vuelve a poder quitar avisos de su campana. Sale la <strong>0.10.0-beta</strong> (24 nov).</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- 25-27 nov: RGPD y revisión de errores -->
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-content">
+                            <div class="timeline-header">
+                                <span class="commit-hash">5f97e26 · a6975cf · e5da582 · 5ad72ec</span>
+                                <span class="commit-date">📅 25 al 27 de Noviembre, 2026</span>
+                                <span class="commit-author">👤 alejandro</span>
+                            </div>
+                            <h4>Consentimiento de salud, contrato de encargo y revisión de errores</h4>
+                            <ul class="text-secondary" style="margin-left: 1.5rem; font-size: 0.88rem;">
+                                <li>Consentimiento para la ficha técnica (art. 9 RGPD) al reservar por primera vez en un centro, y contrato de encargo del tratamiento (art. 28) en <code>/encargo</code>, que acepta el dueño. El buscador lleva a la ficha pública <code>/c/&lt;nombre&gt;</code> a quien no ha entrado.</li>
+                                <li>Abrir una ficha ya no la guarda vacía (<code>V36</code>, una ficha por clienta y centro). Los tests pasan a PostgreSQL 16 con Testcontainers.</li>
+                                <li>Topes de longitud con mensaje en vez de error 500, datos de Ajustes y del perfil comprobados campo a campo, clientes borrados fuera del panel y alta manual que avisa de duplicados.</li>
+                                <li>Bloquear o cerrar el centro rechaza las solicitudes del hueco avisando al cliente; no se pueden bajar las cabinas por debajo de las citas que coinciden.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- 28-29 nov: dependencias y documentación -->
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-content">
+                            <div class="timeline-header">
+                                <span class="commit-hash">4f6376d · 374a1f5</span>
+                                <span class="commit-date">📅 28 y 29 de Noviembre, 2026</span>
+                                <span class="commit-author">👤 alejandro</span>
+                            </div>
+                            <h4>Dependencias revisadas cada semana</h4>
+                            <ul class="text-secondary" style="margin-left: 1.5rem; font-size: 0.88rem;">
+                                <li>Dependabot revisa cada lunes los dos <code>pom.xml</code>, los <code>Dockerfile</code> y <code>docker-compose.yml</code>; agrupa las versiones menores y no salta de versión mayor en PostgreSQL ni en el JDK.</li>
+                                <li>Documentación al día con los cambios del 25 al 27 de noviembre.</li>
                             </ul>
                         </div>
                     </div>

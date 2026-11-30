@@ -96,7 +96,7 @@
                     <a href="manual-acciones.html">Manual de Acciones</a>; las reglas para trabajar en el repositorio, en <code>CLAUDE.md</code>.
                 </p>
                 <div class="hero-meta-row">
-                    <div class="hero-meta-item"><span>Estado:</span><strong>0.10.0-beta · 23 nov 2026 · en cuquora.com</strong></div>
+                    <div class="hero-meta-item"><span>Estado:</span><strong>0.10.0-beta + cambios sin publicar · 30 nov 2026 · en cuquora.com</strong></div>
                     <div class="hero-meta-item"><span>Backend:</span><strong>Java 21 · Spring Boot 4.1 · JPA · Flyway</strong></div>
                     <div class="hero-meta-item"><span>Front:</span><strong>Thymeleaf + CSS propio + JS sin framework</strong></div>
                     <div class="hero-meta-item"><span>Datos:</span><strong>PostgreSQL 16 (H2 en dev; tests en PostgreSQL con Testcontainers)</strong></div>
@@ -1581,6 +1581,8 @@
 
                 <ul class="tasks">
                     <li><span>Qué rutas son públicas</span><span><code>SecurityConfig.PUBLIC_PAGES</code></span></li>
+                    <li><span>Qué dependencias se revisan solas</span><span><code>.github/dependabot.yml</code>: PR los lunes a las 7:00 (Maven de la app y de <code>product-api</code>, imágenes de los <code>Dockerfile</code> y de <code>docker-compose.yml</code>)</span></li>
+                    <li><span>Qué versión compila el NAS</span><span><code>image: cuquora-app:…</code> de <code>docker-compose.yml</code>: si no cambia, Container Manager reutiliza la imagen vieja</span></li>
                     <li><span>Qué endpoints son solo del dueño</span><span>todo lo que no esté en <code>security/TeamRoutes.java</code></span></li>
                     <li><span>Si cabe una cita</span><span><code>booking/AgendaSnapshot</code>, cargado por <code>AgendaAvailabilityService</code></span></li>
                     <li><span>El horario de un centro</span><span><code>OpeningHoursService.forCenter</code> → <code>booking/OpeningHours</code> (<code>stateAt</code>, <code>describe</code>)</span></li>
@@ -1659,7 +1661,7 @@
             <li><a href="evolucion-proyecto.html">Evolución & Commits</a></li>
         </ul>
         <p>© 2026 Cuquora CRM — Plataforma de Gestión para Centros de Estética y Bienestar.</p>
-        <p class="text-muted" style="font-size: 0.8rem;">Guía para desarrolladores al día del 23 de noviembre de 2026 (0.10.0-beta), en HTML sin dependencias, dentro del repositorio CRM_CBelleza.</p>
+        <p class="text-muted" style="font-size: 0.8rem;">Guía para desarrolladores al día del 30 de noviembre de 2026 (0.10.0-beta + cambios sin publicar), en HTML sin dependencias, dentro del repositorio CRM_CBelleza.</p>
     </footer>
 
 </body>
