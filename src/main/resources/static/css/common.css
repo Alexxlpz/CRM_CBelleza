@@ -2012,6 +2012,46 @@ body.modal-open .info-modal-overlay.is-open .info-modal-card {
     color: var(--warning-text);
 }
 
+/* Citas que deja fuera un horario nuevo (worker/fragments/hours-outside.html) */
+.hours-outside {
+    margin: 0 0 18px;
+}
+
+.hours-outside-list {
+    list-style: none;
+    margin: 8px 0 12px;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+}
+
+.hours-outside-list li {
+    display: grid;
+    gap: 1px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text-main);
+    font-weight: 500;
+}
+
+.hours-outside-list li.is-confirmed {
+    box-shadow: inset 3px 0 0 var(--warning);
+}
+
+.hours-outside-outcome {
+    color: var(--text-muted);
+    font-size: 13px;
+}
+
+.hours-outside-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    font-weight: 500;
+}
+
 /* Aviso informativo: p. ej., a un trabajador estándar, que esa parte la gestiona el dueño del centro */
 .alert-info {
     background: rgba(var(--info-rgb), 0.1);
@@ -4447,4 +4487,14 @@ body > footer {
 .booking-consent {
     margin-bottom: 14px;
     text-align: left;
+}
+
+/* ---------- Sin zoom al tocar un campo en el móvil ----------
+   Safari del iPhone acerca la página al enfocar un campo con letra de menos de 16 px y hay que alejarla a mano.
+   Solo en pantallas táctiles: en escritorio los campos siguen con su tamaño. «:root :is(…)» toma la especificidad del
+   selector más fuerte de la lista (0,5,1) para ganar a las reglas de cada pantalla (.form-field .phone-input select…). */
+@media (pointer: coarse) {
+    :root :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea) {
+        font-size: 16px;
+    }
 }

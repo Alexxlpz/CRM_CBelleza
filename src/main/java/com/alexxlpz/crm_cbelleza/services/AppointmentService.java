@@ -6,18 +6,23 @@ import com.alexxlpz.crm_cbelleza.dto.AppointmentCalendarDTO;
 import com.alexxlpz.crm_cbelleza.entities.Appointment;
 import com.alexxlpz.crm_cbelleza.entities.AppointmentMedia;
 import com.alexxlpz.crm_cbelleza.entities.AppointmentStatus;
+import com.alexxlpz.crm_cbelleza.exceptions.BusinessRuleException;
 import com.alexxlpz.crm_cbelleza.repositories.AppointmentRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /** Consultas de citas (solo lectura). Los cambios de estado están en {@link BookingService}. */
@@ -165,23 +170,75 @@ public class AppointmentService {
         return appointmentRepository.countByClientId(clientId);
     }
 
-    /** Citas del centro, marcando las que son la primera visita del cliente. */
-    public List<Appointment> getCenterAppointments(Long centerId) {
-        List<Appointment> appointments = appointmentRepository.findByCenterIdOrderByDateTimeDesc(centerId);
-        Map<Long, Boolean> firstVisit = visitAnalyzer.firstVisitFlags(appointments);
-        appointments.forEach(app -> app.setIsNewClient(firstVisit.get(app.getId())));
-        return appointments;
+    /** Días que puede abarcar como mucho una petición de la agenda (unos cuatro meses). */
+    public static final int MAX_CALENDAR_DAYS = 120;
+
+    /** Días de la agenda que se cargan: del primero al último, los dos incluidos. */
+    public record CalendarRange(LocalDate from, LocalDate to) {
+
+        /** El mes del día dado con una semana de margen a cada lado (lo que pinta la vista de mes, y la de semana). */
+        public static CalendarRange around(LocalDate day) {
+            LocalDate first = day.withDayOfMonth(1);
+            return new CalendarRange(first.minusDays(7), first.plusMonths(1).plusDays(6));
+        }
     }
 
+    /** La agenda alrededor de hoy (hora del centro). */
     public List<AppointmentCalendarDTO> getCalendarAppointments(Long centerId) {
+        return getCalendarAppointments(centerId, calendarRangeAround(centerId, null));
+    }
+
+    /**
+     * Lo que carga la agenda al abrirse: el mes del día {@code date} (AAAA-MM-DD, el de los enlaces de los avisos)
+     * o, si no llega o está mal escrito, el de hoy en el centro.
+     */
+    public CalendarRange calendarRangeAround(Long centerId, String date) {
+        if (date != null) {
+            try {
+                return CalendarRange.around(LocalDate.parse(date));
+            } catch (DateTimeParseException ignored) {
+                // Fecha mal escrita en la dirección: se abre en hoy, como sin fecha
+            }
+        }
+        return CalendarRange.around(summaryService.centerNow(centerId).toLocalDate());
+    }
+
+    /**
+     * Citas del centro entre dos días para la agenda. Solo se leen las de ese rango; lo que depende del historial
+     * (si es la primera visita, cuántas veces no vino, avisos y alergias) se pide ya resumido para sus clientes.
+     */
+    public List<AppointmentCalendarDTO> getCalendarAppointments(Long centerId, CalendarRange range) {
+        if (range.to().isBefore(range.from())) {
+            throw new BusinessRuleException("El último día va antes que el primero.");
+        }
+        if (ChronoUnit.DAYS.between(range.from(), range.to()) >= MAX_CALENDAR_DAYS) {
+            throw new BusinessRuleException("La agenda carga como mucho " + MAX_CALENDAR_DAYS + " días a la vez.");
+        }
         LocalDateTime now = summaryService.centerNow(centerId);
+        List<Appointment> appointments = appointmentRepository
+                .findByCenterIdAndDateTimeGreaterThanEqualAndDateTimeLessThanOrderByDateTimeDesc(centerId,
+                        range.from().atStartOfDay(), range.to().plusDays(1).atStartOfDay());
+        Set<Long> clientIds = appointments.stream()
+                .filter(app -> app.getClient() != null)
+                .map(app -> app.getClient().getId())
+                .collect(Collectors.toSet());
+        Set<String> guestPhones = appointments.stream()
+                .filter(app -> app.getClient() == null && app.getGuestPhone() != null && !app.getGuestPhone().isBlank())
+                .map(Appointment::getGuestPhone)
+                .collect(Collectors.toSet());
+
+        Map<Long, Boolean> firstVisit = visitAnalyzer.firstVisitFlags(appointments,
+                clientIds.isEmpty() ? Map.of() : toMap(appointmentRepository.firstDateByClient(centerId, clientIds,
+                        ClientVisitAnalyzer.visitStatuses())),
+                guestPhones.isEmpty() ? Map.of() : toMap(appointmentRepository.firstDateByGuestPhone(centerId, guestPhones,
+                        ClientVisitAnalyzer.visitStatuses())));
+        appointments.forEach(app -> app.setIsNewClient(firstVisit.get(app.getId())));
+        Map<Long, Long> noShows = clientIds.isEmpty() ? Map.of()
+                : toMap(appointmentRepository.countByClientAndStatus(centerId, clientIds, AppointmentStatus.NO_SHOW));
         Map<Long, List<Appointment>> alerts = summaryService.alertsByClient(centerId);
-        Map<Long, List<AppointmentMedia>> media = mediaService.byAppointment(centerId);
-        Map<Long, String> allergies = allergyService.byClient(centerId);
-        List<Appointment> appointments = getCenterAppointments(centerId);
-        Map<Long, Long> noShows = appointments.stream()
-                .filter(app -> app.getClient() != null && app.getStatus() == AppointmentStatus.NO_SHOW)
-                .collect(Collectors.groupingBy(app -> app.getClient().getId(), Collectors.counting()));
+        Map<Long, List<AppointmentMedia>> media = mediaService.byAppointment(centerId,
+                appointments.stream().map(Appointment::getId).toList());
+        Map<Long, String> allergies = allergyService.byClient(centerId, clientIds);
         return appointments.stream()
                 .map(app -> {
                     if (app.getClient() == null) {
@@ -194,6 +251,16 @@ public class AppointmentService {
                     return dto;
                 })
                 .toList();
+    }
+
+    /** Filas [clave, valor] de una consulta agrupada, como mapa. */
+    @SuppressWarnings("unchecked")
+    private static <K, V> Map<K, V> toMap(List<Object[]> rows) {
+        Map<K, V> map = new HashMap<>();
+        for (Object[] row : rows) {
+            map.put((K) row[0], (V) row[1]);
+        }
+        return map;
     }
 
     public List<Appointment> getClientAppointmentsInCenter(Long centerId, Long clientId) {

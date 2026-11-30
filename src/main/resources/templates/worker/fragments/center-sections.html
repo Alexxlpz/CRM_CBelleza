@@ -137,8 +137,11 @@
                     <span th:text="${hoursError}">Revisa el horario.</span>
                 </div>
                 <p class="form-help settings-intro">Tus clientes solo pueden pedir cita dentro de este horario, y la agenda lo marca.
-                    Las citas que ya tienes no cambian. Para un festivo o unas vacaciones, mejor bloquea esos días en la agenda.</p>
+                    Si el horario nuevo deja fuera alguna cita, te la enseñamos antes de guardar. Para un festivo o unas vacaciones, mejor bloquea esos días en la agenda.</p>
                 <form th:action="@{/worker/center/hours}" method="post" id="hoursForm">
+                    <th:block th:if="${hoursOutside != null}">
+                        <div th:replace="~{worker/fragments/hours-outside :: warning(${hoursOutside}, ${hoursOutsideMessage})}"></div>
+                    </th:block>
                     <div th:replace="~{fragments/opening-hours :: editor(${hourRows}, ${hourOptions})}"></div>
                     <div class="settings-actions">
                         <button type="submit" class="btn btn-primary"><i class="lucide-save" aria-hidden="true"></i> Guardar horario</button>

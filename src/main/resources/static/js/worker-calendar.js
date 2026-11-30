@@ -26,6 +26,10 @@ document.addEventListener('DOMContentLoaded', function () {
         ? { ...app, status: 'UNANSWERED' } : app);
     let appointments = markUnanswered(window.CALENDAR_APPOINTMENTS || []);
     let blocks = window.CALENDAR_BLOCKS || [];
+    // Días cargados ({from, to}, «AAAA-MM-DD», incluidos): la agenda no trae todo el historial, solo lo que se ve
+    let loadedRange = window.CALENDAR_RANGE || null;
+    let dataEtag = null;       // huella de la última respuesta: si nada cambia, el servidor contesta 304 y no se repinta
+    let rangeRequest = null;   // rango que se está pidiendo (para no pedirlo dos veces)
     const hours = window.CALENDAR_HOURS || {};
     const staff = window.CALENDAR_STAFF || {};
     const OPEN_HOUR = Number.isInteger(hours.openHour) ? hours.openHour : 9;
@@ -121,18 +125,31 @@ document.addEventListener('DOMContentLoaded', function () {
        Datos
        ===================================================================== */
 
-    /** Vuelve a pedir citas y bloqueos al servidor y repinta (tras cada cambio). */
-    async function reload({ focusDate } = {}) {
+    /**
+     * Vuelve a pedir al servidor las citas de los días cargados (o de {@code range}) y los bloqueos, y repinta (tras
+     * cada cambio y, en pantalla completa, cada minuto). Si nada ha cambiado, el servidor contesta 304 y no se repinta.
+     */
+    async function reload({ focusDate, range } = {}) {
+        const wanted = range || loadedRange;
+        let changed = true;
         try {
-            const response = await fetch('/worker/calendar/data');
-            if (response.ok) {
+            const sameRange = wanted && loadedRange && wanted.from === loadedRange.from && wanted.to === loadedRange.to;
+            const query = wanted ? `?desde=${encodeURIComponent(wanted.from)}&hasta=${encodeURIComponent(wanted.to)}` : '';
+            const response = await fetch('/worker/calendar/data' + query,
+                { headers: sameRange && dataEtag ? { 'If-None-Match': dataEtag } : {} });
+            if (response.status === 304) {
+                changed = false;
+            } else if (response.ok) {
                 const data = await response.json();
                 appointments = markUnanswered(data.appointments || []);
                 blocks = data.blocks || [];
+                loadedRange = data.range || wanted;
+                dataEtag = response.headers.get('ETag');
             }
         } catch (err) {
             console.error(err);
         }
+        if (!changed && !focusDate) return;
         if (focusDate) {
             const [y, m, d] = focusDate.split('-').map(Number);
             currentYear = y;
@@ -165,7 +182,30 @@ document.addEventListener('DOMContentLoaded', function () {
        Vista mensual
        ===================================================================== */
 
+    /** Días que se ven ahora: la semana, o el mes con los días de los meses de al lado que asoman en la rejilla. */
+    function visibleRange() {
+        if (currentView === 'week' && weekStart) {
+            return { from: keyOf(weekStart), to: keyOf(addDays(weekStart, 6)) };
+        }
+        const first = new Date(currentYear, currentMonth, 1);
+        const last = new Date(currentYear, currentMonth + 1, 0);
+        return { from: keyOf(addDays(first, -6)), to: keyOf(addDays(last, 6)) };
+    }
+
+    /** Si lo que se ve no está cargado, lo pide (con una semana más a cada lado, para que la de al lado ya esté). */
+    function ensureRange() {
+        const visible = visibleRange();
+        if (loadedRange && loadedRange.from <= visible.from && loadedRange.to >= visible.to) return;
+        const key = `${visible.from}/${visible.to}`;
+        if (rangeRequest === key) return;
+        rangeRequest = key;
+        const from = keyOf(addDays(new Date(visible.from + 'T00:00:00'), -7));
+        const to = keyOf(addDays(new Date(visible.to + 'T00:00:00'), 7));
+        reload({ range: { from, to } }).finally(() => { rangeRequest = null; });
+    }
+
     function renderCalendar() {
+        ensureRange();
         monthTitle.textContent = `${MONTHS[currentMonth]} ${currentYear}`;
         const startDay = (new Date(currentYear, currentMonth, 1).getDay() + 6) % 7; // lunes = 0
         const totalDays = new Date(currentYear, currentMonth + 1, 0).getDate();
@@ -522,6 +562,10 @@ document.addEventListener('DOMContentLoaded', function () {
        Vista semanal
        ===================================================================== */
 
+    function addDays(date, days) {
+        return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+    }
+
     function mondayOf(date) {
         const offset = (date.getDay() + 6) % 7; // lunes = 0
         return new Date(date.getFullYear(), date.getMonth(), date.getDate() - offset);
@@ -587,6 +631,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function renderWeek() {
+        ensureRange();
         const days = weekDays();
         const todayKey = keyOf(new Date());
         const perDay = days.map(date => ({
@@ -1024,7 +1069,10 @@ document.addEventListener('DOMContentLoaded', function () {
     /** Recarga periódica en pantalla completa: trae las citas nuevas sin estorbar si se está usando la agenda. */
     function liveReload() {
         if (document.body.classList.contains('modal-open') || weekGrid.querySelector('.is-dragging')) return;
-        if (followToday) weekStart = mondayOf(new Date());
+        if (followToday && keyOf(mondayOf(new Date())) !== keyOf(weekStart)) {
+            weekStart = mondayOf(new Date());
+            renderWeek();
+        }
         reload();
     }
 

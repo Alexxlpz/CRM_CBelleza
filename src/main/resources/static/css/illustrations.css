@@ -134,6 +134,20 @@ a.first-step-link:focus-visible {
 .first-step-state { color: var(--success-strong); }
 .first-step-review { color: var(--warning-text); font-weight: 500; }
 
+/* Sugerencia bajo los pasos: aceptar las citas automáticamente */
+.first-steps-tip {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 14px 0 0;
+    color: var(--text-muted);
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.first-steps-tip i { margin-top: 2px; color: var(--primary-text); }
+.first-steps-tip a { color: var(--primary-text); font-weight: 600; }
+
 /* Hecho: el número pasa a verde y el dibujo se apaga un poco, para que salte a la vista lo que falta */
 .first-step.is-done .first-step-num { background: var(--success-strong); }
 .first-step.is-done .first-step-art { opacity: 0.6; }

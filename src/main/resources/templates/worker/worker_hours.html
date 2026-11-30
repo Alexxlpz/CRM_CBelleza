@@ -43,7 +43,10 @@
                 <div th:replace="~{fragments/opening-hours :: editor(${hourRows}, ${hourOptions})}"></div>
             </div>
 
-            <p class="form-help">Las citas que ya tiene no cambian. Para unas vacaciones o un día suelto, mejor bloquea su agenda.</p>
+            <th:block th:if="${hoursOutside != null}">
+                <div th:replace="~{worker/fragments/hours-outside :: warning(${hoursOutside}, ${hoursOutsideMessage})}"></div>
+            </th:block>
+            <p class="form-help">Si el horario nuevo deja fuera alguna de sus citas, te la enseñamos antes de guardar. Para unas vacaciones o un día suelto, mejor bloquea su agenda.</p>
             <div class="settings-actions">
                 <a class="btn btn-secondary" th:href="@{/worker/center/equipo}" tabindex="-1">Cancelar</a>
                 <button type="submit" class="btn btn-primary"><i class="lucide-save" aria-hidden="true"></i> Guardar horario</button>

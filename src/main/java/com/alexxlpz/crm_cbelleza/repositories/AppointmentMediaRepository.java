@@ -18,9 +18,6 @@ public interface AppointmentMediaRepository extends JpaRepository<AppointmentMed
     /** Los de varias citas a la vez (agenda, ficha del cliente): una sola consulta. */
     List<AppointmentMedia> findByCenterIdAndAppointmentIdInOrderByCreatedAtAscIdAsc(Long centerId, Collection<Long> appointmentIds);
 
-    /** Todos los del centro (agenda completa). */
-    List<AppointmentMedia> findByCenterIdOrderByCreatedAtAscIdAsc(Long centerId);
-
     long countByAppointmentId(Long appointmentId);
 
     /** Los de las citas de un cliente, en cualquier centro (borrar su cuenta). */

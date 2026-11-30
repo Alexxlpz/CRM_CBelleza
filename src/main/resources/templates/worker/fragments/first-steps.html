@@ -168,6 +168,11 @@
             </div>
         </li>
     </ol>
+    <p class="first-steps-tip" th:if="${owner and !steps.autoAccept()}">
+        <i class="lucide-zap" aria-hidden="true"></i>
+        <span>¿Quieres que las citas se confirmen solas, sin esperar a que las apruebes?
+            <a th:with="bookingsUrl=@{/worker/center/reservas}" th:href="${bookingsUrl + '#reservas'}">Actívalo en Ajustes</a></span>
+    </p>
 </section>
 
 </body>

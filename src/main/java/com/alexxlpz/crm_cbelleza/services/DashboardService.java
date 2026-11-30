@@ -64,7 +64,8 @@ public class DashboardService {
         LocalDate tomorrow = today.plusDays(1);
         List<Appointment> appointments = appointmentRepository.findByCenterIdOrderByDateTimeDesc(centerId);
 
-        int todayCount = countAttendedOn(appointments, today);
+        // Lo mismo que enseña la lista «Hoy» (todo el centro): así el número y la lista cuadran
+        int todayCount = (int) appointments.stream().filter(a -> inTodayList(a, now)).count();
         int tomorrowCount = countAttendedOn(appointments, tomorrow);
         // Las mismas que salen en «Por aprobar»: una solicitud cuya hora ya pasó no se puede aceptar
         int pending = (int) appointments.stream()
@@ -84,7 +85,6 @@ public class DashboardService {
      */
     public List<TodayAppointment> todayFor(Center center) {
         LocalDateTime now = CenterClock.now(clock, center);
-        LocalDate today = now.toLocalDate();
         List<Appointment> appointments = appointmentRepository.findByCenterIdOrderByDateTimeDesc(center.getId());
         Map<Long, Long> noShowsByClient = appointments.stream()
                 .filter(a -> a.getStatus() == AppointmentStatus.NO_SHOW && a.getClient() != null)
@@ -92,10 +92,7 @@ public class DashboardService {
         Map<Long, String> allergies = allergyService.byClient(center.getId());
 
         List<Appointment> todays = appointments.stream()
-                .filter(a -> a.getDateTime().toLocalDate().isEqual(today))
-                .filter(a -> TODAY_LIST.contains(a.getStatus()))
-                // Una solicitud de esta mañana que nadie contestó ya no se puede aceptar: no sale en «Hoy»
-                .filter(a -> a.getStatus() != AppointmentStatus.PENDING || a.getDateTime().isAfter(now))
+                .filter(a -> inTodayList(a, now))
                 .sorted(Comparator.comparing(Appointment::getDateTime))
                 .toList();
         Long nextId = todays.stream()
@@ -157,6 +154,14 @@ public class DashboardService {
         return a.getGuestPhone() != null && !a.getGuestPhone().isBlank() ? a.getGuestPhone() : null;
     }
 
+    /** Si la cita sale en la lista «Hoy» (y cuenta en «Citas hoy»), con «ahora» en la hora local del centro. */
+    private static boolean inTodayList(Appointment a, LocalDateTime now) {
+        return a.getDateTime().toLocalDate().isEqual(now.toLocalDate())
+                && TODAY_LIST.contains(a.getStatus())
+                // Una solicitud de esta mañana que nadie contestó ya no se puede aceptar: no sale en «Hoy»
+                && (a.getStatus() != AppointmentStatus.PENDING || a.getDateTime().isAfter(now));
+    }
+
     private static int countAttendedOn(List<Appointment> appointments, LocalDate date) {
         return (int) appointments.stream()
                 .filter(a -> a.getDateTime().toLocalDate().isEqual(date))
@@ -164,14 +169,17 @@ public class DashboardService {
                 .count();
     }
 
-    /** «Primeros pasos» de un centro recién dado de alta: carta, foto y si ya sale en el buscador. */
+    /**
+     * «Primeros pasos» de un centro recién dado de alta: carta, foto, si ya sale en el buscador y si las citas se
+     * confirman solas (para sugerírselo a la dueña: de entrada todas esperan su aprobación).
+     */
     public FirstSteps firstStepsFor(Center center) {
         return new FirstSteps(treatmentRepository.countByCenterIdAndHiddenFalse(center.getId()) > 0,
-                center.getPhotoUrl() != null, center.isPublished());
+                center.getPhotoUrl() != null, center.isPublished(), center.isAutoAcceptBookings());
     }
 
     /** La tarjeta del panel se va sola cuando el centro está publicado y tiene algo en la carta (la foto es opcional). */
-    public record FirstSteps(boolean hasTreatments, boolean hasPhoto, boolean published) {
+    public record FirstSteps(boolean hasTreatments, boolean hasPhoto, boolean published, boolean autoAccept) {
         public boolean done() {
             return published && hasTreatments;
         }

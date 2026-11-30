@@ -91,7 +91,10 @@ class TreatmentSummaryTests {
         assertEquals(carlos.getId(), saved.getSummaryUpdatedBy().getId());
         assertNotNull(saved.getSummaryUpdatedAt());
 
-        mvc.perform(get("/worker/calendar/data").with(TestUsers.as(users, TestUsers.WORKER_CENTER_1)))
+        // La agenda pide los días que enseña: los de la cita de dentro de 30 días
+        mvc.perform(get("/worker/calendar/data").with(TestUsers.as(users, TestUsers.WORKER_CENTER_1))
+                        .param("desde", next.getDateTime().toLocalDate().minusDays(1).toString())
+                        .param("hasta", next.getDateTime().toLocalDate().plusDays(1).toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.appointments[?(@.id == " + next.getId() + ")].clientAlerts[*].summary", hasItem(SUMMARY)))
                 .andExpect(jsonPath("$.appointments[?(@.id == " + next.getId() + ")].summaryEditable", hasItem(false)));

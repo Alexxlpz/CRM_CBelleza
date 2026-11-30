@@ -78,7 +78,9 @@ class CenterOwnershipTests {
                         // Lunes con jornada partida; el resto de la semana, cerrado
                         .param("hoursDay", "1", "1")
                         .param("hoursFrom", "10:00", "17:00")
-                        .param("hoursTo", "14:00", "21:00"))
+                        .param("hoursTo", "14:00", "21:00")
+                        // Deja fuera citas de demostración: se guarda con «Guardar igualmente» (HoursChangeTests)
+                        .param("confirmed", "true"))
                 .andExpect(redirectedUrl("/worker/center/centro#horario"))
                 .andExpect(flash().attributeExists("hoursMessage"));
 

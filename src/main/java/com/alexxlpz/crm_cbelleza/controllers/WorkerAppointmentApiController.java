@@ -10,14 +10,28 @@ import com.alexxlpz.crm_cbelleza.services.AppointmentService;
 import com.alexxlpz.crm_cbelleza.services.BookingService;
 import com.alexxlpz.crm_cbelleza.services.ClientCardService;
 import com.alexxlpz.crm_cbelleza.services.TreatmentSummaryService;
+import com.alexxlpz.crm_cbelleza.services.AppointmentService.CalendarRange;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.LocalDate;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -35,12 +49,15 @@ public class WorkerAppointmentApiController {
     private final AgendaBlockService blockService;
     private final ClientCardService clientCardService;
     private final TreatmentSummaryService summaryService;
+    private final ObjectMapper json;
 
     public WorkerAppointmentApiController(BookingService bookingService,
                                           AppointmentService appointmentService,
                                           AgendaBlockService blockService,
                                           ClientCardService clientCardService,
-                                          TreatmentSummaryService summaryService) {
+                                          TreatmentSummaryService summaryService,
+                                          ObjectMapper json) {
+        this.json = json;
         this.bookingService = bookingService;
         this.appointmentService = appointmentService;
         this.blockService = blockService;
@@ -48,12 +65,48 @@ public class WorkerAppointmentApiController {
         this.summaryService = summaryService;
     }
 
-    /** Citas y bloqueos actuales: la agenda se recarga con esto tras cada cambio. */
+    /**
+     * Citas de los días que enseña la agenda ({@code desde} y {@code hasta}, incluidos; sin ellos, el mes actual con
+     * una semana de margen) y los bloqueos por venir. La agenda se recarga con esto tras cada cambio y, en pantalla
+     * completa, cada minuto. Lleva una huella (ETag): si la agenda la manda en {@code If-None-Match} y nada ha
+     * cambiado, la respuesta es un 304 vacío y no hay que repintar.
+     */
     @GetMapping("/worker/calendar/data")
-    public Map<String, Object> data(@AuthenticationPrincipal AppUserDetails worker) {
-        return Map.of(
-                "appointments", appointmentService.getCalendarAppointments(worker.getCenterId()),
-                "blocks", blockService.upcoming(worker.getCenterId()).stream().map(AgendaBlockDTO::of).toList());
+    public ResponseEntity<byte[]> data(@AuthenticationPrincipal AppUserDetails worker,
+                                       @RequestParam(name = "desde", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                       @RequestParam(name = "hasta", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                       @RequestHeader(name = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) {
+        Long centerId = worker.getCenterId();
+        CalendarRange range = from != null && to != null ? new CalendarRange(from, to)
+                : appointmentService.calendarRangeAround(centerId, null);
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("range", Map.of("from", range.from().toString(), "to", range.to().toString()));
+        data.put("appointments", appointmentService.getCalendarAppointments(centerId, range));
+        data.put("blocks", blockService.upcoming(centerId).stream().map(AgendaBlockDTO::of).toList());
+        byte[] body = toJson(data);
+        String etag = "\"" + fingerprint(body) + "\"";
+        if (ifNoneMatch != null && ifNoneMatch.contains(etag)) {
+            return ResponseEntity.status(HttpStatus.NOT_MODIFIED).eTag(etag).build();
+        }
+        return ResponseEntity.ok().eTag(etag).contentType(MediaType.APPLICATION_JSON).body(body);
+    }
+
+    private byte[] toJson(Object data) {
+        try {
+            return json.writeValueAsBytes(data);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("No se han podido preparar los datos de la agenda.", e);
+        }
+    }
+
+    /** Huella corta del contenido: cambia con cualquier cambio de citas o bloqueos. */
+    private static String fingerprint(byte[] body) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(body);
+            return HexFormat.of().formatHex(hash, 0, 16);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** Buscador de clientes de la cartera del centro (modal «Nueva cita»). */

@@ -5,6 +5,7 @@
     window.CALENDAR_APPOINTMENTS = data.appointments || [];
     window.CALENDAR_HOURS = data.hours || {};
     window.CALENDAR_BLOCKS = data.blocks || [];
+    window.CALENDAR_RANGE = data.range || null;
     window.CALENDAR_STAFF = data.staff || {};
     window.CALENDAR_NEW_FOR = data.newFor ?? null;
 })();

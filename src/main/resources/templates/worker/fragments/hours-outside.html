@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/*
+  Aviso al guardar un horario que deja fuera citas por venir (HoursChangeService): la lista y «Guardar igualmente»,
+  que vuelve a enviar el mismo formulario con confirmed=true. Va dentro del <form> del horario.
+*/-->
+<div th:fragment="warning(lines, message)" class="alert alert-warning alert--titled hours-outside" role="alert" id="hoursOutside">
+    <i class="lucide-calendar-x" aria-hidden="true"></i>
+    <div class="alert-body">
+        <span class="alert-title" th:text="${message}">Con este horario quedan fuera 2 citas. Revísalas antes de guardar.</span>
+        <ul class="hours-outside-list">
+            <li th:each="line : ${lines}" th:classappend="${line.confirmed} ? 'is-confirmed'">
+                <strong th:text="${line.client}">Valentina Silva</strong>
+                <span th:text="${line.when} + (${line.worker} != null ? ' · ' + ${line.worker} : '')">Mañana · 19:30 · Carlos Mendoza</span>
+                <span class="hours-outside-outcome" th:text="${line.outcome}">Confirmada: sigue en la agenda, muévela o llama a la clienta</span>
+            </li>
+        </ul>
+        <div class="hours-outside-actions">
+            <button type="submit" name="confirmed" value="true" class="btn btn-primary btn-sm">
+                <i class="lucide-check" aria-hidden="true"></i> Guardar igualmente
+            </button>
+            <span>o cambia el horario y vuelve a guardar.</span>
+        </div>
+    </div>
+</div>
+</body>
+</html>

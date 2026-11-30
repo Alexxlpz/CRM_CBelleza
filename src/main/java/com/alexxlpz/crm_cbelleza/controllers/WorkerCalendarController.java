@@ -3,6 +3,7 @@ package com.alexxlpz.crm_cbelleza.controllers;
 import com.alexxlpz.crm_cbelleza.security.AppUserDetails;
 import com.alexxlpz.crm_cbelleza.services.AgendaBlockService;
 import com.alexxlpz.crm_cbelleza.services.AppointmentService;
+import com.alexxlpz.crm_cbelleza.services.AppointmentService.CalendarRange;
 import com.alexxlpz.crm_cbelleza.services.CenterService;
 import com.alexxlpz.crm_cbelleza.services.ClientCardService;
 import com.alexxlpz.crm_cbelleza.services.OpeningHoursService;
@@ -67,13 +68,18 @@ public class WorkerCalendarController {
     @GetMapping("/worker/calendar")
     public String calendar(@AuthenticationPrincipal AppUserDetails worker,
                            @RequestParam(name = "nuevaCita", required = false) Long newAppointmentClientId,
+                           @RequestParam(name = "date", required = false) String date,
                            Model model) {
         Long centerId = worker.getCenterId();
         Center center = centerService.getCenterById(centerId);
         List<User> team = userService.getWorkersByCenter(centerId);
+        // Solo el mes que se abre (el de ?date= de los avisos, o el actual) con una semana de margen: al cambiar de
+        // mes o de semana, worker-calendar.js pide el resto a /worker/calendar/data
+        CalendarRange range = appointmentService.calendarRangeAround(centerId, date);
         // Todo lo que pinta la agenda va en un bloque JSON (calendar.html, lo lee js/pages/calendar-data.js)
         Map<String, Object> data = new LinkedHashMap<>();
-        data.put("appointments", appointmentService.getCalendarAppointments(centerId));
+        data.put("range", Map.of("from", range.from().toString(), "to", range.to().toString()));
+        data.put("appointments", appointmentService.getCalendarAppointments(centerId, range));
         data.put("hours", openingHours(centerId, center.getCabins()));
         data.put("blocks", blockService.upcoming(centerId).stream().map(AgendaBlockDTO::of).toList());
         data.put("staff", Map.of(

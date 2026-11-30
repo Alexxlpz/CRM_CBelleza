@@ -70,18 +70,22 @@ public class WorkerHoursService {
      * Guarda el horario del profesional {@code workerId} del centro. {@code custom = false}: vuelve a trabajar todo
      * el horario del centro. Con horario propio, los tramos tienen que caer dentro del horario del centro.
      */
-    public void replace(Long centerId, Long workerId, boolean custom, OpeningHoursForm form) {
+    /**
+     * Comprueba el horario del formulario para ese profesional y devuelve el que tendría: el suyo, o el del centro
+     * si deja de tener uno propio ({@code custom} falso). No guarda nada.
+     */
+    @Transactional(readOnly = true)
+    public OpeningHours proposed(Long centerId, Long workerId, boolean custom, OpeningHoursForm form) {
         User worker = users.findByIdAndCenterIdAndRole(workerId, centerId, Role.WORKER)
                 .orElseThrow(() -> new ResourceNotFoundException("Ese profesional no es de tu centro."));
+        OpeningHours center = openingHours.forCenter(centerId);
         if (!custom) {
-            periods.deleteByWorkerId(workerId);
-            return;
+            return center;
         }
         if (form == null || form.isEmpty()) {
             throw new BusinessRuleException("Marca al menos un día en el que trabaje " + worker.getName() + ".");
         }
         OpeningHours hours = openingHours.parse(form);
-        OpeningHours center = openingHours.forCenter(centerId);
         for (Period period : hours.periods()) {
             if (!center.covers(period.day(), period.opens(), period.closes())) {
                 String day = OpeningHours.dayName(period.day()).toLowerCase(Locale.ROOT);
@@ -90,6 +94,16 @@ public class WorkerHoursService {
                         + (centerHours == null ? ": el centro cierra ese día." : ": el centro abre de " + centerHours + "."));
             }
         }
+        return hours;
+    }
+
+    public void replace(Long centerId, Long workerId, boolean custom, OpeningHoursForm form) {
+        OpeningHours hours = proposed(centerId, workerId, custom, form);
+        if (!custom) {
+            periods.deleteByWorkerId(workerId);
+            return;
+        }
+        User worker = users.getReferenceById(workerId);
         periods.deleteByWorkerId(workerId);
         periods.flush();
         periods.saveAll(hours.periods().stream()

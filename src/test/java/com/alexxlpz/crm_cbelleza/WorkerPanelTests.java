@@ -123,6 +123,18 @@ class WorkerPanelTests {
         assertTrue(list.stream().anyMatch(a -> a.id().equals(later.getId())));
     }
 
+    /** «Citas hoy» cuenta lo mismo que la lista «Hoy»: sin las completadas y con las solicitudes que aún se pueden contestar. */
+    @Test
+    void todayCounterMatchesTheTodayList() {
+        User carlos = worker(TestUsers.WORKER_CENTER_1);
+        save(newClient(), carlos, todayAt(0, 0), AppointmentStatus.COMPLETED);
+        save(newClient(), carlos, todayAt(23, 0), AppointmentStatus.PENDING);
+        save(newClient(), carlos, todayAt(23, 30), AppointmentStatus.CONFIRMED);
+
+        Center center = carlos.getCenter();
+        assertEquals(dashboardService.todayFor(center).size(), dashboardService.statsFor(center.getId()).todayAppointments());
+    }
+
     /** La trabajadora estándar empieza viendo solo las suyas; el dueño, todo el centro. */
     @Test
     void standardWorkerStartsWithHerOwnAppointments() throws Exception {

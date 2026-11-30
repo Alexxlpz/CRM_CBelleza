@@ -31,6 +31,29 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     @EntityGraph(attributePaths = {"treatment", "client", "worker"})
     List<Appointment> findByCenterIdOrderByDateTimeDesc(Long centerId);
 
+    /** Citas del centro en un rango [desde, hasta) para la agenda: solo las semanas que se ven, no todo el historial. */
+    @EntityGraph(attributePaths = {"treatment", "client", "worker"})
+    List<Appointment> findByCenterIdAndDateTimeGreaterThanEqualAndDateTimeLessThanOrderByDateTimeDesc(
+            Long centerId, LocalDateTime from, LocalDateTime to);
+
+    /** Primera visita en el centro de cada cliente dado: [id del cliente, fecha]. Marca «Cliente nuevo» en la agenda. */
+    @Query("select a.client.id, min(a.dateTime) from Appointment a where a.center.id = :centerId"
+            + " and a.client.id in :clientIds and a.status in :statuses group by a.client.id")
+    List<Object[]> firstDateByClient(@Param("centerId") Long centerId, @Param("clientIds") Collection<Long> clientIds,
+                                     @Param("statuses") Collection<AppointmentStatus> statuses);
+
+    /** Lo mismo para las citas sin cuenta de cliente, por teléfono: [teléfono, fecha]. */
+    @Query("select a.guestPhone, min(a.dateTime) from Appointment a where a.center.id = :centerId and a.client is null"
+            + " and a.guestPhone in :phones and a.status in :statuses group by a.guestPhone")
+    List<Object[]> firstDateByGuestPhone(@Param("centerId") Long centerId, @Param("phones") Collection<String> phones,
+                                         @Param("statuses") Collection<AppointmentStatus> statuses);
+
+    /** Veces que cada cliente dado no se presentó en el centro: [id del cliente, número]. */
+    @Query("select a.client.id, count(a) from Appointment a where a.center.id = :centerId"
+            + " and a.client.id in :clientIds and a.status = :status group by a.client.id")
+    List<Object[]> countByClientAndStatus(@Param("centerId") Long centerId, @Param("clientIds") Collection<Long> clientIds,
+                                          @Param("status") AppointmentStatus status);
+
     @EntityGraph(attributePaths = {"treatment", "center", "worker"})
     List<Appointment> findByClientIdOrderByDateTimeDesc(Long clientId);
 

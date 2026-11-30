@@ -119,19 +119,13 @@ public class AppointmentMediaService {
         return media.findByCenterIdAndAppointmentIdOrderByCreatedAtAscIdAsc(centerId, appointmentId);
     }
 
-    /** Los de esas citas, agrupados por cita (ficha del cliente). */
+    /** Los de esas citas, agrupados por cita (ficha del cliente y semanas de la agenda). */
     @Transactional(readOnly = true)
     public Map<Long, List<AppointmentMedia>> byAppointment(Long centerId, Collection<Long> appointmentIds) {
         if (appointmentIds.isEmpty()) {
             return Map.of();
         }
         return group(media.findByCenterIdAndAppointmentIdInOrderByCreatedAtAscIdAsc(centerId, appointmentIds));
-    }
-
-    /** Los de todas las citas del centro, agrupados por cita (agenda). */
-    @Transactional(readOnly = true)
-    public Map<Long, List<AppointmentMedia>> byAppointment(Long centerId) {
-        return group(media.findByCenterIdOrderByCreatedAtAscIdAsc(centerId));
     }
 
     private static Map<Long, List<AppointmentMedia>> group(List<AppointmentMedia> items) {

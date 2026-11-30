@@ -15,6 +15,7 @@ import com.alexxlpz.crm_cbelleza.services.TeamService;
 import com.alexxlpz.crm_cbelleza.services.TeamService.Invitee;
 import com.alexxlpz.crm_cbelleza.services.LoyaltyService;
 import com.alexxlpz.crm_cbelleza.exceptions.BusinessRuleException;
+import com.alexxlpz.crm_cbelleza.exceptions.OutsideHoursException;
 import com.alexxlpz.crm_cbelleza.exceptions.ResourceNotFoundException;
 import com.alexxlpz.crm_cbelleza.forms.PhoneNumbers;
 import com.alexxlpz.crm_cbelleza.forms.CenterSocialForm;
@@ -27,6 +28,7 @@ import com.alexxlpz.crm_cbelleza.services.WorkerPhotoService;
 import com.alexxlpz.crm_cbelleza.services.CenterService;
 import com.alexxlpz.crm_cbelleza.services.UserService;
 import com.alexxlpz.crm_cbelleza.services.WorkerHoursService;
+import com.alexxlpz.crm_cbelleza.services.HoursChangeService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -66,6 +68,7 @@ public class WorkerCenterController {
     private final CenterOnboardingMailService onboardingMail;
     private final SiteModelAdvice site;
     private final WorkerHoursService workerHours;
+    private final HoursChangeService hoursChange;
 
     public WorkerCenterController(CenterService centerService,
                                   UserService userService,
@@ -79,8 +82,10 @@ public class WorkerCenterController {
                                   TeamService team,
                                   CenterOnboardingMailService onboardingMail,
                                   SiteModelAdvice site,
-                                  WorkerHoursService workerHours) {
+                                  WorkerHoursService workerHours,
+                                  HoursChangeService hoursChange) {
         this.workerHours = workerHours;
+        this.hoursChange = hoursChange;
         this.team = team;
         this.onboardingMail = onboardingMail;
         this.site = site;
@@ -265,15 +270,23 @@ public class WorkerCenterController {
     public String updateWorkerHours(@AuthenticationPrincipal AppUserDetails worker,
                                     @PathVariable Long workerId,
                                     @RequestParam(name = "custom", defaultValue = "false") boolean custom,
+                                    @RequestParam(name = "confirmed", defaultValue = "false") boolean confirmed,
                                     @ModelAttribute OpeningHoursForm form,
                                     RedirectAttributes redirect) {
         try {
-            workerHours.replace(worker.getCenterId(), workerId, custom, form);
+            hoursChange.changeWorkerHours(worker.getCenterId(), workerId, custom, form, confirmed);
             String name = userService.getUser(workerId).getName();
             redirect.addFlashAttribute("teamMessage", custom
                     ? "Horario de " + name + " guardado. Solo recibirá citas dentro de él."
                     : name + " vuelve a trabajar todo el horario del centro.");
             return "redirect:/worker/center/equipo";
+        } catch (OutsideHoursException e) {
+            // Sin guardar: la misma pantalla con el horario tecleado y la lista de citas que quedan fuera
+            redirect.addFlashAttribute("hoursOutside", e.getLines());
+            redirect.addFlashAttribute("hoursOutsideMessage", e.getMessage());
+            redirect.addFlashAttribute("customHours", custom);
+            redirect.addFlashAttribute("hourRows", openingHours.rows(form));
+            return "redirect:/worker/center/team/" + workerId + "/horario";
         } catch (BusinessRuleException e) {
             redirect.addFlashAttribute("errorMessage", e.getMessage());
             redirect.addFlashAttribute("customHours", custom);
@@ -284,12 +297,18 @@ public class WorkerCenterController {
 
     @PostMapping("/worker/center/hours")
     public String updateHours(@AuthenticationPrincipal AppUserDetails worker,
+                              @RequestParam(name = "confirmed", defaultValue = "false") boolean confirmed,
                               @ModelAttribute OpeningHoursForm form,
                               RedirectAttributes redirect) {
         // Igual que la tarjeta de puntos: el aviso va dentro de su tarjeta (#horario)
         try {
-            openingHours.replace(worker.getCenterId(), form);
+            hoursChange.changeCenterHours(worker.getCenterId(), form, confirmed);
             redirect.addFlashAttribute("hoursMessage", "Horario guardado. Los clientes ya solo pueden reservar dentro de él.");
+        } catch (OutsideHoursException e) {
+            // Sin guardar: la tarjeta con el horario tecleado y la lista de citas que quedan fuera
+            redirect.addFlashAttribute("hoursOutside", e.getLines());
+            redirect.addFlashAttribute("hoursOutsideMessage", e.getMessage());
+            redirect.addFlashAttribute("hourRows", openingHours.rows(form));
         } catch (BusinessRuleException e) {
             redirect.addFlashAttribute("hoursError", e.getMessage());
             redirect.addFlashAttribute("hourRows", openingHours.rows(form));

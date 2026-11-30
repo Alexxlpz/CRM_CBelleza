@@ -27,6 +27,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.Serial;
+import java.io.Serializable;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -34,6 +35,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -652,6 +654,101 @@ public class BookingService {
             app.getProposals().removeIf(p -> proposalOverlaps(app, p, start, end));
             appointmentRepository.save(app);
         }
+    }
+
+    /**
+     * Qué pasa con las citas por venir si el horario pasa a ser {@code hours} ({@code workerId} nulo = el del centro;
+     * si no, el de ese profesional, y solo cuentan sus citas). {@code confirmed}: confirmadas que quedan fuera (no se
+     * tocan: el centro decide si las mueve); {@code rejected}: solicitudes que se rechazarían y propuestas que se
+     * quedarían sin ninguna hora; {@code trimmed}: propuestas que pierden alguna hora. {@code lines} lo cuenta para
+     * el aviso de la pantalla, en el mismo orden (por fecha).
+     */
+    public record HoursImpact(List<Appointment> confirmed, List<Appointment> rejected, List<Appointment> trimmed,
+                              List<OutsideHoursLine> lines) {
+        public boolean isEmpty() {
+            return lines.isEmpty();
+        }
+    }
+
+    /** Una cita que queda fuera del horario nuevo, ya en texto para el aviso. */
+    public record OutsideHoursLine(String client, String when, String worker, String outcome, boolean confirmed)
+            implements Serializable {
+    }
+
+    @Transactional(readOnly = true)
+    public HoursImpact hoursImpact(Long centerId, Long workerId, OpeningHours hours) {
+        Center center = centerRepository.findById(centerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Centro no encontrado."));
+        LocalDateTime now = CenterClock.now(clock, center);
+        List<Appointment> confirmed = new ArrayList<>();
+        List<Appointment> rejected = new ArrayList<>();
+        List<Appointment> trimmed = new ArrayList<>();
+        List<OutsideHoursLine> lines = new ArrayList<>();
+        List<Appointment> open = appointmentRepository.findByCenterIdAndStatusIn(centerId,
+                List.of(AppointmentStatus.PENDING, AppointmentStatus.PROPOSED, AppointmentStatus.CONFIRMED)).stream()
+                .sorted(Comparator.comparing(Appointment::getDateTime))
+                .toList();
+        for (Appointment app : open) {
+            if (workerId != null && (app.getWorker() == null || !app.getWorker().getId().equals(workerId))) {
+                continue;
+            }
+            AppointmentStatus status = app.getStatus();
+            if (status == AppointmentStatus.PROPOSED) {
+                List<LocalDateTime> outside = app.getProposals().stream()
+                        .map(AppointmentProposal::getDateTime)
+                        .filter(at -> at.isAfter(now) && !fitsHours(hours, at, app.getDurationMinutes()))
+                        .sorted()
+                        .toList();
+                if (outside.isEmpty()) {
+                    continue;
+                }
+                boolean none = outside.size() == app.getProposals().size();
+                (none ? rejected : trimmed).add(app);
+                lines.add(line(app, outside.getFirst(), now, none ? "Propuesta: no le queda ninguna hora, se rechaza y se le avisa"
+                        : "Propuesta: se quitan las horas que quedan fuera", false));
+            } else if (app.getDateTime().isAfter(now) && !fitsHours(hours, app.getDateTime(), app.getDurationMinutes())) {
+                if (status == AppointmentStatus.CONFIRMED) {
+                    confirmed.add(app);
+                    lines.add(line(app, app.getDateTime(), now, "Confirmada: sigue en la agenda, muévela o llama a la clienta", true));
+                } else {
+                    rejected.add(app);
+                    lines.add(line(app, app.getDateTime(), now, "Solicitud: se rechaza y se le avisa", false));
+                }
+            }
+        }
+        return new HoursImpact(confirmed, rejected, trimmed, lines);
+    }
+
+    /**
+     * Tras cambiar el horario: rechaza las solicitudes que quedan fuera (el cliente recibe el aviso con
+     * {@code message}) y quita de las propuestas las horas que quedan fuera; si no le queda ninguna, también se
+     * rechaza. Las confirmadas no se tocan.
+     */
+    @Transactional
+    public void releaseForHours(Long centerId, Long workerId, OpeningHours hours, String message) {
+        HoursImpact impact = hoursImpact(centerId, workerId, hours);
+        for (Appointment app : impact.rejected()) {
+            app.setStatus(AppointmentStatus.REJECTED);
+            app.setWorkerMessage(note(message));
+            clearProposal(app);
+            app.recordChange(AppointmentChange.REJECTED, LocalDateTime.now(clock));
+            save(app, AppointmentChange.REJECTED);
+        }
+        for (Appointment app : impact.trimmed()) {
+            app.getProposals().removeIf(p -> !fitsHours(hours, p.getDateTime(), app.getDurationMinutes()));
+            appointmentRepository.save(app);
+        }
+    }
+
+    private static OutsideHoursLine line(Appointment app, LocalDateTime at, LocalDateTime now, String outcome, boolean confirmed) {
+        return new OutsideHoursLine(app.getClient() != null ? app.getClient().getName() : "Cliente",
+                FriendlyDates.dateTime(at, now.toLocalDate()),
+                app.getWorker() != null ? app.getWorker().getName() : null, outcome, confirmed);
+    }
+
+    /** Si la cita cabe entera en el horario (sin exigir que empiece en punto o y media: la agenda deja otras horas). */
+    private static boolean fitsHours(OpeningHours hours, LocalDateTime start, int durationMinutes) {
+        return hours.covers(start, start.plusMinutes(durationMinutes));
     }
 
     private static boolean proposalOverlaps(Appointment app, AppointmentProposal proposal, LocalDateTime start, LocalDateTime end) {

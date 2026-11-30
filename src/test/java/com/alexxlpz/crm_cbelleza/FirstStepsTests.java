@@ -81,6 +81,28 @@ class FirstStepsTests {
     }
 
     @Test
+    void ownerIsToldThatBookingsCanBeAcceptedAutomatically() throws Exception {
+        NewCenter c = newCenter();
+
+        mvc.perform(get("/worker/dashboard").with(user(AppUserDetails.from(c.owner()))))
+                .andExpect(content().string(containsString("Actívalo en Ajustes")))
+                .andExpect(content().string(containsString("href=\"/worker/center/reservas#reservas\"")));
+        mvc.perform(get("/worker/dashboard").with(user(AppUserDetails.from(c.worker()))))
+                .andExpect(content().string(not(containsString("Actívalo en Ajustes"))));
+
+        Center center = centers.findById(c.center().getId()).orElseThrow();
+        center.setAutoAcceptBookings(true);
+        centers.saveAndFlush(center);
+        mvc.perform(get("/worker/dashboard").with(user(AppUserDetails.from(c.owner()))))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Primeros pasos")))
+                .andExpect(content().string(not(containsString("Actívalo en Ajustes"))));
+        // Lo deja como estaba: otros tests comprueban que ningún centro empieza con las citas automáticas
+        center.setAutoAcceptBookings(false);
+        centers.saveAndFlush(center);
+    }
+
+    @Test
     void theTeamOnlySeesWhetherTheCenterIsPublished() throws Exception {
         NewCenter c = newCenter();
 

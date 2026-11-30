@@ -6,6 +6,7 @@ import com.alexxlpz.crm_cbelleza.repositories.ClientCardRepository;
 import org.springframework.stereotype.Service;
 
 import java.text.Normalizer;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -36,11 +37,22 @@ public class ClientAllergyService {
     /** Alergias apuntadas de cada cliente del centro (id del cliente → texto); sin entrada si no hay nada escrito. */
     public Map<Long, String> byClient(Long centerId) {
         List<String> fieldIds = allergyFieldIds(centerId);
-        if (fieldIds.isEmpty()) {
+        return fieldIds.isEmpty() ? Map.of() : allergiesOf(clientCardRepository.findByCenterId(centerId), fieldIds);
+    }
+
+    /** Lo mismo, solo de los clientes dados (la agenda pide las fichas de las citas que enseña, no las de todo el centro). */
+    public Map<Long, String> byClient(Long centerId, Collection<Long> clientIds) {
+        if (clientIds.isEmpty()) {
             return Map.of();
         }
+        List<String> fieldIds = allergyFieldIds(centerId);
+        return fieldIds.isEmpty() ? Map.of()
+                : allergiesOf(clientCardRepository.findByCenterIdAndClientIdIn(centerId, clientIds), fieldIds);
+    }
+
+    private Map<Long, String> allergiesOf(List<ClientCard> cards, List<String> fieldIds) {
         Map<Long, String> result = new HashMap<>();
-        for (ClientCard card : clientCardRepository.findByCenterId(centerId)) {
+        for (ClientCard card : cards) {
             if (card.getClient() == null) {
                 continue;
             }
