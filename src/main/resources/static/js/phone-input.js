@@ -9,6 +9,9 @@
 
     // Agrupación cuando el número tiene la longitud habitual del país
     const GROUPS = { 34: [3, 3, 3], 351: [3, 3, 3], 33: [1, 2, 2, 2, 2], 1: [3, 3, 4], 56: [1, 4, 4], 44: [4, 6] };
+    // placeholders
+    const EXAMPLES = { 34: '612 345 678', 351: '912 345 678', 33: '06 12 34 56 78',
+        44: '07700 900123', 1: '212 555 0123', 56: '9 1234 5678' };
     // Países en los que el 0 inicial de uso nacional no se marca con el prefijo
     const TRUNK_ZERO = new Set(['33', '44', '49', '31', '32', '41', '43', '353', '54', '40', '212']);
     const MAX_DIGITS = 15;
@@ -35,10 +38,13 @@
         }
         const parts = [];
         let at = 0;
+        let extra = partial && TRUNK_ZERO.has(code) && digits.startsWith('0') ? 1 : 0;
         for (const size of sizes) {
             if (at >= digits.length) break;
-            parts.push(digits.slice(at, at + size));
-            at += size;
+
+            parts.push(digits.slice(at, at + size + extra));
+            at += size + extra;
+            extra = 0
         }
         return parts.join(' ');
     }
@@ -86,6 +92,7 @@
     function maxDigits(code, value) {
         const sizes = GROUPS[code];
         const extraZero = TRUNK_ZERO.has(code) && value.replace(/\D/g, '').startsWith('0') ? 1 : 0;
+        if (value.startsWith('00')) return 5;
         return (sizes ? sizes.reduce((a, b) => a + b, 0) : MAX_DIGITS - code.length) + extraZero;
     }
 
@@ -119,7 +126,7 @@
 
         // «+44 7700…» o «0044 7700…»: el prefijo pasa a la lista y en el campo queda el resto
         function takeCountry() {
-            const value = input.value.trim();
+            const value = input.value.replace(/\s/g,'');
             if (!value.startsWith('+') && !value.startsWith('00')) return;
             const digits = value.replace(/\D/g, '').slice(value.startsWith('00') ? 2 : 0);
             const code = callingCodeOf(codes, digits);
@@ -131,9 +138,15 @@
 
         function format(partial) {
             if (!/^[\d\s().-]*$/.test(input.value)) return; // con otros caracteres se deja tal cual para que se vea el error
+            if (/^\s*(00)/.test(input.value)) return; // si empieza por el 00 no le des formato que le quiere dar un prefijo nuevo
             const code = select.value;
             const digits = partial ? input.value.replace(/\D/g, '') : nationalDigits(code, input.value);
             input.value = group(code, digits, partial);
+        }
+
+        const defaultPlaceholder = input.placeholder;
+        function  updatePlaceholder() {
+            input.placeholder = EXAMPLES[select.value] || defaultPlaceholder
         }
 
         // Cerrada, la lista solo enseña el prefijo («+34»); al abrirla, también el país («+34 (España)»)
@@ -149,8 +162,12 @@
         select.addEventListener('change', showShort);
         select.addEventListener('blur', showShort);
 
-        // No deja pasar de las cifras del país (9 en España). Con «+» o «00» delante se deja: trae su propio prefijo
-        const tooLong = value => !/^\s*(\+|00)/.test(value) && value.replace(/\D/g, '').length > maxDigits(select.value, value);
+        // No deja pasar de las cifras del país (9 en España). Con "+" o "00" delante se deja: trae su propio prefijo
+        // hacemos que si es una sucesión de 0 no pueda traspasar el maximo permitido
+        const tooLong = value => {
+            const newValue = value.replace(/\s/g,'');
+            return newValue.replace(/\D/g, '').length > maxDigits(select.value, value) || /^\s*(000)/.test(newValue);
+        }
         input.addEventListener('beforeinput', e => {
             // Solo números: el prefijo va en la lista y los espacios los pone el formato
             if (e.inputType === 'insertText' && /[^\d ]/.test(e.data || '')) {
@@ -178,11 +195,13 @@
         input.addEventListener('blur', () => format(false));
         select.addEventListener('change', () => {
             format(false);
+            updatePlaceholder();
             input.dispatchEvent(new Event('input', { bubbles: true }));
         });
         takeCountry();
         format(false);
         showShort();
+        updatePlaceholder(); //para que se actualice al momento el placeholder
     }
 
     document.addEventListener('DOMContentLoaded', () => {

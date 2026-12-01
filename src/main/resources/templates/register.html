@@ -43,7 +43,7 @@
                 </div>
 
                 <div class="form-group">
-                    <!--/* th:for: el id lo pone el fragmento phone-input y IntelliJ no lo ve */--><label th:for="${'phoneInput'}" class="form-label">Teléfono de contacto <span class="form-label-hint">(opcional)</span></label>
+                    <label th:for="${'phoneInput'}" class="form-label">Teléfono de contacto <span class="form-label-hint">(opcional)</span></label>
                     <div th:replace="~{fragments/phone-input :: input('phoneInput', 'phone', 'phoneCountry', ${phoneCountry},
                             ${phone}, '600 000 000', 'form-control', false, null)}"></div>
                 </div>
