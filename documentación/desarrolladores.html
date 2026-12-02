@@ -96,7 +96,7 @@
                     <a href="manual-acciones.html">Manual de Acciones</a>; las reglas para trabajar en el repositorio, en <code>CLAUDE.md</code>.
                 </p>
                 <div class="hero-meta-row">
-                    <div class="hero-meta-item"><span>Estado:</span><strong>0.10.0-beta + cambios sin publicar · 1 dic 2026 · en cuquora.com</strong></div>
+                    <div class="hero-meta-item"><span>Estado:</span><strong>0.10.0-beta + cambios sin publicar · 2 dic 2026 · en cuquora.com</strong></div>
                     <div class="hero-meta-item"><span>Backend:</span><strong>Java 21 · Spring Boot 4.1 · JPA · Flyway</strong></div>
                     <div class="hero-meta-item"><span>Front:</span><strong>Thymeleaf + CSS propio + JS sin framework</strong></div>
                     <div class="hero-meta-item"><span>Datos:</span><strong>PostgreSQL 16 (H2 en dev; tests en PostgreSQL con Testcontainers)</strong></div>
@@ -1014,6 +1014,54 @@
                     <figcaption><strong>El dueño es un trabajador más</strong> con permisos de más. En <code>/worker/**</code> todo es solo del dueño salvo lo que lista <code>TeamRoutes</code> (cerrado por defecto: un endpoint que se olvide apuntar no queda abierto); lo frena <code>CenterOwnerInterceptor</code> (formulario → vuelve con <code>errorMessage</code>; fetch → 403 JSON). Las vistas usan <code>isCenterOwner</code> y <code>ownerName</code> (de <code>CurrentUserModelAdvice</code>) para esconder botones. Un trabajador no puede usar el área de cliente: desde un centro ve un aviso con enlace a su panel.</figcaption>
                 </figure>
 
+                <h3>Iniciar sesión con contraseña</h3>
+                <p>No hay ningún <code>@PostMapping("/login")</code>: <code>AuthController</code> solo pinta la página (<code>GET /login</code>). El envío lo recoge la cadena de filtros de Spring Security, configurada en <code>SecurityConfig.formLogin()</code> con los campos <code>identifier</code> y <code>password</code>.</p>
+                <ol class="flow">
+                    <li><strong>Freno</strong><span>¿demasiados fallos? fuera sin mirar la contraseña</span></li>
+                    <li><strong>Busca</strong><span>por correo o por nombre único</span></li>
+                    <li><strong>Tarjeta</strong><span>copia id, rol y centro para la sesión</span></li>
+                    <li><strong>Compara</strong><span>BCrypt con la sal del propio hash</span></li>
+                    <li><strong>Sesión</strong><span>id nuevo y, si marcó, «recordar»</span></li>
+                    <li><strong>Destino</strong><span>la página que pidió o su inicio</span></li>
+                </ol>
+                <div class="table-responsive">
+                    <table class="doc-table">
+                        <thead><tr><th>Paso</th><th>Dónde</th><th>Detalle</th></tr></thead>
+                        <tbody>
+                            <tr><td>Freno</td><td><code>LoginThrottleFilter</code></td><td>Va antes de <code>UsernamePasswordAuthenticationFilter</code> (<code>addFilterBefore</code>). Si está bloqueado: <code>/login?blocked</code>.</td></tr>
+                            <tr><td>Busca</td><td><code>AppUserDetailsService</code></td><td>Correo, o nombre con <code>findTop2ByNameIgnoreCase</code>: con dos personas del mismo nombre no entra nadie.</td></tr>
+                            <tr><td>Tarjeta</td><td><code>AppUserDetails.from(user)</code></td><td>Rol como <code>ROLE_CLIENT</code>/<code>ROLE_WORKER</code>; <code>isEnabled()</code> = <code>hasAccount()</code> (contraseña o Google).</td></tr>
+                            <tr><td>Compara</td><td><code>SecurityConfig.passwordEncoder()</code></td><td><code>BCryptPasswordEncoder.matches()</code>; nunca se descifra nada.</td></tr>
+                            <tr><td>Sesión</td><td><code>AuthenticationSessionService</code>, <code>RememberMe</code></td><td>Cambia el id de sesión (contra <em>session fixation</em>); cookie <code>remember-me</code> si llega <code>rememberMe=true</code>.</td></tr>
+                            <tr><td>Destino</td><td><code>RoleBasedAuthenticationSuccessHandler</code>, <code>RoleHomes</code></td><td>La página protegida guardada o <code>/centers</code> (cliente) y <code>/worker/dashboard</code> (trabajador).</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p>Si falla, <code>LoginFailureHandler</code> suma el fallo, guarda lo escrito en la sesión (<code>LOGIN_LAST_IDENTIFIER</code>, que <code>loginPage</code> devuelve al campo) y redirige a <code>/login?error</code>. El aviso es el mismo exista o no la cuenta, para no revelar qué correos están dados de alta. Lo que queda en la sesión es un <code>AppUserDetails</code>, no la entidad <code>User</code>: los controladores lo reciben con <code>@AuthenticationPrincipal</code> y el centro sale siempre de ahí, nunca de la URL.</p>
+
+                <h3>Entrar con Google</h3>
+                <p>Solo se activa con credenciales de Google (<code>GoogleLoginSettings.isEnabled()</code>). Es OpenID Connect: Cuquora nunca ve la contraseña de Google.</p>
+                <ol class="flow">
+                    <li><strong>Botón</strong><span>lleva la casilla «recordar» en la URL</span></li>
+                    <li><strong>Ida</strong><span>la casilla se apunta en la sesión</span></li>
+                    <li><strong>Vuelta</strong><span>buscar, enlazar o crear la cuenta</span></li>
+                    <li><strong>Misma sesión</strong><span>igual que con contraseña</span></li>
+                </ol>
+                <div class="table-responsive">
+                    <table class="doc-table">
+                        <thead><tr><th>Paso</th><th>Dónde</th><th>Detalle</th></tr></thead>
+                        <tbody>
+                            <tr><td>Botón</td><td><code>login.html</code>, <code>pages/login.js</code></td><td>Enlace a <code>/oauth2/authorization/google</code>; el JS añade <code>?rememberMe=true</code> si la casilla está marcada.</td></tr>
+                            <tr><td>Ida</td><td><code>GoogleAuthorizationRequestResolver</code></td><td>Guarda la casilla en <code>GOOGLE_LOGIN_REMEMBER_ME</code>: a la vuelta el parámetro ya no viaja.</td></tr>
+                            <tr><td>Vuelta</td><td><code>GoogleOidcUserService</code> → <code>UserService.signInWithGoogle</code></td><td>Por <code>googleId</code>; si no, enlaza por correo; si no, crea un <code>CLIENT</code> sin contraseña. Exige correo verificado por Google.</td></tr>
+                            <tr><td>Misma sesión</td><td><code>RoleBasedAuthenticationSuccessHandler</code></td><td>Cambia el usuario de Google por el <code>AppUserDetails</code> de siempre y crea el dispositivo recordado si tocaba.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p>Al enlazar una cuenta con contraseña y correo <em>sin verificar</em>, se borra esa contraseña, sus dispositivos recordados y sus otras sesiones: quien la puso podía no ser la dueña del correo. Los errores de <code>signInWithGoogle</code> viajan como error OAuth2 con código <code>cuquora_account</code> y <code>GoogleLoginFailureHandler</code> los enseña tal cual en <code>/login</code>.</p>
+
+                <h3>Defensas</h3>
+
                 <div class="table-responsive">
                     <table class="doc-table">
                         <thead><tr><th>Defensa</th><th>Dónde</th><th>Qué hace</th></tr></thead>
@@ -1025,9 +1073,27 @@
                             <tr><td>Correo verificado</td><td><code>users.email_verified</code>, <code>UserService.registerClient</code></td><td>Si alguien se registra con el correo de un cliente dado de alta a mano, no se queda la cuenta: llega un enlace a ese correo.</td></tr>
                             <tr><td>Cabeceras</td><td><code>SecurityConfig.contentSecurityPolicy</code></td><td><code>script-src 'self'</code> y <code>style-src 'self'</code>: sin scripts ni estilos en línea. HSTS y cookies <code>Secure</code> en prod.</td></tr>
                             <tr><td>Errores</td><td><code>application-prod.properties</code></td><td>Sin trazas, nombres de excepción ni rutas en las respuestas.</td></tr>
+                            <tr><td>CSRF</td><td><code>SecurityConfig</code> (activado)</td><td>Todo POST lleva <code>_csrf</code>: <code>th:action</code> lo añade solo y <code>app.js</code> lo pone en los <code>fetch</code>. Por eso cerrar sesión es un <code>POST /logout</code>.</td></tr>
+                            <tr><td>«Recordar mi sesión»</td><td><code>PersistentTokenBasedRememberMeServices</code>, <code>JdbcRememberMeTokenRepository</code> (V4)</td><td>Cookie con serie y token, 14 días. Cada uso cambia el token; si llega una serie con un token ya gastado, se trata como robo y se olvidan todos los dispositivos de la cuenta.</td></tr>
+                            <tr><td>Rol equivocado</td><td><code>RoleAwareAccessDeniedHandler</code></td><td>Un cliente en <code>/worker/**</code> (o al revés) vuelve a su inicio con un aviso; fetch, API y POST reciben 403.</td></tr>
+                            <tr><td>Rutas que no existen</td><td><code>SecurityConfig.unmappedRoute()</code></td><td>Pasan sin login para que salga el 404 de verdad y no el login: no se revela qué rutas existen.</td></tr>
                         </tbody>
                     </table>
                 </div>
+                <h3>Echar a alguien al momento</h3>
+                <p>La sesión guarda cómo era la persona al entrar. Lo que puede cambiar después se comprueba en cada petición con interceptores, registrados en este orden en <code>WebConfig.addInterceptors()</code>. Al contrario que un filtro, un interceptor ya sabe qué método va a responder, así que puede mirar si la clase lleva <code>@ApiEndpoint</code> o leer el patrón de la ruta.</p>
+                <div class="table-responsive">
+                    <table class="doc-table">
+                        <thead><tr><th>Interceptor</th><th>Rutas</th><th>Comprueba (en la BD o en memoria)</th><th>Aviso</th></tr></thead>
+                        <tbody>
+                            <tr><td><code>PasswordChangeInterceptor</code></td><td><code>/**</code></td><td>Que la sesión empezó después del último cambio de contraseña (<code>PasswordChangeSessions</code>, en memoria; se apunta en <code>afterCommit</code>)</td><td>«Tu contraseña ha cambiado…»</td></tr>
+                            <tr><td><code>CenterMembershipInterceptor</code></td><td><code>/worker/**</code></td><td>Que sigue en el equipo (<code>existsByIdAndCenterId</code>)</td><td>«Ya no formas parte del equipo de…»</td></tr>
+                            <tr><td><code>CenterOwnerInterceptor</code></td><td><code>/worker/**</code></td><td>Que la ruta está en <code>TeamRoutes</code> o es el dueño (<code>CenterAccess.isOwner</code>, cada vez)</td><td>«Solo el dueño del centro…»</td></tr>
+                            <tr><td><code>DeletedAccountInterceptor</code></td><td><code>/client/**</code></td><td>Que la cuenta no está borrada (<code>deletedAt</code> nulo)</td><td>«Esta cuenta se ha borrado.»</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p>Los que expulsan siguen el mismo patrón: olvidan el dispositivo recordado, cierran la sesión y, si es fetch, responden 403 con <code>{"message": …}</code>; si no, dejan <code>errorMessage</code> en un flash con destino <code>/login</code> y redirigen. <code>CenterOwnerInterceptor</code> no expulsa: vuelve a la pantalla de la sección (<code>screenOf</code>). Al añadir un comprobante nuevo de este tipo, cópialo de uno de estos.</p>
             </section>
 
             <!-- ============================================================ -->
@@ -1391,6 +1457,22 @@
                     </table>
                 </div>
                 <p>Los campos de formulario llevan <code>.form-control</code> (input, select y textarea; <code>.field-textarea-auto</code> añade el crecimiento automático de la ficha). Un modal con formulario largo lleva <code>.ui-modal-overlay--sheet</code> en el fondo y <code>.ui-modal--sheet</code> en la caja: en el móvil sube desde abajo, con asa y scroll vertical (como «Editar tratamiento»). <code>button</code>, <code>input</code>, <code>select</code> y <code>textarea</code> heredan la letra de la página con <code>font: inherit</code>: sin eso el navegador les pone Arial.</p>
+
+                <h3>Campo de teléfono</h3>
+                <p><code>fragments/phone-input.html</code> pinta la lista de prefijos y el número aparte; <code>phone-input.js</code> lo hace cómodo. Necesita en el modelo <code>phoneCountries</code> y <code>callingCodes</code> (de <code>PhoneNumbers</code>). Las reglas son las de <code>PhoneNumbers.java</code>: si cambias una allí, cámbiala aquí.</p>
+                <div class="table-responsive">
+                    <table class="doc-table">
+                        <thead><tr><th>Qué</th><th>Dónde en el JS</th><th>Cómo funciona</th></tr></thead>
+                        <tbody>
+                            <tr><td>Agrupar cifras</td><td><code>GROUPS</code>, <code>group()</code>, <code>defaultGroups()</code></td><td>España 3-3-3, Francia 1-2-2-2-2, Reino Unido 4-6, EE. UU. 3-3-4… Con el 0 nacional de <code>TRUNK_ZERO</code> (Francia, Reino Unido…) el primer grupo lo incluye: «06 12 34 56 78».</td></tr>
+                            <tr><td>Cambiar de prefijo escribiendo</td><td><code>takeCountry()</code>, <code>callingCodeOf()</code></td><td>«+44…» o «0044…» eligen el país en la lista (prefijos de 1 a 3 cifras). Mientras empieza por «00» no se agrupa, para que los dos ceros no se separen.</td></tr>
+                            <tr><td>Límite de cifras</td><td><code>maxDigits()</code>, <code>tooLong</code></td><td>Las del país (+1 si lleva 0 nacional) o hasta 15 en total; tras «00», como mucho 3 cifras de prefijo; nunca «000».</td></tr>
+                            <tr><td>País que no está en la lista</td><td><code>selectCountry()</code></td><td>Añade la opción «+NNN (otro país)» y la elige.</td></tr>
+                            <tr><td>Ejemplo del campo</td><td><code>EXAMPLES</code>, <code>updatePlaceholder()</code></td><td>Cambia el placeholder al cambiar de país; si no hay ejemplo, deja el de la plantilla.</td></tr>
+                            <tr><td>Validar</td><td><code>Cuquora.validators.phoneNumber()</code></td><td>Mismo mensaje que el servidor (<code>problem()</code>); el servidor vuelve a comprobarlo siempre.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
 
                 <div class="callout callout-info">
                     <div class="callout-icon">📐</div>
