@@ -87,7 +87,7 @@ public class SecurityConfig {
         return new BCryptPasswordEncoder();
     }
 
-    /** Dispositivos recordados (tabla persistent_logins, migración V4). */
+    /** Dispositivos recordados (tabla persistent_logins, migración Vx). */
     @Bean
     public PersistentTokenRepository rememberMeTokens(DataSource dataSource) {
         return new JdbcRememberMeTokenRepository(new JdbcTemplate(dataSource));
@@ -120,6 +120,8 @@ public class SecurityConfig {
                                                    ApplicationContext context)
             throws Exception {
 
+        // muestra a que paginas tiene permitido el usuario entrar en base a si las url son publicas o del directorio estatico
+        //o si necesitan un rol para entrar, este bloque se encarga de controlarlo
         http.authorizeHttpRequests(auth -> {
             auth.requestMatchers(STATIC_RESOURCES).permitAll();
             auth.requestMatchers(PUBLIC_PAGES).permitAll();
@@ -134,6 +136,7 @@ public class SecurityConfig {
             auth.anyRequest().authenticated();
         });
 
+        // comprueba el post a login y comprueba los campos identifier y password para evitar que un atacante los modifique
         http.formLogin(form -> form
                 .loginPage("/login")
                 .loginProcessingUrl("/login")
@@ -159,16 +162,19 @@ public class SecurityConfig {
                     .failureHandler(googleFailureHandler));
         }
 
+        // usa el bean que hemos configurado antes en seguridad para guardar aqui el token y guardar que se nos recordará la sesión
         http.rememberMe(remember -> remember
                 .rememberMeServices(rememberMeServices)
                 .key(rememberMeKey));
 
+        // cierra la sesion y borra las cookies indicadas
         http.logout(logout -> logout
                 .logoutUrl("/logout")
                 .logoutSuccessUrl("/login?logout")
                 .deleteCookies("JSESSIONID", "remember-me")
                 .permitAll());
 
+        // para que si entras donde no te corresponde te avise con un mensaje y te envie a tu pagina
         http.exceptionHandling(ex -> ex.accessDeniedHandler(accessDeniedHandler));
 
         // Tras iniciar sesión se vuelve a la página protegida que se pidió (p. ej. el centro elegido),
@@ -177,17 +183,18 @@ public class SecurityConfig {
         requestCache.setMatchingRequestParameterName(null);
         http.requestCache(cache -> cache.requestCache(requestCache));
 
-        // Cabeceras de seguridad. Spring ya pone nosniff, X-Frame-Options y, cuando la petición llega por HTTPS, HSTS.
+        // Cabeceras de seguridad. Spring ya pone nosniff, X-Frame-Options y, cuando la petición llega por HTTPS, HSTS,
+        // los permisos que le demos al navegador tyambien se guardan aqui
         http.headers(headers -> headers
                 .contentSecurityPolicy(csp -> csp.policyDirectives(contentSecurityPolicy(h2ConsoleEnabled)))
                 .referrerPolicy(referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
                 .permissionsPolicyHeader(permissions -> permissions.policy(PERMISSIONS_POLICY)));
-
+        // quita el csrf y deja los macros para h2-console
         if (h2ConsoleEnabled) {
             http.csrf(csrf -> csrf.ignoringRequestMatchers("/h2-console/**"));
             http.headers(headers -> headers.frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin));
         }
-
+        // reconstruye http para que se tenga en cuenta este flujo en cada peticion
         return http.build();
     }
 
