@@ -33,6 +33,9 @@
                             <i class="lucide-phone" aria-hidden="true"></i>
                             <th:block th:replace="~{fragments/tel :: link(${client.phone})}"></th:block>
                         </span>
+                        <span class="profile-chip" th:if="${whatsAppUrl != null}">
+                            <th:block th:replace="~{fragments/tel :: whatsapp(${whatsAppUrl}, ${client.name})}"></th:block>
+                        </span>
                         <span class="profile-chip" th:if="${client.hasRealEmail()}">
                             <i class="lucide-mail" aria-hidden="true"></i>
                             <span th:text="${client.email}">cliente@email.com</span>

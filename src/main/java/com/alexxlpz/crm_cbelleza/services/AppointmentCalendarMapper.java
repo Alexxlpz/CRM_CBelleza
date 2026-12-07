@@ -62,6 +62,7 @@ public class AppointmentCalendarMapper {
                 .clientNoShows(clientNoShows)
                 .workerChosenByClient(app.getStatus() == AppointmentStatus.PENDING && app.getWorker() != null
                         && (app.getLastChange() == AppointmentChange.REQUESTED || app.getLastChange() == AppointmentChange.RESCHEDULED_BY_CLIENT))
+                .whatsAppUrl(app.getClient() != null && app.getClient().isDeleted() ? null : WhatsAppLinks.forAppointment(app, now.toLocalDate()))
                 .build();
     }
 

@@ -98,6 +98,25 @@
 
     <div th:replace="~{fragments/reviews :: reviewModal}"></div>
 
+    <!--/* «Añadir al calendario» de una cita confirmada: client-appointments.js pone los enlaces de la cita pulsada */-->
+    <div class="ui-modal-overlay ui-modal-overlay--sheet" id="calendarModal" hidden th:if="${!googleCalendarUrls.isEmpty()}">
+        <div class="ui-modal ui-modal--sheet" role="dialog" aria-modal="true" aria-labelledby="calendarModalTitle">
+            <button type="button" class="ui-modal-close" data-modal-close aria-label="Cerrar"><i class="lucide-x" aria-hidden="true"></i></button>
+            <h2 class="ui-modal-title" id="calendarModalTitle"><i class="lucide-calendar-plus" aria-hidden="true"></i> Añadir al calendario</h2>
+            <p class="ui-modal-text" id="calendarModalContext">Manicura rusa · martes 8/12, 11:00</p>
+            <div class="directions-options">
+                <a class="btn btn-secondary" id="calendarModalGoogle" href="#" target="_blank" rel="noopener noreferrer">
+                    <i class="lucide-calendar" aria-hidden="true"></i> Google Calendar</a>
+                <a class="btn btn-secondary" id="calendarModalFile" href="#" download>
+                    <i class="lucide-download" aria-hidden="true"></i> Apple, Outlook u otro calendario</a>
+            </div>
+            <p class="form-hint calendar-modal-hint" th:if="${calendarSync.available}">
+                Si usas Google Calendar, puedes <a th:href="@{/client/profile#google-calendar}">activarlo en tu perfil</a>
+                y tus citas se añadirán solas, también si el centro las cambia.
+            </p>
+        </div>
+    </div>
+
     <div th:replace="~{fragments/footer :: footer('© 2026 Cuquora CRM. Software de gestión para centros de estética, salones y spas.')}"></div>
 
     <script th:src="@{/js/pages/client-appointments.js}" defer></script>

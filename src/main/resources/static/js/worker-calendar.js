@@ -401,7 +401,7 @@ document.addEventListener('DOMContentLoaded', function () {
             </div>
             <div class="agenda-item-detail">
                 <i class="lucide-phone" aria-hidden="true"></i>
-                <span>Teléfono: ${Cuquora.telLink(client.phone || app.guestPhone)}</span>
+                <span>Teléfono: ${Cuquora.telLink(client.phone || app.guestPhone)}${Cuquora.whatsAppLink(app.whatsAppUrl, client.name || app.guestName)}</span>
             </div>
             <div class="agenda-item-detail">
                 <i class="lucide-sparkles" aria-hidden="true"></i>

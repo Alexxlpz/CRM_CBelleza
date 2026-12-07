@@ -5,9 +5,11 @@ import com.alexxlpz.crm_cbelleza.entities.AppointmentStatus;
 import com.alexxlpz.crm_cbelleza.entities.Center;
 import com.alexxlpz.crm_cbelleza.entities.Treatment;
 import com.alexxlpz.crm_cbelleza.exceptions.BusinessRuleException;
+import com.alexxlpz.crm_cbelleza.googlecalendar.GoogleCalendarService;
 import com.alexxlpz.crm_cbelleza.security.AppUserDetails;
 import com.alexxlpz.crm_cbelleza.services.AppointmentService;
 import com.alexxlpz.crm_cbelleza.services.BookingService;
+import com.alexxlpz.crm_cbelleza.services.CalendarInvites;
 import com.alexxlpz.crm_cbelleza.services.CenterService;
 import com.alexxlpz.crm_cbelleza.services.ClientCardService;
 import com.alexxlpz.crm_cbelleza.services.LoyaltyService;
@@ -48,6 +50,7 @@ public class ClientBookingController {
     private final ReviewService reviewService;
     private final CenterPageModel centerPage;
     private final ClientCardService clientCards;
+    private final GoogleCalendarService googleCalendar;
 
     public ClientBookingController(CenterService centerService,
                                    UserService userService,
@@ -57,7 +60,9 @@ public class ClientBookingController {
                                    LoyaltyService loyaltyService,
                                    ReviewService reviewService,
                                    CenterPageModel centerPage,
-                                   ClientCardService clientCards) {
+                                   ClientCardService clientCards,
+                                   GoogleCalendarService googleCalendar) {
+        this.googleCalendar = googleCalendar;
         this.centerPage = centerPage;
         this.clientCards = clientCards;
         this.reviewService = reviewService;
@@ -156,6 +161,14 @@ public class ClientBookingController {
                 .map(Appointment::getId)
                 .collect(Collectors.toSet());
         model.addAttribute("changeableIds", changeable);
+        // «Añadir al calendario»: solo las confirmadas, y no si ya se le añaden solas a su Google Calendar
+        GoogleCalendarService.CalendarSyncStatus calendarSync = googleCalendar.status(client.getId());
+        boolean calendarSynced = calendarSync.connected();
+        model.addAttribute("calendarSync", calendarSync);
+        String siteUrl = (String) model.getAttribute("siteUrl"); // lo pone SiteModelAdvice antes de llegar aquí
+        model.addAttribute("googleCalendarUrls", calendarSynced ? Map.of() : appointments.upcoming().stream()
+                .filter(app -> app.getStatus() == AppointmentStatus.CONFIRMED)
+                .collect(Collectors.toMap(Appointment::getId, app -> CalendarInvites.googleCalendarUrl(app, siteUrl))));
         // Valoraciones: la nota de las que ya valoró y las completadas que aún puede valorar
         Map<Long, Integer> ratings = reviewService.ratingsOfClient(client.getId());
         model.addAttribute("reviewRatings", ratings);

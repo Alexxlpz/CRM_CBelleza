@@ -119,7 +119,8 @@ public class DashboardService {
                     client != null ? noShowsByClient.getOrDefault(client.getId(), 0L).intValue() : 0,
                     state,
                     phoneOf(a),
-                    client != null ? allergies.get(client.getId()) : null);
+                    client != null ? allergies.get(client.getId()) : null,
+                    WhatsAppLinks.forAppointment(a, now.toLocalDate()));
         }).toList();
     }
 
@@ -142,7 +143,8 @@ public class DashboardService {
                             client != null && !client.isDeleted(),
                             a.getTreatment() != null ? a.getTreatment().getName() : "",
                             worker != null ? worker.getName() : null,
-                            phoneOf(a));
+                            phoneOf(a),
+                            WhatsAppLinks.forAppointment(a, now.toLocalDate()));
                 })
                 .toList();
     }
@@ -189,19 +191,22 @@ public class DashboardService {
                                  int pendingAppointments, int lowStockCount) {
     }
 
-    /** Una solicitud de «Por aprobar»: cuándo, quién, qué y con quién la pidió (nulo = «Cualquiera»). */
+    /**
+     * Una solicitud de «Por aprobar»: cuándo, quién, qué y con quién la pidió (nulo = «Cualquiera»). {@code whatsAppUrl}
+     * abre WhatsApp con un saludo sobre la solicitud (nulo si no hay un teléfono válido).
+     */
     public record PendingRequest(Long id, LocalDateTime start, String dayLabel, Long clientId, String clientName, boolean clientHasCard,
-                                 String treatmentName, String workerName, String clientPhone) {
+                                 String treatmentName, String workerName, String clientPhone, String whatsAppUrl) {
     }
 
     /** En qué momento del día está una cita respecto a «ahora». */
     public enum TimeState { PAST, NOW, NEXT, LATER }
 
-    /** Una línea de «Hoy»: lo que la trabajadora necesita ver de un vistazo. */
+    /** Una línea de «Hoy»: lo que la trabajadora necesita ver de un vistazo ({@code whatsAppUrl}: nulo sin teléfono válido). */
     public record TodayAppointment(Long id, LocalDateTime start, LocalDateTime end, Long clientId, String clientName,
                                    boolean clientHasCard, String treatmentName, Long workerId, String workerName,
                                    AppointmentStatus status, int clientNoShows, TimeState timeState,
-                                   String clientPhone, String clientAllergies) {
+                                   String clientPhone, String clientAllergies, String whatsAppUrl) {
 
         public boolean isPast() {
             return timeState == TimeState.PAST;

@@ -77,7 +77,10 @@
                             </p>
                             <p class="today-phone" th:if="${req.clientPhone != null}">
                                 <i class="lucide-phone" aria-hidden="true"></i>
-                                <th:block th:replace="~{fragments/tel :: link(${req.clientPhone})}"></th:block>
+                                <span class="today-phone-links">
+                                    <th:block th:replace="~{fragments/tel :: link(${req.clientPhone})}"></th:block>
+                                    <th:block th:replace="~{fragments/tel :: whatsapp(${req.whatsAppUrl}, ${req.clientName})}"></th:block>
+                                </span>
                             </p>
                         </div>
                         <div class="today-side request-actions">
@@ -145,7 +148,10 @@
                             </p>
                             <p class="today-phone" th:if="${app.clientPhone != null}">
                                 <i class="lucide-phone" aria-hidden="true"></i>
-                                <th:block th:replace="~{fragments/tel :: link(${app.clientPhone})}"></th:block>
+                                <span class="today-phone-links">
+                                    <th:block th:replace="~{fragments/tel :: link(${app.clientPhone})}"></th:block>
+                                    <th:block th:replace="~{fragments/tel :: whatsapp(${app.whatsAppUrl}, ${app.clientName})}"></th:block>
+                                </span>
                             </p>
                             <p class="today-warning" th:if="${app.clientAllergies != null}">
                                 <i class="lucide-alert-triangle" aria-hidden="true"></i>

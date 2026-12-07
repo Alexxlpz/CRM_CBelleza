@@ -1,4 +1,4 @@
-// Mis citas (cliente): valorar una cita del historial.
+// Mis citas (cliente): valorar una cita del historial y añadir una cita al calendario.
 // Va en un fichero aparte (no dentro de la plantilla) para que la CSP no tenga que permitir scripts en línea.
 // Valorar una cita del historial: un solo modal que se rellena con la cita del botón pulsado
 const reviewForm = document.getElementById('reviewForm');
@@ -64,5 +64,21 @@ if (loyaltyCarousel && loyaltyDots.length) {
     }, { passive: true });
     loyaltyDots.forEach((dot, i) => dot.addEventListener('click', () => {
         loyaltyCarousel.scrollTo({ left: loyaltyCarousel.scrollLeft + loyaltyCards[i].getBoundingClientRect().left - loyaltyCarousel.getBoundingClientRect().left, behavior: Cuquora.scrollBehavior() });
+    }));
+}
+
+// «Añadir al calendario»: sin JS el enlace descarga el .ics; aquí se deja elegir también Google Calendar, que en
+// Android no abre los .ics descargados.
+const calendarModal = document.getElementById('calendarModal');
+if (calendarModal) {
+    const google = document.getElementById('calendarModalGoogle');
+    const file = document.getElementById('calendarModalFile');
+    [google, file].forEach(option => option.addEventListener('click', () => calendarModal.querySelector('[data-modal-close]').click()));
+    document.querySelectorAll('a[data-calendar-google]').forEach(link => link.addEventListener('click', e => {
+        e.preventDefault();
+        google.href = link.dataset.calendarGoogle;
+        file.href = link.href;
+        document.getElementById('calendarModalContext').textContent = link.dataset.calendarTitle || '';
+        Cuquora.openModal('calendarModal');
     }));
 }

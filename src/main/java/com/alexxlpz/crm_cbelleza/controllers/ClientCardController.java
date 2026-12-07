@@ -3,6 +3,7 @@ package com.alexxlpz.crm_cbelleza.controllers;
 import com.alexxlpz.crm_cbelleza.dto.ClientSummaryDTO;
 import com.alexxlpz.crm_cbelleza.entities.Appointment;
 import com.alexxlpz.crm_cbelleza.entities.AppointmentStatus;
+import com.alexxlpz.crm_cbelleza.entities.Center;
 import com.alexxlpz.crm_cbelleza.entities.ProductSale;
 import com.alexxlpz.crm_cbelleza.exceptions.BusinessRuleException;
 import com.alexxlpz.crm_cbelleza.exceptions.DuplicateClientException;
@@ -19,6 +20,7 @@ import com.alexxlpz.crm_cbelleza.services.ClientCardService.ClientCardView;
 import com.alexxlpz.crm_cbelleza.services.ClientCardTemplateService;
 import com.alexxlpz.crm_cbelleza.services.AppointmentMediaService;
 import com.alexxlpz.crm_cbelleza.services.TreatmentSummaryService;
+import com.alexxlpz.crm_cbelleza.services.WhatsAppLinks;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -110,7 +112,10 @@ public class ClientCardController {
         model.addAttribute("visitSummary", ClientVisitSummary.of(appointments, sales,
                 summaryService.centerNow(worker.getCenterId())));
         model.addAttribute("saleItems", inventoryService.getInventoryByCenter(worker.getCenterId()));
-        model.addAttribute("loyalty", loyaltyService.cardFor(centerService.getCenterById(worker.getCenterId()), view.client()));
+        Center center = centerService.getCenterById(worker.getCenterId());
+        model.addAttribute("loyalty", loyaltyService.cardFor(center, view.client()));
+        model.addAttribute("whatsAppUrl", view.client().isDeleted() ? null
+                : WhatsAppLinks.forClient(view.client().getName(), view.client().getPhone(), center));
         return "worker/client_detail";
     }
 

@@ -17,13 +17,20 @@
                 <i class="lucide-map-pin" aria-hidden="true"></i>
                 <span th:text="${app.center.name}">Centro Histórico</span>
             </div>
-            <div class="appointment-detail-item">
+            <div class="appointment-detail-item appointment-detail-item--when">
                 <i class="lucide-calendar" aria-hidden="true"></i>
-                <span>
-                    <th:block th:if="${app.status.name() == 'PROPOSED'}">Pediste: </th:block>
-                    <time class="appointment-when" th:datetime="${app.dateTime}"
+                <!--/* Fecha y, si no cabe a su lado, «Añadir al calendario» debajo, alineado con ella */-->
+                <span class="appointment-when-row">
+                    <span><th:block th:if="${app.status.name() == 'PROPOSED'}">Pediste: </th:block><time class="appointment-when" th:datetime="${app.dateTime}"
                           th:text="${dateLabels != null and dateLabels.containsKey(app.id)} ? ${dateLabels.get(app.id)} : ${#temporals.format(app.dateTime, 'dd/MM/yyyy HH:mm')}"
-                          th:title="${#temporals.format(app.dateTime, 'dd/MM/yyyy HH:mm')}">Hoy · 11:00</time>
+                          th:title="${#temporals.format(app.dateTime, 'dd/MM/yyyy HH:mm')}">Hoy · 11:00</time></span>
+                    <!--/* Solo confirmadas. Sin JS descarga el .ics; con JS (client-appointments.js) deja elegir Google Calendar */-->
+                    <a class="appointment-calendar-link" th:if="${googleCalendarUrls != null and googleCalendarUrls.containsKey(app.id)}"
+                       th:href="@{/client/appointments/{id}/calendario.ics(id=${app.id})}" download
+                       th:attr="data-calendar-google=${googleCalendarUrls.get(app.id)},data-calendar-title=${app.treatment.name + ' · ' + #temporals.format(app.dateTime, 'EEEE d/MM, HH:mm')}">
+                        <i class="lucide-calendar-plus" aria-hidden="true"></i>Añadir al calendario</a>
+                    <span class="appointment-calendar-synced" th:if="${calendarSync != null and calendarSync.connected and app.status.name() == 'CONFIRMED'}">
+                        <i class="lucide-calendar-check" aria-hidden="true"></i>En tu Google Calendar</span>
                 </span>
             </div>
             <div class="appointment-detail-item appointment-moved" th:if="${app.previousDateTime != null and app.status.name() == 'CONFIRMED'}">

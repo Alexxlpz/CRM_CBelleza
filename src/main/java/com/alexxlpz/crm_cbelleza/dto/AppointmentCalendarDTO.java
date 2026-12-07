@@ -44,6 +44,8 @@ public class AppointmentCalendarDTO {
     private int clientNoShows;
     /** Solicitud en la que el cliente ha elegido profesional (sale en «La atiende»). */
     private boolean workerChosenByClient;
+    /** Abre WhatsApp con el chat del cliente y un saludo sobre esta cita (nulo si no hay un teléfono válido). */
+    private String whatsAppUrl;
 
     @Data
     @NoArgsConstructor

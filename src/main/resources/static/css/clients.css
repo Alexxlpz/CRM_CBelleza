@@ -452,6 +452,11 @@
     gap: 6px;
 }
 
+/* El chip ya separa: «WhatsApp» sin el margen que lleva junto a un teléfono */
+.profile-chip .whatsapp-link {
+    margin-left: 0;
+}
+
 /* Ficha Form Container */
 .card-panel {
     background: var(--card-bg);

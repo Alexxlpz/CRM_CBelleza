@@ -166,6 +166,20 @@ public final class PhoneNumbers {
     }
 
     /**
+     * Enlace que abre WhatsApp (en el móvil o en WhatsApp Web) con el chat de ese número y {@code text} ya escrito:
+     * «https://wa.me/34612345678?text=…». WhatsApp necesita el número con prefijo; si el guardado no lo trae, se pone
+     * el de {@code defaultCountry}. Nulo si el número no es válido: entonces no se ofrece WhatsApp.
+     */
+    public static String whatsAppHref(String phone, String defaultCountry, String text) {
+        if (FormText.isBlank(phone)) return null;
+        return tryNormalize(defaultCountry, phone)
+                .map(normalized -> "https://wa.me/" + normalized.replaceAll("\\D", "")
+                        + (FormText.isBlank(text) ? "" : "?text=" + java.net.URLEncoder.encode(text, java.nio.charset.StandardCharsets.UTF_8)
+                        .replace("+", "%20")))
+                .orElse(null);
+    }
+
+    /**
      * Prefijo que sale elegido al abrir un formulario: el del país desde el que se conecta la persona
      * ({@code CF-IPCountry}, que añade Cloudflare) o, si no se sabe, el del idioma del navegador (es-MX → México).
      * España si no hay ninguna pista o el país no se conoce.

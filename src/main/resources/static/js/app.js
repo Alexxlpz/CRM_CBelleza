@@ -4,7 +4,8 @@
  *  2. Menú lateral móvil (drawer) accesible: foco atrapado, Escape y retorno del foco.
  *  3. Diálogos propios (Cuquora.confirm / Cuquora.alert) en lugar de confirm()/alert() del navegador.
  *  4. Formularios con data-confirm="Mensaje": piden confirmación antes de enviarse.
- *  5. Cuquora.escapeHtml: para insertar texto del servidor en plantillas HTML de JavaScript; Cuquora.telLink: teléfono que llama.
+ *  5. Cuquora.escapeHtml: para insertar texto del servidor en plantillas HTML de JavaScript; Cuquora.telLink: teléfono que llama;
+ *     Cuquora.whatsAppLink: «WhatsApp» con el saludo ya escrito.
  *  6. Modales estáticos: <div class="ui-modal-overlay" id="x" hidden> se abren con
  *     [data-modal-open="x"] y se cierran con [data-modal-close], Escape o clic fuera.
  *  7. Selector de vista Tarjetas / Lista: [data-view-toggle="idDelListado"] con botones
@@ -57,6 +58,16 @@
         const digits = String(phone ?? '').replace(/[^\d+]/g, '');
         if (!digits) return '—';
         return `<a class="tel-link" href="tel:${escapeHtml(digits)}">${escapeHtml(phone)}</a>`;
+    }
+
+    /**
+     * «WhatsApp» junto al teléfono, como fragments/tel :: whatsapp: {@code url} la prepara el servidor (WhatsAppLinks)
+     * con el saludo ya escrito. Sin url (número no válido), nada.
+     */
+    function whatsAppLink(url, name) {
+        if (!url) return '';
+        return `<a class="tel-link whatsapp-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"
+                   aria-label="Escribir por WhatsApp a ${escapeHtml(name || 'la clienta')}"><i class="lucide-message-circle" aria-hidden="true"></i>WhatsApp</a>`;
     }
 
     /** Hasta dos iniciales de un nombre, como Center.getInitials() (hueco de la foto de un centro sin foto). */
@@ -172,6 +183,7 @@
         escapeHtml,
         initials,
         telLink,
+        whatsAppLink,
         /** 'smooth' salvo si el sistema pide reducir el movimiento (el CSS no frena el scroll hecho con JS). */
         scrollBehavior() {
             return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';

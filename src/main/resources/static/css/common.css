@@ -4213,6 +4213,17 @@ body.media-viewer-open {
     text-decoration-thickness: 2px;
 }
 
+/* «WhatsApp» junto al teléfono (fragments/tel :: whatsapp y Cuquora.whatsAppLink): el icono separa y no se subraya */
+.whatsapp-link {
+    margin-left: 8px;
+}
+
+.whatsapp-link i {
+    display: inline-block;
+    margin-right: 4px;
+    text-decoration: none;
+}
+
 /* ---------- Escala de porcentajes: pct-0 … pct-100 ---------- */
 /* Para lo que se dibuja según los datos (barras del análisis y de las reseñas) sin style="" en la plantilla:
    la plantilla pone la clase pct-N y el CSS de cada componente usa var(--pct) como alto o ancho. */
