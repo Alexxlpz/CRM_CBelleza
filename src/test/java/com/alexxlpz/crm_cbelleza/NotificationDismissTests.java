@@ -82,7 +82,7 @@ class NotificationDismissTests {
         product = inventory.findByCenterId(carlos.getCenter().getId()).getFirst();
         product.setStock(0);
         inventory.saveAndFlush(product);
-        soldOut = "¡Agotado! " + product.getProduct().getName();
+        soldOut = "Agotado: " + product.getProduct().getName();
     }
 
     private NotificationItem soldOutItem() {
@@ -188,8 +188,10 @@ class NotificationDismissTests {
                         .with(TestUsers.as(users, TestUsers.WORKER_CENTER_1)).with(csrf()))
                 .andExpect(status().isForbidden());
         mvc.perform(post("/worker/notifications/dismiss").param("key", soldOutItem().key())
+                        .header("X-Requested-With", "XMLHttpRequest")
                         .with(TestUsers.as(users, TestUsers.WORKER_CENTER_1)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("SESSION_EXPIRED"));
         assertTrue(dismissalRows.findKeysByUserId(carlos.getId()).isEmpty());
     }
 

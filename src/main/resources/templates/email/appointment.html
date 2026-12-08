@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 <!--/* Correo de cita (cliente o centro). Variables: heading, subtitle, intro, details (lista de [etiqueta, valor]),
        proposals (horas propuestas, opcional), note (mensaje del centro, opcional), buttonUrl/buttonLabel (opcional),
-       directionsUrl («Cómo llegar» en Google Maps, opcional). */-->
+       directionsUrl («Cómo llegar» en Google Maps, opcional), calendarUrl (Google Calendar con la cita ya rellena,
+       opcional: entonces el correo lleva además la cita en .ics adjunta), calendarMoved (la cita ha cambiado de hora:
+       el enlace de Google crea otro evento, así que se le pide que quite el de antes). */-->
 <html xmlns:th="http://www.thymeleaf.org"
       th:replace="~{email/layout :: layout(${heading}, ${subtitle}, ~{::content})}">
 <body>
@@ -14,6 +16,12 @@
         </p>
         <p th:if="${directionsUrl != null}" style="margin:10px 0 0; font-size:14px;">
             <a th:href="${directionsUrl}" style="color:#84653d; font-weight:700; text-decoration:underline;">Cómo llegar (abre el mapa)</a>
+        </p>
+        <p th:if="${calendarUrl != null}" style="margin:8px 0 0; font-size:14px; color:#5c5550;">
+            <!--/* Sin punto tras el enlace: en la versión en texto plano quedaría pegado a la dirección */-->
+            <a th:href="${calendarUrl}" style="color:#84653d; font-weight:700; text-decoration:underline;">Añadir a Google Calendar</a><br>
+            Para Apple, Outlook u otro calendario, abre el archivo adjunto.<th:block th:if="${calendarMoved}">
+            Si la habías guardado con la hora de antes, bórrala para que no te quede repetida.</th:block>
         </p>
     </div>
 

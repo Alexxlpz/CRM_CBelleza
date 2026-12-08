@@ -24,12 +24,16 @@
                     <span><th:block th:if="${app.status.name() == 'PROPOSED'}">Pediste: </th:block><time class="appointment-when" th:datetime="${app.dateTime}"
                           th:text="${dateLabels != null and dateLabels.containsKey(app.id)} ? ${dateLabels.get(app.id)} : ${#temporals.format(app.dateTime, 'dd/MM/yyyy HH:mm')}"
                           th:title="${#temporals.format(app.dateTime, 'dd/MM/yyyy HH:mm')}">Hoy · 11:00</time></span>
-                    <!--/* Solo confirmadas. Sin JS descarga el .ics; con JS (client-appointments.js) deja elegir Google Calendar */-->
+                    <!--/* Solo confirmadas. Sin JS descarga el .ics; con JS (calendar-sheet.js) deja elegir Google Calendar.
+                         El nombre accesible y la hoja dicen de qué cita es, con la fecha escrita como en la tarjeta. */-->
                     <a class="appointment-calendar-link" th:if="${googleCalendarUrls != null and googleCalendarUrls.containsKey(app.id)}"
                        th:href="@{/client/appointments/{id}/calendario.ics(id=${app.id})}" download
-                       th:attr="data-calendar-google=${googleCalendarUrls.get(app.id)},data-calendar-title=${app.treatment.name + ' · ' + #temporals.format(app.dateTime, 'EEEE d/MM, HH:mm')}">
-                        <i class="lucide-calendar-plus" aria-hidden="true"></i>Añadir al calendario</a>
-                    <span class="appointment-calendar-synced" th:if="${calendarSync != null and calendarSync.connected and app.status.name() == 'CONFIRMED'}">
+                       th:with="calendarTitle=${app.treatment.name + ' · ' + (dateLabels != null and dateLabels.containsKey(app.id) ? dateLabels.get(app.id) : #temporals.format(app.dateTime, 'dd/MM/yyyy HH:mm'))}"
+                       th:attr="data-calendar-google=${googleCalendarUrls.get(app.id)},data-calendar-title=${calendarTitle},aria-label=${'Añadir al calendario: ' + calendarTitle}">
+                        <i class="lucide-calendar-plus" aria-hidden="true"></i><span>Añadir al calendario</span></a>
+                    <!--/* Solo si la copia está hecha de verdad (si falló, sale el enlace de arriba) */-->
+                    <span class="appointment-calendar-synced"
+                          th:if="${calendarSync != null and calendarSync.connected and app.status.name() == 'CONFIRMED' and app.clientGoogleEventId != null}">
                         <i class="lucide-calendar-check" aria-hidden="true"></i>En tu Google Calendar</span>
                 </span>
             </div>

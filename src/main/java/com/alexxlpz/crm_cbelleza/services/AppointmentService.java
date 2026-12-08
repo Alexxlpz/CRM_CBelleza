@@ -58,7 +58,7 @@ public class AppointmentService {
     }
 
     /**
-     * Citas del cliente para «Mis Citas»: primero las próximas, de la más cercana a la más lejana, y después
+     * Citas del cliente para «Mis citas»: primero las próximas, de la más cercana a la más lejana, y después
      * las pasadas, de la más reciente a la más antigua. En las que tienen propuesta abierta se cargan ya las
      * horas propuestas (las pinta la vista).
      */
@@ -79,7 +79,7 @@ public class AppointmentService {
     }
 
     /**
-     * «Mis reservas» en dos bloques: las próximas (solicitudes, propuestas y citas confirmadas que aún no han
+     * «Mis citas» en dos bloques: las próximas (solicitudes, propuestas y citas confirmadas que aún no han
      * empezado), de la más cercana a la más lejana, y el historial con todo lo demás, de la más reciente a la más antigua.
      */
     public ClientAppointments getClientAppointmentsSplit(Long clientId) {
@@ -106,6 +106,18 @@ public class AppointmentService {
         return appointment;
     }
 
+    /**
+     * «Añadir al calendario» de «Mis citas»: su cita confirmada como archivo .ics. Una de otro cliente, o que ya no
+     * está confirmada (anulada, aún por confirmar), no existe para él.
+     */
+    public CalendarInvites.CalendarFile clientCalendarFile(Long clientId, Long appointmentId, String siteUrl) {
+        Appointment appointment = appointmentRepository.findByIdAndClientId(appointmentId, clientId)
+                .filter(app -> app.getStatus() == AppointmentStatus.CONFIRMED)
+                .orElseThrow(() -> new com.alexxlpz.crm_cbelleza.exceptions.ResourceNotFoundException("La cita no existe."));
+        return new CalendarInvites.CalendarFile(CalendarInvites.fileName(appointment),
+                CalendarInvites.ics(appointment, siteUrl, clock.instant()));
+    }
+
     public record ClientAppointments(List<Appointment> upcoming, List<Appointment> history) {
         public boolean isEmpty() {
             return upcoming.isEmpty() && history.isEmpty();
@@ -125,7 +137,7 @@ public class AppointmentService {
 
     /**
      * La próxima cita del cliente para la tarjeta de arriba del buscador de centros (la misma que «Tu próxima cita» de
-     * «Mis reservas»), con el día dicho como se dice («Hoy», «Mañana», «vie 20 nov») y cuántas tiene por venir.
+     * «Mis citas»), con el día dicho como se dice («Hoy», «Mañana», «vie 20 nov») y cuántas tiene por venir.
      */
     public Optional<NextAppointment> nextForClient(Long clientId) {
         List<Appointment> upcoming = getClientAppointmentsSplit(clientId).upcoming();

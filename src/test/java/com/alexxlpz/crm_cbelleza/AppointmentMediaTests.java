@@ -153,8 +153,28 @@ class AppointmentMediaTests {
         byte[] part = mvc.perform(get(url).header(HttpHeaders.RANGE, "bytes=0-11").with(TestUsers.as(users, TestUsers.WORKER_CENTER_1)))
                 .andExpect(status().isPartialContent())
                 .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "video/mp4"))
+                .andExpect(header().string(HttpHeaders.ACCEPT_RANGES, "bytes"))
+                .andExpect(header().string(HttpHeaders.CONTENT_RANGE, "bytes 0-11/" + mp4().getSize()))
                 .andReturn().getResponse().getContentAsByteArray();
         assertArrayEquals(Arrays.copyOf(mp4().getBytes(), 12), part);
+
+        // «Desde aquí hasta el final»: cada trozo se lee solo (SUBSTRING), sin cargar el vídeo entero
+        byte[] all = mp4().getBytes();
+        byte[] tail = mvc.perform(get(url).header(HttpHeaders.RANGE, "bytes=5-").with(TestUsers.as(users, TestUsers.WORKER_CENTER_1)))
+                .andExpect(status().isPartialContent())
+                .andExpect(header().string(HttpHeaders.CONTENT_RANGE, "bytes 5-" + (all.length - 1) + "/" + all.length))
+                .andReturn().getResponse().getContentAsByteArray();
+        assertArrayEquals(Arrays.copyOfRange(all, 5, all.length), tail);
+
+        // Sin Range, entero
+        assertArrayEquals(all, mvc.perform(get(url).with(TestUsers.as(users, TestUsers.WORKER_CENTER_1)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray());
+
+        // Un trozo que no existe
+        mvc.perform(get(url).header(HttpHeaders.RANGE, "bytes=" + (all.length + 10) + "-").with(TestUsers.as(users, TestUsers.WORKER_CENTER_1)))
+                .andExpect(status().isRequestedRangeNotSatisfiable())
+                .andExpect(header().string(HttpHeaders.CONTENT_RANGE, "bytes */" + all.length));
     }
 
     @Test

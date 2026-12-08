@@ -46,6 +46,11 @@ public class AppointmentCalendarDTO {
     private boolean workerChosenByClient;
     /** Abre WhatsApp con el chat del cliente y un saludo sobre esta cita (nulo si no hay un teléfono válido). */
     private String whatsAppUrl;
+    /**
+     * Le llegan los correos de sus citas (tiene correo de verdad, no ha borrado la cuenta y el centro está publicado):
+     * la agenda dice tras cada cambio si se ha enterado o si hay que avisarle por WhatsApp.
+     */
+    private boolean clientGetsEmail;
 
     @Data
     @NoArgsConstructor
@@ -105,5 +110,7 @@ public class AppointmentCalendarDTO {
         private String name;
         private Double price;
         private Integer duration;
+        /** Quién lo hace (vacío = todo el equipo): la agenda preselecciona a uno de ellos al aceptar una solicitud. */
+        private List<Long> workerIds;
     }
 }

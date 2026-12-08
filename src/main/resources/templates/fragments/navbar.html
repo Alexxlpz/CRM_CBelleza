@@ -66,8 +66,8 @@
                 <div th:replace="~{fragments/notifications :: clientMenu(${clientNotifications})}"></div>
             </th:block>
             <th:block th:if="${role == 'CLIENT'}">
-                <a href="/client/appointments" class="btn btn-secondary btn-sm btn-pill nav-auth-btn nav-auth-register" title="Mis Citas"><i class="lucide-calendar-days" aria-hidden="true"></i> <span class="nav-btn-label">Mis Citas</span></a>
-                <a href="/client/profile" class="btn btn-secondary btn-sm btn-pill nav-auth-btn nav-auth-register" title="Mi Perfil"><i class="lucide-user" aria-hidden="true"></i> <span class="nav-btn-label">Mi Perfil</span></a>
+                <a href="/client/appointments" class="btn btn-secondary btn-sm btn-pill nav-auth-btn nav-auth-register" title="Mis citas"><i class="lucide-calendar-days" aria-hidden="true"></i> <span class="nav-btn-label">Mis citas</span></a>
+                <a href="/client/profile" class="btn btn-secondary btn-sm btn-pill nav-auth-btn nav-auth-register" title="Mi perfil"><i class="lucide-user" aria-hidden="true"></i> <span class="nav-btn-label">Mi perfil</span></a>
             </th:block>
             <th:block th:if="${role == 'WORKER'}">
                 <a href="/worker/dashboard" class="btn btn-secondary btn-sm btn-pill nav-auth-btn nav-auth-register" title="Mi Panel"><i class="lucide-layout-dashboard" aria-hidden="true"></i> <span class="nav-btn-label">Mi Panel</span></a>
@@ -140,9 +140,9 @@
                     <div class="mobile-drawer-label" th:if="${role == null and (showSession == null or showSession != false)}">Acceso a la Plataforma</div>
 
                     <div class="mobile-drawer-nav" th:if="${role == 'CLIENT'}">
-                        <div class="mobile-user-badge client-badge"><i class="lucide-user-check" aria-hidden="true"></i> Modo Cliente</div>
-                        <a th:replace="~{fragments/navbar :: drawerLink('/client/appointments', 'Mis Citas', ${accountSection == 'appointments'}, false)}"></a>
-                        <a th:replace="~{fragments/navbar :: drawerLink('/client/profile', 'Mi Perfil', ${accountSection == 'profile'}, false)}"></a>
+                        <div class="mobile-user-badge client-badge"><i class="lucide-user-check" aria-hidden="true"></i> Modo cliente</div>
+                        <a th:replace="~{fragments/navbar :: drawerLink('/client/appointments', 'Mis citas', ${accountSection == 'appointments'}, false)}"></a>
+                        <a th:replace="~{fragments/navbar :: drawerLink('/client/profile', 'Mi perfil', ${accountSection == 'profile'}, false)}"></a>
                     </div>
 
                     <div class="mobile-drawer-nav" th:if="${role == 'WORKER'}">

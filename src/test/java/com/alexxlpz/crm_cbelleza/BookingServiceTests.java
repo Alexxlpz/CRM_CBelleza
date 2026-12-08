@@ -107,8 +107,9 @@ class BookingServiceTests {
         Appointment first = bookingService.requestBooking(client().getId(), center, treatmentId, slot);
         Appointment second = bookingService.requestBooking(newClient().getId(), center, treatmentId, slot);
 
-        bookingService.approve(center, first.getId(), workerId, null, "ok");
-        assertThrows(BusinessRuleException.class, () -> bookingService.approve(center, second.getId(), workerId, null, "ok"));
+        // La agenda siempre manda a quién se asigna: Carlos ya está ocupado a esa hora
+        bookingService.approve(center, first.getId(), workerId, workerId, "ok");
+        assertThrows(BusinessRuleException.class, () -> bookingService.approve(center, second.getId(), workerId, workerId, "ok"));
         assertEquals(AppointmentStatus.PENDING, appointments.findById(second.getId()).orElseThrow().getStatus());
     }
 

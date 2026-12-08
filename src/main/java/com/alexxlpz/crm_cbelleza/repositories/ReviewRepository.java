@@ -18,6 +18,10 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     @EntityGraph(attributePaths = {"client", "appointment", "appointment.treatment", "appointment.worker"})
     List<Review> findByCenterIdOrderByCreatedAtDesc(Long centerId);
 
+    /** Las que se enseñan en público: sin las ocultas por administración. */
+    @EntityGraph(attributePaths = {"appointment", "appointment.treatment", "appointment.worker", "client"})
+    List<Review> findByCenterIdAndHiddenAtIsNullOrderByCreatedAtDesc(Long centerId);
+
     @EntityGraph(attributePaths = {"client", "appointment", "appointment.treatment"})
     Optional<Review> findByIdAndCenterId(Long id, Long centerId);
 
@@ -27,11 +31,11 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     List<Object[]> findRatingsByClient(@Param("clientId") Long clientId);
 
     /** Nota media y número de reseñas de cada centro: [centerId, media, total]. */
-    @Query("SELECT r.center.id, AVG(r.rating), COUNT(r) FROM Review r GROUP BY r.center.id")
+    @Query("SELECT r.center.id, AVG(r.rating), COUNT(r) FROM Review r WHERE r.hiddenAt IS NULL GROUP BY r.center.id")
     List<Object[]> ratingByCenter();
 
     /** Cuántas reseñas hay de cada nota en un centro: [nota, total]. */
-    @Query("SELECT r.rating, COUNT(r) FROM Review r WHERE r.center.id = :centerId GROUP BY r.rating")
+    @Query("SELECT r.rating, COUNT(r) FROM Review r WHERE r.center.id = :centerId AND r.hiddenAt IS NULL GROUP BY r.rating")
     List<Object[]> distribution(@Param("centerId") Long centerId);
 
     long countByCenterIdAndReplyIsNull(Long centerId);
@@ -41,7 +45,8 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 
     /** Nota media y número de reseñas de cada profesional, por las citas de un periodo: [workerId, media, total]. */
     @Query("SELECT r.appointment.worker.id, AVG(r.rating), COUNT(r) FROM Review r WHERE r.center.id = :centerId"
-            + " AND r.appointment.worker IS NOT NULL AND r.appointment.dateTime BETWEEN :from AND :to GROUP BY r.appointment.worker.id")
+            + " AND r.hiddenAt IS NULL AND r.appointment.worker IS NOT NULL AND r.appointment.dateTime BETWEEN :from AND :to"
+            + " GROUP BY r.appointment.worker.id")
     List<Object[]> ratingByWorker(@Param("centerId") Long centerId, @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     /** Respuestas que ha recibido el cliente desde {@code since} (su campana). */

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{email/layout :: layout('Reseña denunciada', ${report.centerName()} + ' pide revisarla. Sigue publicada hasta que decidas.', ~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <table style="width:100%; border-collapse:collapse; margin-bottom:24px; font-size:14.5px;">
+        <tr><td style="padding:8px 0; color:#7a716a; width:170px; font-weight:600;">Centro:</td>
+            <td style="padding:8px 0; font-weight:700;" th:text="${report.centerName()}">Centro</td></tr>
+        <tr><td style="padding:8px 0; color:#7a716a; font-weight:600;">Denuncia:</td>
+            <td style="padding:8px 0;" th:text="${report.reportedBy()} + ', ' + ${timestamp}">Nombre</td></tr>
+        <tr><td style="padding:8px 0; color:#7a716a; font-weight:600;">Reseña:</td>
+            <td style="padding:8px 0;" th:text="${report.authorName()} + ' · ' + ${report.rating()} + (${report.rating() == 1} ? ' estrella' : ' estrellas')">Sofía M. · 1 estrella</td></tr>
+    </table>
+    <div style="background:#faf7f4; border-left:4px solid #c5a880; padding:18px 20px; border-radius:8px; margin-bottom:16px;">
+        <p style="margin:0 0 8px; font-size:13px; color:#857b74; font-weight:700;">Lo que dice la reseña</p>
+        <p style="margin:0; font-size:14.5px; line-height:1.6; white-space:pre-wrap;"
+           th:text="${report.comment() == null ? 'Solo estrellas, sin comentario' : report.comment()}">Comentario</p>
+    </div>
+    <div style="background:#faf7f4; border-left:4px solid #c5a880; padding:18px 20px; border-radius:8px; margin-bottom:24px;">
+        <p style="margin:0 0 8px; font-size:13px; color:#857b74; font-weight:700;">Motivo del centro</p>
+        <p style="margin:0; font-size:14.5px; line-height:1.6; white-space:pre-wrap;" th:text="${report.reason()}">Motivo</p>
+    </div>
+    <p style="margin:0 0 12px;">
+        <a th:href="${report.reviewUrl()}" style="display:inline-block; padding:12px 22px; background:#8a6a45; color:#ffffff; text-decoration:none; border-radius:10px; font-weight:700; font-size:14px;">Revisar la reseña</a>
+    </p>
+    <p style="font-size:13px; color:#857b74; margin:0;">El enlace abre una página con los botones para ocultarla o dejarla publicada. Te pedirá iniciar sesión con la cuenta de administración de Cuquora; con cualquier otra cuenta, el enlace no lleva a ninguna parte.</p>
+</th:block>
+</body>
+</html>

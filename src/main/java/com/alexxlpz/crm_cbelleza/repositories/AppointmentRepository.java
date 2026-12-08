@@ -54,8 +54,39 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     List<Object[]> countByClientAndStatus(@Param("centerId") Long centerId, @Param("clientIds") Collection<Long> clientIds,
                                           @Param("status") AppointmentStatus status);
 
+    /**
+     * Lo que necesita la campana del equipo: las citas de hoy en adelante y las que han cambiado desde {@code changedSince}
+     * (sin cargar todo el historial del centro en cada página).
+     */
+    @EntityGraph(attributePaths = {"treatment", "client"})
+    @Query("select a from Appointment a where a.center.id = :centerId and (a.dateTime >= :from or a.lastChangeAt >= :changedSince)")
+    List<Appointment> findForNotifications(@Param("centerId") Long centerId, @Param("from") LocalDateTime from,
+                                           @Param("changedSince") LocalDateTime changedSince);
+
+    /** Ids de los clientes con alguna visita (estado guardado {@code statuses}) antes de {@code before}, la más reciente primero. */
+    @Query("select a.client.id from Appointment a where a.center.id = :centerId and a.client is not null"
+            + " and a.status in :statuses and a.dateTime < :before group by a.client.id order by max(a.dateTime) desc")
+    List<Long> findVisitClientIdsBefore(@Param("centerId") Long centerId,
+                                        @Param("statuses") Collection<AppointmentStatus> statuses,
+                                        @Param("before") LocalDateTime before);
+
     @EntityGraph(attributePaths = {"treatment", "center", "worker"})
     List<Appointment> findByClientIdOrderByDateTimeDesc(Long clientId);
+
+    /**
+     * Citas de la clienta desde {@code from} o cambiadas desde {@code changedSince}, la más reciente primero: lo que
+     * miran su campana y «¿Qué tal tu cita?», sin leer todo su historial en cada página.
+     */
+    @EntityGraph(attributePaths = {"treatment", "center", "worker"})
+    @Query("select a from Appointment a where a.client.id = :clientId"
+            + " and (a.dateTime >= :from or a.lastChangeAt >= :changedSince) order by a.dateTime desc")
+    List<Appointment> findRecentForClient(@Param("clientId") Long clientId, @Param("from") LocalDateTime from,
+                                          @Param("changedSince") LocalDateTime changedSince);
+
+    /** Centros en los que la clienta tiene o ha tenido una cita confirmada (estado guardado {@code statuses}). */
+    @Query("select distinct a.center from Appointment a where a.client.id = :clientId and a.status in :statuses")
+    List<com.alexxlpz.crm_cbelleza.entities.Center> findCentersOfClient(@Param("clientId") Long clientId,
+                                                                        @Param("statuses") Collection<AppointmentStatus> statuses);
 
     @EntityGraph(attributePaths = {"treatment", "client", "worker", "summaryUpdatedBy"})
     List<Appointment> findByCenterIdAndClientIdOrderByDateTimeDesc(Long centerId, Long clientId);
@@ -72,6 +103,10 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     @EntityGraph(attributePaths = {"treatment", "center", "worker"})
     Optional<Appointment> findByIdAndClientId(Long id, Long clientId);
+
+    /** Solo el centro de una cita de la clienta, sin cargar la cita (BookingService la lee después de bloquear el centro). */
+    @Query("select a.center.id from Appointment a where a.id = :id and a.client.id = :clientId")
+    Optional<Long> findCenterIdByIdAndClientId(@Param("id") Long id, @Param("clientId") Long clientId);
 
     /** Citas confirmadas del centro en un rango (las que ocupan cabina y profesional). */
     @EntityGraph(attributePaths = {"treatment", "worker"})
@@ -98,6 +133,12 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     @Modifying
     @Query("update Appointment a set a.reminderSentAt = :sentAt where a.id = :id and a.reminderSentAt is null")
     int markReminderSent(@Param("id") Long id, @Param("sentAt") LocalDateTime sentAt);
+
+    /** Deshace {@link #markReminderSent}: el correo no salió y el programador lo volverá a intentar. */
+    @Transactional
+    @Modifying
+    @Query("update Appointment a set a.reminderSentAt = null where a.id = :id")
+    int clearReminderSent(@Param("id") Long id);
 
     /** Carga todo lo que se escribe en el evento de Google Calendar. */
     @EntityGraph(attributePaths = {"treatment", "client", "worker", "center"})

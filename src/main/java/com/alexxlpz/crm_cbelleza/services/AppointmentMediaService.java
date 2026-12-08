@@ -114,6 +114,25 @@ public class AppointmentMediaService {
         return new MediaFile(item.getContentType(), data);
     }
 
+    /** Tipo y tamaño de un fichero del centro, sin leerlo (para servir un vídeo por partes). */
+    public record MediaInfo(Long id, String contentType, long size) {
+    }
+
+    @Transactional(readOnly = true)
+    public MediaInfo info(Long centerId, Long mediaId) {
+        AppointmentMedia item = media.findByIdAndCenterId(mediaId, centerId)
+                .orElseThrow(() -> new ResourceNotFoundException("La foto o el vídeo no existe."));
+        long size = mediaData.sizeOf(item.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("La foto o el vídeo no existe."));
+        return new MediaInfo(item.getId(), item.getContentType(), size);
+    }
+
+    /** Los bytes [start, start + length) de un fichero ya comprobado con {@link #info}. */
+    @Transactional(readOnly = true)
+    public byte[] bytes(MediaInfo info, long start, int length) {
+        return mediaData.chunk(info.id(), Math.toIntExact(start + 1), length);
+    }
+
     @Transactional(readOnly = true)
     public List<AppointmentMedia> forAppointment(Long centerId, Long appointmentId) {
         return media.findByCenterIdAndAppointmentIdOrderByCreatedAtAscIdAsc(centerId, appointmentId);

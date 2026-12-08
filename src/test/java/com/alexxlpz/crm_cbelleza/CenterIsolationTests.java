@@ -47,6 +47,8 @@ class CenterIsolationTests {
     private com.alexxlpz.crm_cbelleza.repositories.CenterPhotoRepository centerPhotos;
     @Autowired
     private com.alexxlpz.crm_cbelleza.repositories.TreatmentRepository treatments;
+    @Autowired
+    private com.alexxlpz.crm_cbelleza.repositories.ReviewRepository reviews;
 
     private Long centerOf(String email) {
         return users.findByEmailIgnoreCase(email).orElseThrow().getCenter().getId();
@@ -99,8 +101,39 @@ class CenterIsolationTests {
         mvc.perform(post("/worker/clients/" + clientId + "/loyalty/redeem").with(csrf())
                         .with(TestUsers.as(users, TestUsers.WORKER_CENTER_2)))
                 .andExpect(status().isNotFound());
+        // «Anular» un canje: la tarjeta de un cliente de otro centro no existe para él
+        mvc.perform(post("/worker/clients/" + clientId + "/loyalty/1/undo").with(csrf())
+                        .with(TestUsers.as(users, TestUsers.WORKER_CENTER_2)))
+                .andExpect(status().isNotFound());
 
         assertEquals(stockBefore, inventory.findById(foreignItem.getId()).orElseThrow().getStock());
+    }
+
+    @Test
+    void ownerCannotReportAReviewOfAnotherCenter() throws Exception {
+        // Esta clase no deshace sus cambios: la cita y la reseña se borran al terminar
+        Long center1 = centerOf(TestUsers.WORKER_CENTER_1);
+        var sofia = users.findByNameIgnoreCase(TestUsers.CLIENT).orElseThrow();
+        var treatment = treatments.findByCenterId(center1).getFirst();
+        java.time.LocalDateTime at = java.time.LocalDateTime.now().minusDays(5).withHour(10).withMinute(0).withSecond(0).withNano(0);
+        Appointment done = appointments.save(Appointment.builder()
+                .dateTime(at).treatment(treatment).center(centers.getReferenceById(center1)).client(sofia)
+                .status(com.alexxlpz.crm_cbelleza.entities.AppointmentStatus.COMPLETED).price(treatment.getPrice())
+                .createdAt(at.minusDays(3)).build());
+        var review = reviews.save(com.alexxlpz.crm_cbelleza.entities.Review.builder()
+                .appointment(done).center(done.getCenter()).client(sofia).rating(2).comment("Reseña del centro 1")
+                .createdAt(at.plusDays(1)).build());
+        try {
+            mvc.perform(post("/worker/reviews/" + review.getId() + "/report")
+                            .param("reason", "Intento de denunciar una reseña ajena").with(csrf())
+                            .with(TestUsers.as(users, TestUsers.WORKER_CENTER_2)))
+                    .andExpect(status().isNotFound());
+
+            assertEquals(null, reviews.findById(review.getId()).orElseThrow().getReportedAt());
+        } finally {
+            reviews.deleteById(review.getId());
+            appointments.deleteById(done.getId());
+        }
     }
 
     @Test
@@ -139,6 +172,26 @@ class CenterIsolationTests {
         mvc.perform(get("/worker/clients/" + clientOfCenter1).with(TestUsers.as(users, TestUsers.WORKER_CENTER_1)))
                 .andExpect(status().isOk());
         mvc.perform(get("/worker/clients/" + clientOfCenter1).with(TestUsers.as(users, TestUsers.WORKER_CENTER_2)))
+                .andExpect(status().isNotFound());
+    }
+
+    /** «Añadir al calendario»: el .ics de una cita solo se lo descarga su clienta (otra cuenta cliente, 404). */
+    @Test
+    void clientCannotDownloadTheCalendarFileOfAnotherClient() throws Exception {
+        var sofia = users.findByNameIgnoreCase(TestUsers.CLIENT).orElseThrow();
+        Appointment hers = appointments.findAll().stream()
+                .filter(a -> a.getClient() != null && a.getClient().getId().equals(sofia.getId()))
+                .filter(a -> a.getStatus() == com.alexxlpz.crm_cbelleza.entities.AppointmentStatus.CONFIRMED)
+                .findFirst().orElseThrow();
+        var other = users.findAll().stream()
+                .filter(u -> u.getRole() == com.alexxlpz.crm_cbelleza.entities.Role.CLIENT && !u.getId().equals(sofia.getId()))
+                .findFirst().orElseThrow();
+
+        mvc.perform(get("/client/appointments/" + hers.getId() + "/calendario.ics").with(TestUsers.as(users, TestUsers.CLIENT)))
+                .andExpect(status().isOk());
+        mvc.perform(get("/client/appointments/" + hers.getId() + "/calendario.ics")
+                        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user(
+                                com.alexxlpz.crm_cbelleza.security.AppUserDetails.from(other))))
                 .andExpect(status().isNotFound());
     }
 

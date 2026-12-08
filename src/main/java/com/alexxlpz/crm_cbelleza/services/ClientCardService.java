@@ -421,7 +421,8 @@ public class ClientCardService {
                 .id(client.getId())
                 .name(client.getName())
                 .phone(client.getPhone() != null ? client.getPhone() : "")
-                .email(client.getEmail() != null ? client.getEmail() : "")
+                // Sin correo se guarda uno interno inventado (cliente_…@cbelleza.local): no se enseña ni se busca por él
+                .email(client.hasRealEmail() ? client.getEmail() : "")
                 .totalAppointments(total)
                 .lastAppointmentDate(last)
                 .hasFilledCard(filled)

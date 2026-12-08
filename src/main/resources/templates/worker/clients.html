@@ -71,7 +71,7 @@
             <div class="stat-tile">
                 <span class="stat-tile-icon" aria-hidden="true"><i class="lucide-users"></i></span>
                 <div class="stat-tile-text">
-                    <span class="stat-tile-value" th:text="${#lists.size(clients)}">0</span>
+                    <span class="stat-tile-value" th:text="${clientPage.totalItems}">0</span>
                     <span class="stat-tile-label" th:text="${searchQuery != null and !searchQuery.isEmpty()} ? 'Clientes encontrados' : 'Clientes en cartera'">Clientes en cartera</span>
                 </div>
             </div>
@@ -115,7 +115,7 @@
                 <span>Ficha</span>
                 <span></span>
             </div>
-            <div class="client-card-item" th:each="c : ${clients}">
+            <div class="client-card-item" th:each="c : ${clientPage.items}">
                 <div class="client-card-body">
                     <!-- Header -->
                     <div class="client-card-header">
@@ -167,11 +167,12 @@
                 <!-- Action Button -->
                 <a th:href="@{/worker/clients/{id}(id=${c.id})}"
                    class="btn btn-primary btn-sm btn-view-client">
-                    <span>Ver Ficha e Historial</span>
+                    <span>Ver ficha e historial</span>
                     <i class="lucide-arrow-right" aria-hidden="true"></i>
                 </a>
             </div>
         </div>
+        <nav th:replace="~{fragments/pager :: pager(${clientPage}, ${previousPageUrl}, ${nextPageUrl}, 'Páginas de la cartera')}"></nav>
 
         <!-- Empty State -->
         <div class="notification-empty glass-panel" th:if="${clients == null or clients.isEmpty()}">

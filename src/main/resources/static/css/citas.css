@@ -89,13 +89,21 @@
 
 .appointment-calendar-link {
     color: var(--primary-text);
+    text-decoration: none;
+    /* Más fácil de acertar con el dedo sin mover lo que tiene alrededor */
+    padding-block: 6px;
+    margin-block: -6px;
+}
+
+/* Solo se subraya el texto: en un enlace inline-flex el subrayado pasaba también bajo el icono */
+.appointment-calendar-link span {
     text-decoration: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: 3px;
 }
 
-.appointment-calendar-link:hover,
-.appointment-calendar-link:focus-visible {
+.appointment-calendar-link:hover span,
+.appointment-calendar-link:focus-visible span {
     text-decoration-thickness: 2px;
 }
 
@@ -107,15 +115,6 @@
 .appointment-detail-item .appointment-calendar-synced i {
     width: auto;
     font-size: 14px;
-}
-
-.calendar-modal-hint {
-    margin: 14px 0 0;
-}
-
-.calendar-modal-hint a {
-    color: var(--primary-text);
-    font-weight: 600;
 }
 
 .appointment-worker-note {

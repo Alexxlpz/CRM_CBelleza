@@ -276,6 +276,63 @@ class AgendaTests {
         assertThrows(BusinessRuleException.class, () -> booking.propose(center.getId(), request.getId(), carlos.getId(), four, null));
     }
 
+    /* ---------- A quién va una solicitud sin profesional (auditoría E2) ---------- */
+
+    /** Un tratamiento que solo hace Lucía. */
+    private Treatment onlyLucia() {
+        treatment.getWorkerIds().clear();
+        treatment.getWorkerIds().add(lucia.getId());
+        return treatments.saveAndFlush(treatment);
+    }
+
+    @Test
+    void acceptingWithoutChoosingGivesTheAppointmentToSomeoneWhoDoesTheTreatment() {
+        onlyLucia();
+        Appointment request = pendingRequest(monday(60, 10));
+
+        // Carlos acepta sin elegir a nadie: antes se la quedaba él aunque no lo hiciera
+        booking.approve(center.getId(), request.getId(), carlos.getId(), null, null);
+
+        Appointment confirmed = appointments.findById(request.getId()).orElseThrow();
+        assertEquals(AppointmentStatus.CONFIRMED, confirmed.getStatus());
+        assertEquals(lucia.getId(), confirmed.getWorker().getId());
+    }
+
+    @Test
+    void proposingWithoutChoosingAlsoGivesItToSomeoneWhoDoesTheTreatment() {
+        onlyLucia();
+        Appointment request = pendingRequest(monday(61, 10));
+
+        booking.propose(center.getId(), request.getId(), carlos.getId(), List.of(monday(61, 12).toString()), null);
+
+        assertEquals(lucia.getId(), appointments.findById(request.getId()).orElseThrow().getWorker().getId());
+    }
+
+    @Test
+    void whoAcceptsKeepsTheAppointmentIfTheyDoTheTreatmentAndAreFree() {
+        // Sin nadie elegido en la carta lo hace todo el equipo: Lucía acepta y es para ella
+        treatment.getWorkerIds().clear();
+        treatments.saveAndFlush(treatment);
+        Appointment request = pendingRequest(monday(62, 10));
+
+        booking.approve(center.getId(), request.getId(), lucia.getId(), null, null);
+
+        assertEquals(lucia.getId(), appointments.findById(request.getId()).orElseThrow().getWorker().getId());
+    }
+
+    @Test
+    void thePanelOffersToAcceptWithWhoDoesTheTreatment() throws Exception {
+        onlyLucia();
+        Appointment request = pendingRequest(CenterClock.now(Clock.systemDefaultZone(), center).toLocalDate().plusDays(3).atTime(10, 0));
+
+        // El panel ya no promete «al aceptarla, contigo» a quien no lo hace
+        mvc.perform(get("/worker/dashboard").with(TestUsers.as(users, TestUsers.WORKER_CENTER_1)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-id=\"" + request.getId() + "\"")))
+                .andExpect(content().string(containsString("Sin asignar: al aceptarla, con quien haga este servicio")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(containsString("al aceptarla, contigo"))));
+    }
+
     /* ---------- Anulaciones ---------- */
 
     @Test
@@ -397,7 +454,7 @@ class AgendaTests {
                 .andExpect(content().string(containsString("id=\"blockModal\"")));
     }
 
-    /* ---------- Cliente: «Mis Citas» y campana ---------- */
+    /* ---------- Cliente: «Mis citas» y campana ---------- */
 
     @Test
     void clientSeesTheProposalAndTheBellWarnsHim() throws Exception {
@@ -541,6 +598,25 @@ class AgendaTests {
         assertTrue(remindersTo(sofia, justConfirmed).isEmpty());
         assertTrue(reminded(confirmedLongAgo));
         assertEquals(1, remindersTo(sofia, confirmedLongAgo).size());
+    }
+
+    @Test
+    void aReminderThatFailsIsTriedAgainLater() {
+        Appointment app = confirmedInHours(5, null);
+        org.mockito.Mockito.clearInvocations(emailGateway);
+        org.mockito.Mockito.doThrow(new IllegalStateException("SMTP caído")).when(emailGateway).send(any());
+
+        mail.sendReminders();
+
+        // No salió: no se da por recordada, para que el programador lo vuelva a intentar
+        assertFalse(reminded(app));
+        assertEquals(1, remindersTo(sofia, app).size());
+
+        // La pasada siguiente (cada minuto) espera su margen antes de probar otra vez
+        org.mockito.Mockito.doNothing().when(emailGateway).send(any());
+        mail.sendReminders();
+        assertEquals(1, remindersTo(sofia, app).size(), "aún no toca el segundo intento");
+        assertFalse(reminded(app));
     }
 
     @Test

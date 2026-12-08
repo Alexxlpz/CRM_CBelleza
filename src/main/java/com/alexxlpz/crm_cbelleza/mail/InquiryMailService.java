@@ -49,6 +49,19 @@ public class InquiryMailService {
                 render("email/contact-ack", vars)));
     }
 
+    /** Lo que necesita el correo de una reseña denunciada (se envía en segundo plano, sin la reseña cargada). */
+    public record ReviewReport(String centerName, String authorName, int rating, String comment, String reason,
+                               String reportedBy, String reviewUrl) {
+    }
+
+    /** A administración: un centro ha denunciado una reseña. El enlace pide la sesión de administración (AdminAccess). */
+    @Async
+    public void sendReviewReport(ReviewReport report) {
+        sendSafely(new EmailMessage(adminEmail, null, null,
+                "[Cuquora] Reseña denunciada en " + report.centerName(),
+                render("email/review-report-admin", Map.of("report", report, "timestamp", now()))));
+    }
+
     private String render(String template, Map<String, Object> variables) {
         return templateEngine.process(template, new Context(Locale.forLanguageTag("es"), variables));
     }

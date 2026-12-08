@@ -137,7 +137,11 @@ document.addEventListener('DOMContentLoaded', function () {
             const query = wanted ? `?desde=${encodeURIComponent(wanted.from)}&hasta=${encodeURIComponent(wanted.to)}` : '';
             const response = await fetch('/worker/calendar/data' + query,
                 { headers: sameRange && dataEtag ? { 'If-None-Match': dataEtag } : {} });
-            if (response.status === 304) {
+            if (response.redirected && new URL(response.url).pathname === '/login') {
+                // La sesión caducó: el servidor manda al login en vez de los datos. Se avisa y se deja la agenda como estaba
+                changed = false;
+                window.Cuquora?.sessionExpired?.();
+            } else if (response.status === 304) {
                 changed = false;
             } else if (response.ok) {
                 const data = await response.json();
@@ -268,6 +272,13 @@ document.addEventListener('DOMContentLoaded', function () {
         for (let i = 1; i <= remaining; i++) grid.appendChild(filler(i));
     }
 
+    /** Sin profesional pedido: quien mira, si hace el tratamiento; si no, el primero del equipo que lo hace. */
+    function defaultWorker(app) {
+        const doers = app.treatment?.workerIds || [];
+        if (!doers.length || doers.includes(ME)) return ME;
+        return WORKERS.find(w => doers.includes(w.id))?.id ?? ME;
+    }
+
     function workerOptions(selectedId) {
         return WORKERS.map(w => `<option value="${esc(String(w.id))}"${w.id === selectedId ? ' selected' : ''}>${esc(w.name)}${w.id === ME ? ' (tú)' : ''}</option>`).join('');
     }
@@ -334,7 +345,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 <textarea id="message-${app.id}" class="approval-msg-input" rows="2" maxlength="500"
                           placeholder="Ej. Por favor ven 5 minutos antes o motivo del rechazo..."></textarea>
                 <label class="form-label agenda-note-label" for="worker-${app.id}">La atiende:${app.workerChosenByClient && app.worker ? ` <span class="agenda-worker-asked">el cliente ha pedido a ${Cuquora.escapeHtml(app.worker.name || '')}</span>` : ''}</label>
-                <select id="worker-${app.id}" class="approval-msg-input agenda-worker-select">${workerOptions(app.worker?.id ?? ME)}</select>
+                <select id="worker-${app.id}" class="approval-msg-input agenda-worker-select">${workerOptions(app.worker?.id ?? defaultWorker(app))}</select>
                 <div class="agenda-card-actions agenda-card-actions--three">
                     <button type="button" class="btn btn-danger-soft btn-sm btn-agenda-action reject" data-action="reject">
                         <i class="lucide-x agenda-action-icon" aria-hidden="true"></i> Rechazar
@@ -401,7 +412,7 @@ document.addEventListener('DOMContentLoaded', function () {
             </div>
             <div class="agenda-item-detail">
                 <i class="lucide-phone" aria-hidden="true"></i>
-                <span>Teléfono: ${Cuquora.telLink(client.phone || app.guestPhone)}${Cuquora.whatsAppLink(app.whatsAppUrl, client.name || app.guestName)}</span>
+                <span class="agenda-phone-links"><span>Teléfono: ${Cuquora.telLink(client.phone || app.guestPhone)}</span>${Cuquora.whatsAppLink(app.whatsAppUrl, client.name || app.guestName)}</span>
             </div>
             <div class="agenda-item-detail">
                 <i class="lucide-sparkles" aria-hidden="true"></i>
@@ -443,7 +454,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
         const message = card.querySelector('textarea')?.value || '';
         if (action === 'cancel') {
-            const ok = await Cuquora.confirm(`Se anulará la cita de ${app.client?.name || 'este cliente'} del ${longDate(app.dateTime)} y le avisaremos.`, {
+            const ok = await Cuquora.confirm(`Se anulará la cita de ${app.client?.name || app.guestName || 'este cliente'} del ${longDate(app.dateTime)}`
+                + (app.clientGetsEmail ? ' y le avisaremos por correo.' : '. No tiene correo: no le llegará ningún aviso.'), {
                 title: '¿Anular la cita?',
                 confirmText: 'Anular cita'
             });
@@ -469,7 +481,62 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
         await reload({});
+        if (action === 'cancel') showNotice('cancelled', result.data);
+        if (action === 'reject') showNotice('rejected', result.data);
     }
+
+    /* =====================================================================
+       Aviso tras un cambio: si a la clienta le ha llegado un correo y, si no
+       (o además), WhatsApp con el texto escrito. No se abre solo: decide quien atiende.
+       ===================================================================== */
+
+    let notice = null;
+
+    function showNotice(action, app) {
+        if (!app) return;
+        const who = app.client?.name || app.guestName;
+        const of = who ? ` de ${who}` : '';
+        const done = {
+            cancelled: `Cita${of} anulada.`,
+            rejected: `Solicitud${of} rechazada.`,
+            created: `Cita${of} guardada para el ${longDate(app.dateTime)}.`,
+            moved: `Cita${of} movida al ${longDate(app.dateTime)}.`
+        }[action];
+        if (!done) return;
+        const email = app.clientGetsEmail;
+        const whatsApp = app.whatsAppUrl
+            ? `<a class="btn btn-secondary btn-sm agenda-notice-action" href="${esc(app.whatsAppUrl)}" target="_blank" rel="noopener">
+                   <i class="lucide-message-circle" aria-hidden="true"></i>${email ? 'Avisar también por WhatsApp' : 'Avisar por WhatsApp'}</a>`
+            : '';
+        notice = notice || document.createElement('div');
+        notice.className = `alert agenda-notice ${email ? 'alert-success' : 'alert-warning'}`;
+        notice.setAttribute('role', 'status');
+        notice.innerHTML = `
+            <i class="${email ? 'lucide-mail-check' : 'lucide-mail-x'}" aria-hidden="true"></i>
+            <span class="agenda-notice-text">${esc(done)} ${email ? 'Le hemos enviado un correo.' : 'No tiene correo: no le ha llegado ningún aviso.'}</span>
+            <button type="button" class="btn btn-ghost btn-sm btn-icon agenda-notice-close" aria-label="Cerrar aviso">
+                <i class="lucide-x" aria-hidden="true"></i>
+            </button>
+            ${whatsApp}`;
+        notice.querySelector('.agenda-notice-close').addEventListener('click', clearNotice);
+        placeNotice();
+    }
+
+    function clearNotice() {
+        notice?.remove();
+        notice = null;
+    }
+
+    /** Donde se esté mirando: la cita abierta en el modal, la semana o la lista del día (se repintan a menudo). */
+    function placeNotice() {
+        if (!notice) return;
+        if (modalApp && !document.getElementById('appointmentModal').hidden) modalBody.prepend(notice);
+        else if (currentView === 'week') weekView.querySelector('.week-header').after(notice);
+        else list.prepend(notice);
+    }
+
+    // Lo que se guarda desde los formularios (nueva cita, mover) llega por este evento (worker-agenda-forms.js)
+    document.addEventListener('agenda:changed', e => showNotice(e.detail.action, e.detail.appointment));
 
     function blockCard(part) {
         const card = document.createElement('article');
@@ -507,6 +574,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     function selectDay(day, month, year, isUserClick) {
+        if (isUserClick) clearNotice();
         selectedDayKey = dateKey(day, month, year);
         renderCalendar();
 
@@ -524,7 +592,9 @@ document.addEventListener('DOMContentLoaded', function () {
             [count('PROPOSED'), 'propuesta enviada', 'propuestas enviadas'],
             [count('UNANSWERED'), 'sin respuesta', 'sin respuesta'],
             [dayBlocks.length, 'bloqueo', 'bloqueos']
-        ].filter(([n]) => n > 0).map(([n, one, many]) => plural(n, one, many)).join(', ') || 'Sin citas este día';
+        ].filter(([n]) => n > 0).map(([n, one, many]) => plural(n, one, many)).join(', ')
+            // Con solo citas anuladas o rechazadas la lista no está vacía: «Sin citas este día» se contradecía con ella
+            || (apps.length > 0 ? 'Sin citas activas' : 'Sin citas este día');
         renderShifts(new Date(year, month, day));
 
         list.innerHTML = '';
@@ -556,6 +626,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (modalApp && !document.getElementById('appointmentModal').hidden) {
             modalBody.replaceChildren(appointmentCard(modalApp));
         }
+        placeNotice();
     }
 
     /* =====================================================================
@@ -920,6 +991,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 document.removeEventListener('pointerup', up);
                 element.classList.remove('is-dragging');
                 shadow?.remove();
+                if (dragging) {
+                    // El clic que sigue a soltar llega a la columna y abría además «Nueva cita»: se descarta ese clic
+                    const swallow = ev => { ev.stopPropagation(); ev.preventDefault(); };
+                    document.addEventListener('click', swallow, { capture: true, once: true });
+                    setTimeout(() => document.removeEventListener('click', swallow, true), 0);
+                }
                 if (!dragging || !target) return;
                 element.dataset.dragged = 'true';
                 const dateTime = `${target.date}T${clock(target.minute)}`;
@@ -928,7 +1005,8 @@ document.addEventListener('DOMContentLoaded', function () {
                     await Cuquora.alert('No se pueden poner citas en una hora que ya ha pasado.', 'No se ha podido mover la cita');
                     return;
                 }
-                const ok = await Cuquora.confirm(`¿Mover la cita de ${app.client?.name || 'este cliente'} al ${longDate(dateTime)}? Le avisaremos del cambio.`, {
+                const ok = await Cuquora.confirm(`¿Mover la cita de ${app.client?.name || app.guestName || 'este cliente'} al ${longDate(dateTime)}?`
+                    + (app.clientGetsEmail ? ' Le avisaremos por correo.' : ' No tiene correo: no le llegará ningún aviso.'), {
                     title: 'Cambiar la hora de la cita',
                     confirmText: 'Mover cita',
                     tone: 'default'
@@ -996,6 +1074,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!modalApp) return;
         const id = String(modalApp.id);
         modalApp = null;
+        placeNotice();
         const target = [...document.querySelectorAll('[data-appointment-id]')]
             .find(el => el.dataset.appointmentId === id && el.offsetParent !== null);
         target?.focus();
@@ -1021,6 +1100,7 @@ document.addEventListener('DOMContentLoaded', function () {
             weekStart = mondayOf(new Date(y, m - 1, d));
             renderWeek();
         }
+        placeNotice();
     }
 
     const moveWeek = days => {

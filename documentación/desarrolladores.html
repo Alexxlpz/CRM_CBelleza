@@ -694,7 +694,7 @@
                             <tr><td><code>inventories</code></td><td>Único por (centro, producto). <code>low_stock_alert</code> opcional; nulo = sin aviso (salvo agotado). Máximo 999 unidades y ±10 por ajuste rápido.</td></tr>
                             <tr><td><code>products</code></td><td><code>center_id</code> nulo = catálogo general. <code>barcode</code> (EAN/UPC), <code>photo_source</code> (nula = la subió el centro; <code>OPEN_BEAUTY_FACTS</code> = crédito CC BY-SA).</td></tr>
                             <tr><td><code>loyalty_movements</code></td><td>Puntos que se guardan al ganarse (cambiar la configuración no altera el pasado). <code>appointment_id</code> único: una cita no suma dos veces.</td></tr>
-                            <tr><td><code>reviews</code></td><td>Solo de una cita completada, una por cita. <code>reply</code>/<code>replied_at</code>: respuesta pública del dueño.</td></tr>
+                            <tr><td><code>reviews</code></td><td>Solo de una cita completada, una por cita. <code>reply</code>/<code>replied_at</code>: respuesta pública del dueño. Denuncia del dueño (V37): <code>reported_at</code>, <code>report_reason</code>, <code>reported_by_id</code> y <code>report_resolved_at</code>; <code>hidden_at</code> = oculta por administración (fuera de la ficha pública y de las notas).</td></tr>
                             <tr><td><code>client_cards</code></td><td>Una por centro y cliente (restricción única desde V36; solo se crea al guardar); <code>health_consent_at</code> + <code>health_consent_by_id</code>: consentimiento para datos de salud (sin él, en clientas con cuenta no se guarda nada escrito); <code>data_json</code> con los valores de los campos de <code>client_card_templates.fields_json</code>. Un campo cuyo nombre hable de alergias sale como aviso en la agenda.</td></tr>
                         </tbody>
                     </table>
@@ -1038,6 +1038,7 @@
                     </table>
                 </div>
                 <p>Si falla, <code>LoginFailureHandler</code> suma el fallo, guarda lo escrito en la sesión (<code>LOGIN_LAST_IDENTIFIER</code>, que <code>loginPage</code> devuelve al campo) y redirige a <code>/login?error</code>. El aviso es el mismo exista o no la cuenta, para no revelar qué correos están dados de alta. Lo que queda en la sesión es un <code>AppUserDetails</code>, no la entidad <code>User</code>: los controladores lo reciben con <code>@AuthenticationPrincipal</code> y el centro sale siempre de ahí, nunca de la URL.</p>
+                <p>La sesión dura una hora sin actividad (<code>server.servlet.session.timeout=60m</code>). <code>app.js</code> la mantiene viva mientras se usa la página: al escribir o pulsar llama, como mucho cada 5 minutos, a <code>GET /session/keep-alive</code> (<code>SessionKeepAliveController</code>, público), que devuelve el token CSRF actual; al volver a una pestaña comprueba si sigue viva. <code>app.js</code> lee el token de la etiqueta <code>meta</code> en cada envío, así que el nuevo vale para todo. Si aun así llega un token que no vale, <code>RoleAwareAccessDeniedHandler</code> trata la <code>CsrfException</code> como sesión caducada: un formulario vuelve a la página de la que venía (solo si es del mismo sitio) con «Tu sesión había caducado y no se ha guardado»; un <code>fetch</code> recibe <code>403</code> con <code>{"code":"SESSION_EXPIRED"}</code>.</p>
 
                 <h3>Entrar con Google</h3>
                 <p>Solo se activa con credenciales de Google (<code>GoogleLoginSettings.isEnabled()</code>). Es OpenID Connect: Cuquora nunca ve la contraseña de Google.</p>
@@ -1365,7 +1366,7 @@
                         </svg>
                     </div>
                     <p class="swipe-hint">Desliza el dibujo hacia los lados para verlo entero →</p>
-                    <figcaption>Para un correo nuevo: una plantilla en <code>templates/email/</code> que use <code>layout.html</code>, un método en el servicio de su área que llame a <code>EmailGateway</code> y, si sale de un cambio de cita, que lo dispare el listener (no el controlador). En los tests, <code>EmailPlainTextTests</code> comprueba la versión en texto plano.</figcaption>
+                    <figcaption>Para un correo nuevo: una plantilla en <code>templates/email/</code> que use <code>layout.html</code>, un método en el servicio de su área que llame a <code>EmailGateway</code> y, si sale de un cambio de cita, que lo dispare el listener (no el controlador). Un adjunto va en <code>EmailMessage.attachments</code> (nombre, tipo y bytes): así viaja la cita en <code>.ics</code> (<code>CalendarInvites</code>) en los correos de cita confirmada o cambiada, y la consola lo apunta en «ADJUNTOS». En los tests, <code>EmailPlainTextTests</code> comprueba la versión en texto plano.</figcaption>
                 </figure>
             </section>
 
@@ -1497,7 +1498,7 @@
 
                 <figure class="diagram">
                     <div class="diagram-scroll">
-                        <svg class="dg" viewBox="0 0 1100 250" role="img" aria-label="Las 35 migraciones agrupadas por etapa">
+                        <svg class="dg" viewBox="0 0 1100 250" role="img" aria-label="Las 37 migraciones agrupadas por etapa">
                             <line x1="30" y1="60" x2="1070" y2="60" class="ar" marker-end="url(#dga)"/>
                             <circle cx="110" cy="60" r="8" class="bx b-client"/>
                             <circle cx="290" cy="60" r="8" class="bx b-worker"/>
@@ -1510,7 +1511,7 @@
                             <text x="470" y="40" text-anchor="middle" class="tt">V11–V18</text>
                             <text x="650" y="40" text-anchor="middle" class="tt">V19–V25</text>
                             <text x="830" y="40" text-anchor="middle" class="tt">V26–V30</text>
-                            <text x="1000" y="40" text-anchor="middle" class="tt">V31–V36</text>
+                            <text x="1000" y="40" text-anchor="middle" class="tt">V31–V37</text>
                             <rect x="30" y="85" width="160" height="150" rx="10" class="bx b-client"/>
                             <text x="110" y="108" text-anchor="middle" class="lb">La base</text>
                             <text x="42" y="132" class="lbs">esquema inicial</text>
@@ -1551,20 +1552,21 @@
                             <text x="762" y="222" class="lbs">borrar cuenta</text>
                             <rect x="930" y="85" width="150" height="150" rx="10" class="bx b-info"/>
                             <text x="1005" y="108" text-anchor="middle" class="lb">Inventario y carta</text>
-                            <text x="942" y="132" class="lbs">fotos y códigos</text>
-                            <text x="942" y="150" class="lbs">crédito de fotos</text>
-                            <text x="942" y="168" class="lbs">unirse al equipo,</text>
-                            <text x="942" y="186" class="lbs">caducidad del alta</text>
-                            <text x="942" y="204" class="lbs">editar carta/stock</text>
-                            <text x="942" y="222" class="lbs">redes · consentimiento</text>
+                            <text x="942" y="128" class="lbs">fotos y códigos</text>
+                            <text x="942" y="144" class="lbs">crédito de fotos</text>
+                            <text x="942" y="160" class="lbs">unirse al equipo,</text>
+                            <text x="942" y="176" class="lbs">caducidad del alta</text>
+                            <text x="942" y="192" class="lbs">editar carta/stock</text>
+                            <text x="942" y="208" class="lbs">redes · consentimiento</text>
+                            <text x="942" y="224" class="lbs">reseñas denunciadas</text>
                         </svg>
                     </div>
                     <p class="swipe-hint">Desliza el dibujo hacia los lados para verlo entero →</p>
-                    <figcaption>Ficheros SQL en <code>src/main/resources/db/migration/</code>; la <code>V27</code> está en Java (<code>src/main/java/db/migration/</code>) porque reutiliza las reglas de <code>PhoneNumbers</code>. <strong>La siguiente libre es <code>V37</code>.</strong> La API de productos tiene sus propias migraciones (V1-V3) en su esquema.</figcaption>
+                    <figcaption>Ficheros SQL en <code>src/main/resources/db/migration/</code>; la <code>V27</code> está en Java (<code>src/main/java/db/migration/</code>) porque reutiliza las reglas de <code>PhoneNumbers</code>. <strong>La siguiente libre es <code>V38</code>.</strong> La API de productos tiene sus propias migraciones (V1-V3) en su esquema.</figcaption>
                 </figure>
 
                 <ul class="tasks">
-                    <li><span>Nombre</span><span><code>V37__descripcion_en_espanol.sql</code>, con un comentario arriba que explique cada columna y el porqué.</span></li>
+                    <li><span>Nombre</span><span><code>V38__descripcion_en_espanol.sql</code>, con un comentario arriba que explique cada columna y el porqué.</span></li>
                     <li><span>SQL</span><span>Compatible con H2 y PostgreSQL a la vez (H2 en el perfil dev; tests y producción en PostgreSQL).</span></li>
                     <li><span>Nunca</span><span>Editar una migración ya aplicada: Flyway compara la suma de comprobación y la app no arrancaría.</span></li>
                     <li><span>Columnas nuevas en tablas con datos</span><span>Nulables o con <code>DEFAULT</code>, y rellenar las filas viejas en la misma migración.</span></li>
@@ -1620,7 +1622,7 @@
                 </div>
 
                 <ol class="flow">
-                    <li><strong>Migración</strong><span><code>V37__…sql</code>, H2 + PostgreSQL</span></li>
+                    <li><strong>Migración</strong><span><code>V38__…sql</code>, H2 + PostgreSQL</span></li>
                     <li><strong>Entidad y repo</strong><span>consultas con <code>centerId</code>, <code>@EntityGraph</code></span></li>
                     <li><strong>Servicio</strong><span>reglas, <code>BusinessRuleException</code> en español</span></li>
                     <li><strong>Controlador</strong><span>record de <code>forms/</code>; ¿en <code>TeamRoutes</code>?</span></li>
@@ -1672,7 +1674,7 @@
                     <li><span>El horario de un centro</span><span><code>OpeningHoursService.forCenter</code> → <code>booking/OpeningHours</code> (<code>stateAt</code>, <code>describe</code>)</span></li>
                     <li><span>«Ahora» en un centro</span><span><code>CenterClock.now(clock, center)</code></span></li>
                     <li><span>Los avisos de la campana</span><span><code>NotificationService</code> (trabajador), <code>ClientNotificationService</code> (cliente), <code>NotificationDismissalService</code></span></li>
-                    <li><span>Qué ve una vista sobre el usuario</span><span><code>CurrentUserModelAdvice</code> (usuario, <code>isCenterOwner</code>, <code>ownerName</code>), <code>SiteModelAdvice</code> (URL del sitio, titular)</span></li>
+                    <li><span>Qué ve una vista sobre el usuario</span><span><code>CurrentUserModelAdvice</code> (usuario, <code>isCenterOwner</code>, <code>ownerName</code>, campana; es un interceptor que solo trabaja cuando se pinta una página, no en JSON, fotos ni redirecciones), <code>SiteModelAdvice</code> (URL del sitio, titular)</span></li>
                     <li><span>Los datos demo</span><span><code>DatabaseSeeder</code>, <code>DemoHistory</code>, <code>DemoReviews</code></span></li>
                     <li><span>Qué revisa producción al arrancar</span><span><code>config/ProductionChecks</code></span></li>
                     <li><span>Las cifras del análisis</span><span><code>AnalyticsService</code> (en memoria, sin tablas propias), <code>AnalyticsCsv</code></span></li>

@@ -11,6 +11,7 @@ import com.alexxlpz.crm_cbelleza.repositories.CenterRepository;
 import com.alexxlpz.crm_cbelleza.repositories.ClientCardRepository;
 import com.alexxlpz.crm_cbelleza.repositories.InventoryRepository;
 import com.alexxlpz.crm_cbelleza.repositories.ReviewRepository;
+import com.alexxlpz.crm_cbelleza.repositories.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,6 +20,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +41,7 @@ public class NotificationService {
     private final ClientCardJson json;
     private final ReviewRepository reviewRepository;
     private final CenterRepository centerRepository;
+    private final UserRepository userRepository;
     private final Clock clock;
 
     public NotificationService(InventoryRepository inventoryRepository,
@@ -47,7 +50,9 @@ public class NotificationService {
                                ClientCardJson json,
                                ReviewRepository reviewRepository,
                                CenterRepository centerRepository,
+                               UserRepository userRepository,
                                Clock clock) {
+        this.userRepository = userRepository;
         this.reviewRepository = reviewRepository;
         this.centerRepository = centerRepository;
         this.inventoryRepository = inventoryRepository;
@@ -65,11 +70,14 @@ public class NotificationService {
         LocalDateTime now = CenterClock.now(clock, centerRepository.findById(centerId).orElse(null));
         LocalDate today = now.toLocalDate();
         List<NotificationItem> notifications = new ArrayList<>(stockAlerts(centerId));
-        List<Appointment> appointments = appointmentRepository.findByCenterIdOrderByDateTimeDesc(centerId);
+        // Solo lo que puede salir en la campana: de hoy en adelante y lo que ha cambiado en las últimas 24 h
+        List<Appointment> appointments = new ArrayList<>(appointmentRepository.findForNotifications(centerId,
+                today.atStartOfDay(), LocalDateTime.now(clock).minusHours(24)));
+        appointments.sort(Comparator.comparing(Appointment::getDateTime).reversed());
         notifications.addAll(clientResponseAlerts(appointments));
         notifications.addAll(reviewAlerts(centerId));
         notifications.addAll(appointmentAlerts(appointments, now));
-        pendingCardsAlert(centerId, appointments, today).ifPresent(notifications::add);
+        pendingCardsAlert(centerId, today).ifPresent(notifications::add);
         return notifications;
     }
 
@@ -78,7 +86,7 @@ public class NotificationService {
         for (Inventory item : inventoryRepository.findByCenterId(centerId)) {
             String product = item.getProduct().getName();
             if (item.getStock() == 0) {
-                alerts.add(new NotificationItem("¡Agotado! " + product + " requiere reposición urgente.", "/worker/inventory"));
+                alerts.add(new NotificationItem("Agotado: " + product + ". Hay que reponerlo.", "/worker/inventory"));
             } else if (item.isLowStock()) {
                 alerts.add(new NotificationItem("Stock bajo: quedan " + item.getStock() + " ud de " + product + ".", "/worker/inventory"));
             }
@@ -158,29 +166,26 @@ public class NotificationService {
     }
 
     /** Clientes atendidos (hasta hoy) cuya ficha sigue vacía. */
-    private Optional<NotificationItem> pendingCardsAlert(Long centerId, List<Appointment> appointments, LocalDate today) {
+    private Optional<NotificationItem> pendingCardsAlert(Long centerId, LocalDate today) {
         Map<Long, String> cardsData = clientCardRepository.findByCenterId(centerId).stream()
                 .filter(card -> card.getClient() != null)
                 .collect(Collectors.toMap(card -> card.getClient().getId(), ClientCard::getDataJson, (a, b) -> a));
 
-        Map<Long, User> pendingClients = new LinkedHashMap<>();
-        for (Appointment app : appointments) {
-            User client = app.getClient();
-            if (client != null
-                    && VISIT_STATUSES.contains(app.getStatus())
-                    && !app.getDateTime().toLocalDate().isAfter(today)
-                    && !json.hasAnyValue(cardsData.get(client.getId()))) {
-                pendingClients.putIfAbsent(client.getId(), client);
-            }
-        }
+        // Una cita confirmada ya pasada cuenta como visita aunque el programador aún no la haya completado
+        List<Long> pendingClients = appointmentRepository
+                .findVisitClientIdsBefore(centerId, VISIT_STATUSES, today.plusDays(1).atStartOfDay()).stream()
+                .filter(clientId -> !json.hasAnyValue(cardsData.get(clientId)))
+                .toList();
         if (pendingClients.isEmpty()) {
             return Optional.empty();
         }
         if (pendingClients.size() == 1) {
-            User client = pendingClients.values().iterator().next();
-            return Optional.of(new NotificationItem(
-                    "Ficha pendiente: recuerda rellenar la ficha de " + client.getName() + " tras su cita.",
-                    "/worker/clients/" + client.getId()));
+            User client = userRepository.findById(pendingClients.getFirst()).orElse(null);
+            if (client != null) {
+                return Optional.of(new NotificationItem(
+                        "Ficha pendiente: recuerda rellenar la ficha de " + client.getName() + " tras su cita.",
+                        "/worker/clients/" + client.getId()));
+            }
         }
         return Optional.of(new NotificationItem(
                 "Tienes " + pendingClients.size() + " fichas de clientes pendientes de rellenar tras sus citas.",

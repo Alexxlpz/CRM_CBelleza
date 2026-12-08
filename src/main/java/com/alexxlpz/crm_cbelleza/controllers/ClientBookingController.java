@@ -16,6 +16,11 @@ import com.alexxlpz.crm_cbelleza.services.LoyaltyService;
 import com.alexxlpz.crm_cbelleza.services.OpeningHoursService;
 import com.alexxlpz.crm_cbelleza.services.ReviewService;
 import com.alexxlpz.crm_cbelleza.services.UserService;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -25,6 +30,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -130,9 +136,9 @@ public class ClientBookingController {
             }
             boolean confirmed = appointment.getStatus() == AppointmentStatus.CONFIRMED;
             String center = appointment.getCenter().getName();
-            // «Mis reservas» la enseña la primera y resaltada (solo en esta visita: es un atributo flash)
+            // «Mis citas» la enseña la primera y resaltada (solo en esta visita: es un atributo flash)
             redirect.addFlashAttribute("justBookedId", appointment.getId());
-            redirect.addFlashAttribute("successTitle", confirmed ? "¡Cita confirmada!" : "Solicitud enviada");
+            redirect.addFlashAttribute("successTitle", confirmed ? "Cita confirmada" : "Solicitud enviada");
             redirect.addFlashAttribute("successMessage", confirmed
                     ? center + " te espera. La tienes aquí abajo, con «Cómo llegar»."
                     : center + " la revisará y te avisaremos en cuanto la confirme. Mientras, puedes cambiar la hora o retirarla.");
@@ -161,14 +167,12 @@ public class ClientBookingController {
                 .map(Appointment::getId)
                 .collect(Collectors.toSet());
         model.addAttribute("changeableIds", changeable);
-        // «Añadir al calendario»: solo las confirmadas, y no si ya se le añaden solas a su Google Calendar
+        // «Añadir al calendario»: solo las confirmadas, y no las que ya están en su Google Calendar conectado
         GoogleCalendarService.CalendarSyncStatus calendarSync = googleCalendar.status(client.getId());
-        boolean calendarSynced = calendarSync.connected();
         model.addAttribute("calendarSync", calendarSync);
         String siteUrl = (String) model.getAttribute("siteUrl"); // lo pone SiteModelAdvice antes de llegar aquí
-        model.addAttribute("googleCalendarUrls", calendarSynced ? Map.of() : appointments.upcoming().stream()
-                .filter(app -> app.getStatus() == AppointmentStatus.CONFIRMED)
-                .collect(Collectors.toMap(Appointment::getId, app -> CalendarInvites.googleCalendarUrl(app, siteUrl))));
+        model.addAttribute("googleCalendarUrls",
+                CalendarInvites.googleCalendarUrls(appointments.upcoming(), calendarSync.connected(), siteUrl));
         // Valoraciones: la nota de las que ya valoró y las completadas que aún puede valorar
         Map<Long, Integer> ratings = reviewService.ratingsOfClient(client.getId());
         model.addAttribute("reviewRatings", ratings);
@@ -177,6 +181,22 @@ public class ClientBookingController {
         model.addAttribute("centerSlugs", centerService.shortSlugs());
         model.addAttribute("activePage", "appointments");
         return "client/appointments";
+    }
+
+    /**
+     * «Añadir al calendario» de una cita confirmada: el archivo .ics para Apple, Outlook y los demás calendarios
+     * (Google Calendar se abre con su propio enlace). De otro cliente o sin confirmar: 404.
+     */
+    @GetMapping("/client/appointments/{id}/calendario.ics")
+    public ResponseEntity<byte[]> calendarFile(@AuthenticationPrincipal AppUserDetails client, @PathVariable Long id, Model model) {
+        CalendarInvites.CalendarFile file = appointmentService.clientCalendarFile(client.getId(), id,
+                (String) model.getAttribute("siteUrl"));
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(CalendarInvites.CONTENT_TYPE))
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        ContentDisposition.attachment().filename(file.fileName(), StandardCharsets.UTF_8).build().toString())
+                .cacheControl(CacheControl.noStore())
+                .body(file.content().getBytes(StandardCharsets.UTF_8));
     }
 
     /** Cambiar la hora (y el profesional) de una solicitud o cita confirmada, con el mismo selector que al reservar. */
@@ -210,8 +230,10 @@ public class ClientBookingController {
                          RedirectAttributes redirect) {
         try {
             Appointment appointment = bookingService.rescheduleByClient(client.getId(), id, workerId, parse(dateTime));
+            // AppointmentMailService le manda la cita con la hora nueva (.ics) si sigue confirmada y no usa Google Calendar
             redirect.addFlashAttribute("successMessage", "Listo: tu cita es ahora el "
-                    + appointment.getDateTime().format(CHANGED_AT) + ". Hemos avisado a " + appointment.getCenter().getName() + ".");
+                    + appointment.getDateTime().format(CHANGED_AT) + ". Hemos avisado a " + appointment.getCenter().getName() + "."
+                    + (keptInOwnCalendar(client, appointment) ? " Si la tenías en tu calendario, te hemos enviado la hora nueva por correo." : ""));
             return "redirect:/client/appointments";
         } catch (BusinessRuleException e) {
             redirect.addFlashAttribute("bookingError", e.getMessage());
@@ -226,7 +248,7 @@ public class ClientBookingController {
                          @RequestParam(required = false) Integer rating,
                          @RequestParam(required = false) String comment,
                          RedirectAttributes redirect) {
-        return clientAction(redirect, "¡Gracias por tu valoración! Ya aparece en la ficha del centro.",
+        return clientAction(redirect, "Gracias por tu valoración. Ya aparece en la ficha del centro.",
                 () -> reviewService.create(client.getId(), id, rating, comment));
     }
 
@@ -236,7 +258,7 @@ public class ClientBookingController {
                                  @PathVariable Long id,
                                  @RequestParam Long proposalId,
                                  RedirectAttributes redirect) {
-        return clientAction(redirect, "¡Cita confirmada! Te esperamos a la hora que has elegido.",
+        return clientAction(redirect, "Cita confirmada. Te esperamos a la hora que has elegido.",
                 () -> bookingService.acceptProposal(client.getId(), id, proposalId));
     }
 
@@ -252,8 +274,16 @@ public class ClientBookingController {
     public String cancel(@AuthenticationPrincipal AppUserDetails client,
                          @PathVariable Long id,
                          RedirectAttributes redirect) {
-        return clientAction(redirect, "Cita anulada. Hemos avisado al centro.",
+        // Una cita confirmada pudo guardarla en su calendario, y desde aquí no se puede borrar
+        boolean inCalendar = keptInOwnCalendar(client, appointmentService.getClientAppointment(client.getId(), id));
+        return clientAction(redirect, "Cita anulada. Hemos avisado al centro."
+                        + (inCalendar ? " Si la guardaste en tu calendario, bórrala de allí." : ""),
                 () -> bookingService.cancelByClient(client.getId(), id));
+    }
+
+    /** Cita confirmada que pudo guardar a mano en su calendario (con Google Calendar conectado se mueve y se borra sola). */
+    private boolean keptInOwnCalendar(AppUserDetails client, Appointment appointment) {
+        return appointment.getStatus() == AppointmentStatus.CONFIRMED && !googleCalendar.status(client.getId()).connected();
     }
 
     private static String clientAction(RedirectAttributes redirect, String success, Runnable action) {

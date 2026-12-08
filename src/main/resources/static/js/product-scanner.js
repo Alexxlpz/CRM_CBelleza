@@ -84,7 +84,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function fill(id, value) {
         const el = field(id);
-        if (el && value) el.value = value;
+        // El maxlength solo frena lo que se teclea: un nombre largo de Open Beauty Facts se recorta aquí
+        if (el && value) el.value = el.maxLength > 0 ? String(value).slice(0, el.maxLength) : value;
     }
 
     async function lookup(raw) {

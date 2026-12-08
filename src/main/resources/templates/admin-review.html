@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/head :: meta('Revisar reseña - Cuquora CRM')}"></th:block>
+    <meta name="robots" content="noindex">
+    <link rel="stylesheet" th:href="@{/css/public.css}">
+    <link rel="stylesheet" th:href="@{/css/reviews.css}">
+</head>
+<body>
+    <div th:replace="~{fragments/navbar :: brand(true)}"></div>
+
+    <!--/* Administración llega aquí desde el correo de una reseña denunciada (AdminReviewController) */-->
+    <main class="public-page-container public-page-container--narrow">
+        <div th:replace="~{fragments/alerts :: flash}"></div>
+
+        <section class="form-card form-card--wide">
+            <div class="form-card-header form-card-header--divided">
+                <h1 class="approval-title" th:text="${'Reseña en ' + review.center.name}">Reseña en Centro Histórico</h1>
+                <p th:if="${review.hidden}">Oculta: no sale en la ficha del centro ni cuenta en su nota.</p>
+                <p th:if="${!review.hidden and review.reportPending}">Denunciada por el centro. Sigue publicada hasta que decidas.</p>
+                <p th:if="${!review.hidden and !review.reportPending}">Publicada.</p>
+            </div>
+
+            <article th:replace="~{fragments/reviews :: review(${review}, ${review.center.name}, null)}"></article>
+
+            <dl class="approval-data">
+                <dt>Motivo del centro</dt>
+                <dd th:text="${review.reportReason != null ? review.reportReason : 'Sin denuncia'}">Insulta a una trabajadora.</dd>
+                <dt th:if="${review.reportedAt != null}">Denuncia</dt>
+                <dd th:if="${review.reportedAt != null}"
+                    th:text="${(review.reportedBy != null ? review.reportedBy.name + ', ' : '') + #temporals.format(review.reportedAt, 'dd/MM/yyyy HH:mm')}">Carlos, 07/12/2026 10:30</dd>
+                <dt th:if="${review.reportResolvedAt != null}">Revisada</dt>
+                <dd th:if="${review.reportResolvedAt != null}" th:text="${#temporals.format(review.reportResolvedAt, 'dd/MM/yyyy HH:mm')}">07/12/2026 12:00</dd>
+            </dl>
+
+            <div class="approval-actions">
+                <form th:if="${review.hidden or review.reportPending}" th:action="@{/admin/resenas/{id}/publicar(id=${review.id})}" method="post">
+                    <button type="submit" class="btn btn-secondary btn-lg">
+                        <i class="lucide-eye" aria-hidden="true"></i>
+                        <span th:text="${review.hidden} ? 'Volver a publicarla' : 'Dejarla publicada'">Dejarla publicada</span>
+                    </button>
+                </form>
+                <form th:unless="${review.hidden}" th:action="@{/admin/resenas/{id}/ocultar(id=${review.id})}" method="post"
+                      data-confirm="Dejará de salir en la ficha del centro y no contará en su nota. Se puede volver a publicar."
+                      data-confirm-title="¿Ocultar la reseña?" data-confirm-button="Ocultar reseña">
+                    <button type="submit" class="btn btn-danger btn-lg">
+                        <i class="lucide-eye-off" aria-hidden="true"></i> Ocultar reseña
+                    </button>
+                </form>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

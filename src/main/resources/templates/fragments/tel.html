@@ -5,9 +5,20 @@
 <th:block th:fragment="link(phone)"
           th:with="telHref=${T(com.alexxlpz.crm_cbelleza.forms.PhoneNumbers).telHref(phone)}"><a class="tel-link" th:if="${telHref != null}" th:href="${telHref}" th:text="${phone}">+34 600 111 222</a><span th:unless="${telHref != null}" th:text="${phone}">600 111 222</span></th:block>
 
-<!--/* «WhatsApp» junto al teléfono: abre el chat con el saludo ya escrito (WhatsAppLinks; en la agenda, Cuquora.whatsAppLink).
-       Sin url (número no válido), no sale nada. */-->
+<!--/* «WhatsApp» junto al teléfono: abre el chat con el mensaje ya escrito (WhatsAppLinks; en la agenda, Cuquora.whatsAppLink).
+       Sin url (número no válido), no sale nada. La separación con el teléfono la pone quien los contiene (gap). */-->
 <th:block th:fragment="whatsapp(url, name)"><a class="tel-link whatsapp-link" th:if="${url != null}" th:href="${url}"
-   target="_blank" rel="noopener noreferrer" th:attr="aria-label=${'Escribir por WhatsApp a ' + name}"><i class="lucide-message-circle" aria-hidden="true"></i>WhatsApp</a></th:block>
+   target="_blank" rel="noopener noreferrer" th:attr="aria-label=${'Escribir por WhatsApp a ' + name}"><i class="lucide-message-circle" aria-hidden="true"></i><span>WhatsApp</span></a></th:block>
+
+<!--/* Llamar y WhatsApp como dos botones, para el panel («Hoy» y «Por aprobar»): con prisa y en el móvil, dos enlaces
+       de texto pegados hacen llamar queriendo escribir. Sin número válido, el teléfono va como texto. */-->
+<th:block th:fragment="buttons(phone, url, name)"
+          th:with="telHref=${T(com.alexxlpz.crm_cbelleza.forms.PhoneNumbers).telHref(phone)}"><span class="contact-buttons">
+    <a class="btn btn-secondary btn-sm" th:if="${telHref != null}" th:href="${telHref}"
+       th:attr="aria-label=${'Llamar a ' + name + ', ' + phone}"><i class="lucide-phone" aria-hidden="true"></i><span th:text="${phone}">+34 600 111 222</span></a>
+    <span class="contact-buttons-phone" th:unless="${telHref != null}"><i class="lucide-phone" aria-hidden="true"></i><span th:text="${phone}">600 111 222</span></span>
+    <a class="btn btn-secondary btn-sm" th:if="${url != null}" th:href="${url}" target="_blank" rel="noopener noreferrer"
+       th:attr="aria-label=${'Escribir por WhatsApp a ' + name}"><i class="lucide-message-circle" aria-hidden="true"></i><span>WhatsApp</span></a>
+</span></th:block>
 </body>
 </html>

@@ -1,0 +1,13 @@
+# Para ejecutar (y depurar) Cuquora desde IntelliJ con PostgreSQL y la API de productos en Docker. Lo usa el botón
+# «Cuquora (dev + contenedores)» de la carpeta .run/: antes de arrancar la app enciende estos contenedores con
+#   docker compose -p cuquora-local -f docker-compose.yml -f docker-compose.local.yml -f docker-compose.intellij.yml up -d --build db-setup product-api
+# Se suma a docker-compose.local.yml (mismo proyecto, mismos contenedores y misma base de datos que «Cuquora en Docker»)
+# y solo publica sus puertos en 127.0.0.1 para que la app de IntelliJ llegue a ellos (application-containers.properties).
+# Puertos propios para no chocar con un PostgreSQL instalado en el equipo (5432) ni con la app (8080).
+services:
+  db:
+    ports:
+      - "127.0.0.1:5433:5432"
+  product-api:
+    ports:
+      - "127.0.0.1:8092:8081"

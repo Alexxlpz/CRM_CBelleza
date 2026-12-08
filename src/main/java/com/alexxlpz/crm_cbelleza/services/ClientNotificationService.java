@@ -67,7 +67,9 @@ public class ClientNotificationService {
                 .map(row -> (Long) row[0])
                 .collect(Collectors.toSet());
 
-        for (Appointment app : appointments.findByClientIdOrderByDateTimeDesc(clientId)) {
+        // Solo lo que puede salir: de hace unos días en adelante y lo que ha cambiado en los últimos días (un día de
+        // margen por las zonas horarias de los centros)
+        for (Appointment app : appointments.findRecentForClient(clientId, now.minusDays(RECENT_DAYS + 1L), now.minusDays(RECENT_DAYS))) {
             LocalDateTime centerNow = CenterClock.now(clock, app.getCenter());
             LocalDate today = centerNow.toLocalDate();
             LocalDate day = app.getDateTime().toLocalDate();

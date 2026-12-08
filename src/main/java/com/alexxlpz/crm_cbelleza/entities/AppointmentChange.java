@@ -18,7 +18,7 @@ public enum AppointmentChange {
     PROPOSAL_ACCEPTED(Side.CLIENT),
     PROPOSAL_DECLINED(Side.CLIENT),
     CANCELLED_BY_CLIENT(Side.CLIENT),
-    /** El cliente ha cambiado la hora (o el profesional) desde «Mis reservas». */
+    /** El cliente ha cambiado la hora (o el profesional) desde «Mis citas». */
     RESCHEDULED_BY_CLIENT(Side.CLIENT),
     PROPOSAL_EXPIRED(Side.SYSTEM);
 

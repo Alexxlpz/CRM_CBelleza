@@ -183,6 +183,30 @@ class ExperienceTests {
                 .andExpect(content().string(not(containsString("Tu próxima cita"))));
     }
 
+    @Test
+    void theNextAppointmentCanBeAddedToTheCalendar() throws Exception {
+        User client = newClient(null);
+        User waiting = newClient(null);
+        Appointment confirmed = save(client, carlos(), inDays(1, 10), AppointmentStatus.CONFIRMED);
+        Appointment pending = save(waiting, carlos(), inDays(2, 10), AppointmentStatus.PENDING);
+        try {
+            mvc.perform(get("/centers").with(TestUsers.as(users, client.getEmail())))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("/client/appointments/" + confirmed.getId() + "/calendario.ics")))
+                    .andExpect(content().string(containsString("aria-label=\"Añadir al calendario: ")))
+                    .andExpect(content().string(containsString("id=\"calendarModal\"")))
+                    .andExpect(content().string(containsString("/js/calendar-sheet")));
+            // Pendiente de confirmar: todavía no hay nada que guardar
+            mvc.perform(get("/centers").with(TestUsers.as(users, waiting.getEmail())))
+                    .andExpect(content().string(containsString("Tu próxima cita")))
+                    .andExpect(content().string(not(containsString("calendario.ics"))))
+                    .andExpect(content().string(not(containsString("id=\"calendarModal\""))));
+        } finally {
+            // La clase no deshace lo que crea: otra cita confirmada mañana a las 10:00 rompería la prueba de cabinas
+            appointments.deleteAll(List.of(confirmed, pending));
+        }
+    }
+
     /* ---------- 6. Por aprobar ---------- */
 
     @Test

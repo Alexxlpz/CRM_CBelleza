@@ -777,8 +777,24 @@
     margin: 10px 0 0 50px;
 }
 
-.review-reply-editor {
+/* Responder y Denunciar, uno junto al otro; el que se abre ocupa toda la fila */
+.review-owner-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px;
     margin: 14px 0 0 50px;
+}
+
+.review-owner-actions > details[open] {
+    flex-basis: 100%;
+}
+
+.review-moderation {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-muted);
 }
 
 .review-reply-editor > summary {
@@ -885,7 +901,7 @@
 
     .review-reply,
     .review-meta--worker,
-    .review-reply-editor {
+    .review-owner-actions {
         margin-left: 0;
     }
 

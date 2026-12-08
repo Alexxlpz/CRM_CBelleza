@@ -62,15 +62,15 @@ public class DashboardService {
         LocalDateTime now = CenterClock.now(clock, centerRepository.findById(centerId).orElse(null));
         LocalDate today = now.toLocalDate();
         LocalDate tomorrow = today.plusDays(1);
-        List<Appointment> appointments = appointmentRepository.findByCenterIdOrderByDateTimeDesc(centerId);
+        // Solo hoy y mañana, no todo el historial del centro
+        List<Appointment> appointments = appointmentRepository.findByCenterIdAndDateTimeGreaterThanEqualAndDateTimeLessThanOrderByDateTimeDesc(
+                centerId, today.atStartOfDay(), tomorrow.plusDays(1).atStartOfDay());
 
         // Lo mismo que enseña la lista «Hoy» (todo el centro): así el número y la lista cuadran
         int todayCount = (int) appointments.stream().filter(a -> inTodayList(a, now)).count();
         int tomorrowCount = countAttendedOn(appointments, tomorrow);
         // Las mismas que salen en «Por aprobar»: una solicitud cuya hora ya pasó no se puede aceptar
-        int pending = (int) appointments.stream()
-                .filter(a -> a.getStatus() == AppointmentStatus.PENDING && a.getDateTime().isAfter(now))
-                .count();
+        int pending = openRequests(centerId, now).size();
         int lowStock = (int) inventoryRepository.findByCenterId(centerId).stream()
                 .filter(item -> item.getStock() == 0 || item.isLowStock())
                 .count();
@@ -85,16 +85,19 @@ public class DashboardService {
      */
     public List<TodayAppointment> todayFor(Center center) {
         LocalDateTime now = CenterClock.now(clock, center);
-        List<Appointment> appointments = appointmentRepository.findByCenterIdOrderByDateTimeDesc(center.getId());
-        Map<Long, Long> noShowsByClient = appointments.stream()
-                .filter(a -> a.getStatus() == AppointmentStatus.NO_SHOW && a.getClient() != null)
-                .collect(Collectors.groupingBy(a -> a.getClient().getId(), Collectors.counting()));
-        Map<Long, String> allergies = allergyService.byClient(center.getId());
-
-        List<Appointment> todays = appointments.stream()
+        LocalDate today = now.toLocalDate();
+        List<Appointment> todays = appointmentRepository.findByCenterIdAndDateTimeGreaterThanEqualAndDateTimeLessThanOrderByDateTimeDesc(
+                        center.getId(), today.atStartOfDay(), today.plusDays(1).atStartOfDay()).stream()
                 .filter(a -> inTodayList(a, now))
                 .sorted(Comparator.comparing(Appointment::getDateTime))
                 .toList();
+        // Las ausencias de toda la historia, pero contadas en la base de datos y solo de quien viene hoy
+        List<Long> clientIds = todays.stream().filter(a -> a.getClient() != null).map(a -> a.getClient().getId()).distinct().toList();
+        Map<Long, Long> noShowsByClient = clientIds.isEmpty() ? Map.of()
+                : appointmentRepository.countByClientAndStatus(center.getId(), clientIds, AppointmentStatus.NO_SHOW).stream()
+                .collect(Collectors.toMap(row -> (Long) row[0], row -> (Long) row[1]));
+        Map<Long, String> allergies = allergyService.byClient(center.getId());
+
         Long nextId = todays.stream()
                 .filter(a -> a.getDateTime().isAfter(now) && a.getStatus() != AppointmentStatus.PENDING)
                 .map(Appointment::getId)
@@ -120,7 +123,7 @@ public class DashboardService {
                     state,
                     phoneOf(a),
                     client != null ? allergies.get(client.getId()) : null,
-                    WhatsAppLinks.forAppointment(a, now.toLocalDate()));
+                    WhatsAppLinks.forAppointment(a, now));
         }).toList();
     }
 
@@ -130,9 +133,7 @@ public class DashboardService {
      */
     public List<PendingRequest> pendingFor(Center center) {
         LocalDateTime now = CenterClock.now(clock, center);
-        return appointmentRepository.findByCenterIdOrderByDateTimeDesc(center.getId()).stream()
-                .filter(a -> a.getStatus() == AppointmentStatus.PENDING && a.getDateTime().isAfter(now))
-                .sorted(Comparator.comparing(Appointment::getDateTime))
+        return openRequests(center.getId(), now).stream()
                 .map(a -> {
                     User client = a.getClient();
                     User worker = a.getWorker();
@@ -143,10 +144,17 @@ public class DashboardService {
                             client != null && !client.isDeleted(),
                             a.getTreatment() != null ? a.getTreatment().getName() : "",
                             worker != null ? worker.getName() : null,
+                            a.getTreatment() != null ? Set.copyOf(a.getTreatment().getWorkerIds()) : Set.of(),
                             phoneOf(a),
-                            WhatsAppLinks.forAppointment(a, now.toLocalDate()));
+                            WhatsAppLinks.forAppointment(a, now));
                 })
                 .toList();
+    }
+
+    /** Solicitudes que aún se pueden contestar (su hora no ha pasado), de la más cercana a la más lejana. */
+    private List<Appointment> openRequests(Long centerId, LocalDateTime now) {
+        return appointmentRepository.findByCenterIdAndStatusInAndDateTimeAfterOrderByDateTimeAsc(
+                centerId, Set.of(AppointmentStatus.PENDING), now);
     }
 
     private static String phoneOf(Appointment a) {
@@ -196,7 +204,13 @@ public class DashboardService {
      * abre WhatsApp con un saludo sobre la solicitud (nulo si no hay un teléfono válido).
      */
     public record PendingRequest(Long id, LocalDateTime start, String dayLabel, Long clientId, String clientName, boolean clientHasCard,
-                                 String treatmentName, String workerName, String clientPhone, String whatsAppUrl) {
+                                 String treatmentName, String workerName, Set<Long> treatmentWorkerIds, String clientPhone,
+                                 String whatsAppUrl) {
+
+        /** true si ese profesional hace el tratamiento (sin nadie elegido, lo hace todo el equipo). */
+        public boolean isDoneBy(Long workerId) {
+            return treatmentWorkerIds.isEmpty() || treatmentWorkerIds.contains(workerId);
+        }
     }
 
     /** En qué momento del día está una cita respecto a «ahora». */

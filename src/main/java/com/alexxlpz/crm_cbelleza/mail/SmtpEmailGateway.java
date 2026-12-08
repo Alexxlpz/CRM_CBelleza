@@ -2,6 +2,7 @@ package com.alexxlpz.crm_cbelleza.mail;
 
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -35,6 +36,9 @@ public class SmtpEmailGateway implements EmailGateway {
             helper.setSubject(message.subject());
             // Texto plano y HTML a la vez (multipart/alternative): los filtros de spam desconfían de los correos solo HTML
             helper.setText(HtmlToText.convert(message.htmlBody()), message.htmlBody());
+            for (EmailMessage.Attachment attachment : message.attachments()) {
+                helper.addAttachment(attachment.fileName(), new ByteArrayResource(attachment.content()), attachment.contentType());
+            }
             mailSender.send(mime);
         } catch (MessagingException | UnsupportedEncodingException e) {
             throw new MailSendException("No se pudo preparar el correo para " + message.to(), e);

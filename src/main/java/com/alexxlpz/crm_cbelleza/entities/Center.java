@@ -73,7 +73,7 @@ public class Center {
     @Builder.Default
     private boolean autoAcceptBookings = false;
 
-    /** Hasta cuántas horas antes de la cita puede el cliente cambiarla de hora desde «Mis reservas»; 0 = no puede. */
+    /** Hasta cuántas horas antes de la cita puede el cliente cambiarla de hora desde «Mis citas»; 0 = no puede. */
     @Column(name = "client_reschedule_hours", nullable = false)
     @Builder.Default
     private int clientRescheduleHours = 24;

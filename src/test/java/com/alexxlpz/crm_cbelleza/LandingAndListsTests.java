@@ -17,7 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Portada pensada para clientes (buscar un centro, tres dibujos, sin cifras inventadas ni centro de ejemplo),
- * «Mis reservas» con las citas antes que los puntos e inventario y carta sin el botón flotante.
+ * «Mis citas» con las citas antes que los puntos e inventario y carta sin el botón flotante.
  */
 @SpringBootTest
 @AutoConfigureMockMvc

@@ -30,6 +30,7 @@ import java.io.Serial;
 import java.io.Serializable;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -39,6 +40,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 /**
  * Todo lo que cambia una cita: solicitud del cliente, respuesta del centro, citas creadas y movidas por el
@@ -76,6 +78,7 @@ public class BookingService {
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final int proposalHours;
+    private final int maxMonthsAhead;
 
     public BookingService(AppointmentRepository appointmentRepository,
                           CenterRepository centerRepository,
@@ -87,7 +90,9 @@ public class BookingService {
                           OpeningHoursService openingHours,
                           ApplicationEventPublisher events,
                           Clock clock,
-                          @Value("${crm.booking.proposal-hours:48}") int proposalHours) {
+                          @Value("${crm.booking.proposal-hours:48}") int proposalHours,
+                          @Value("${crm.booking.max-months-ahead:6}") int maxMonthsAhead) {
+        this.maxMonthsAhead = maxMonthsAhead;
         this.appointmentRepository = appointmentRepository;
         this.centerRepository = centerRepository;
         this.treatmentRepository = treatmentRepository;
@@ -129,6 +134,7 @@ public class BookingService {
         if (start.isBefore(now)) {
             throw new BusinessRuleException("No se puede reservar una fecha pasada.");
         }
+        ensureWithinBookingWindow(start, now);
         Treatment treatment = treatmentRepository.findByIdAndCenterId(treatmentId, centerId)
                 .orElseThrow(() -> new BusinessRuleException("El tratamiento seleccionado no pertenece a este centro."));
         if (treatment.isHidden()) {
@@ -182,8 +188,8 @@ public class BookingService {
     /** El cliente elige una de las horas que le propuso el centro: la cita queda confirmada a esa hora. */
     @Transactional
     public void acceptProposal(Long clientId, Long appointmentId, Long proposalId) {
+        Center center = lockCenterOfClientAppointment(clientId, appointmentId);
         Appointment appointment = findForClient(clientId, appointmentId);
-        Center center = lockCenter(appointment.getCenter().getId());
         LocalDateTime now = CenterClock.now(clock, center);
         if (appointment.getStatus() != AppointmentStatus.PROPOSED || isExpired(appointment, now)) {
             throw new BusinessRuleException("Esta propuesta ya no está disponible.");
@@ -214,6 +220,7 @@ public class BookingService {
     /** Ninguna de las horas propuestas le viene bien al cliente: la cita queda anulada. */
     @Transactional
     public void declineProposal(Long clientId, Long appointmentId) {
+        lockCenterOfClientAppointment(clientId, appointmentId);
         Appointment appointment = findForClient(clientId, appointmentId);
         if (appointment.getStatus() != AppointmentStatus.PROPOSED) {
             throw new BusinessRuleException("Esta propuesta ya no está disponible.");
@@ -227,8 +234,9 @@ public class BookingService {
     /** El cliente anula una solicitud, una propuesta o una cita confirmada que aún no ha empezado. */
     @Transactional
     public void cancelByClient(Long clientId, Long appointmentId) {
+        Center center = lockCenterOfClientAppointment(clientId, appointmentId);
         Appointment appointment = findForClient(clientId, appointmentId);
-        LocalDateTime now = CenterClock.now(clock, appointment.getCenter());
+        LocalDateTime now = CenterClock.now(clock, center);
         AppointmentStatus status = appointment.getStatus();
         if (!(status.isOpen() || status == AppointmentStatus.CONFIRMED) || !appointment.getDateTime().isAfter(now)) {
             throw new BusinessRuleException("Esta cita ya no se puede anular.");
@@ -240,20 +248,21 @@ public class BookingService {
     }
 
     /**
-     * El cliente cambia la hora (y, si quiere, el profesional) de su solicitud o cita confirmada desde «Mis reservas»,
+     * El cliente cambia la hora (y, si quiere, el profesional) de su solicitud o cita confirmada desde «Mis citas»,
      * hasta {@link Center#getClientRescheduleHours()} horas antes. Una cita confirmada sigue confirmada si a la nueva
      * hora queda libre el profesional elegido o, con «Cualquiera», alguien que haga el tratamiento; una solicitud
      * sigue pendiente. El centro recibe un aviso.
      */
     @Transactional
     public Appointment rescheduleByClient(Long clientId, Long appointmentId, Long workerId, LocalDateTime start) {
+        Center center = lockCenterOfClientAppointment(clientId, appointmentId);
         Appointment appointment = findForClient(clientId, appointmentId);
-        Center center = lockCenter(appointment.getCenter().getId());
         LocalDateTime now = CenterClock.now(clock, center);
         ensureClientCanReschedule(appointment, center, now);
         if (!start.isAfter(now)) {
             throw new BusinessRuleException("Elige una hora que no haya pasado.");
         }
+        ensureWithinBookingWindow(start, now);
         Treatment treatment = appointment.getTreatment();
         if (!openingHours.forCenter(center.getId()).fits(start, appointment.getDurationMinutes())) {
             throw new BusinessRuleException("El servicio no cabe completo dentro del horario del centro.");
@@ -375,9 +384,12 @@ public class BookingService {
             throw new BusinessRuleException("Esta cita ya no está pendiente.");
         }
         ensureNotPast(appointment, center);
-        User worker = workerOfCenter(centerId, workerId != null ? workerId
-                : appointment.getWorker() != null ? appointment.getWorker().getId() : approverId);
         AgendaSnapshot agenda = availability.snapshot(center, appointment.getDateTime(), appointment.getDateTime().plusDays(1));
+        AgendaSnapshot.Request slot = new AgendaSnapshot.Request(appointment.getDateTime(), duration(appointment), null,
+                appointment.getId(), false);
+        User worker = workerOfCenter(centerId, workerId != null ? workerId
+                : appointment.getWorker() != null ? appointment.getWorker().getId()
+                : defaultWorker(centerId, appointment, agenda, List.of(slot), approverId));
         ensureFits(agenda, new AgendaSnapshot.Request(appointment.getDateTime(), duration(appointment), worker.getId(), appointment.getId(), false));
 
         appointment.setStatus(AppointmentStatus.CONFIRMED);
@@ -392,6 +404,7 @@ public class BookingService {
     /** El centro rechaza una solicitud o retira por completo una propuesta. */
     @Transactional
     public void reject(Long centerId, Long appointmentId, String message) {
+        lockCenter(centerId);
         Appointment appointment = findInCenter(centerId, appointmentId);
         if (!appointment.getStatus().isOpen()) {
             throw new BusinessRuleException("Esta cita ya no está pendiente.");
@@ -430,9 +443,12 @@ public class BookingService {
         }
         String note = note(message);
         LocalDateTime now = CenterClock.now(clock, center);
-        User worker = workerOfCenter(centerId, appointment.getWorker() != null ? appointment.getWorker().getId() : proposerId);
         int duration = duration(appointment);
         AgendaSnapshot agenda = availability.snapshot(center, times.getFirst(), times.getLast().plusDays(1));
+        User worker = workerOfCenter(centerId, appointment.getWorker() != null ? appointment.getWorker().getId()
+                : defaultWorker(centerId, appointment, agenda,
+                times.stream().map(time -> new AgendaSnapshot.Request(time, duration, null, appointment.getId(), true)).toList(),
+                proposerId));
         OpeningHours hours = openingHours.forCenter(centerId);
         for (LocalDateTime time : times) {
             if (!time.isAfter(now)) {
@@ -465,6 +481,7 @@ public class BookingService {
     /** El centro retira su propuesta: la solicitud vuelve a estar pendiente a la hora que pidió el cliente. */
     @Transactional
     public void withdrawProposal(Long centerId, Long appointmentId) {
+        lockCenter(centerId);
         Appointment appointment = findInCenter(centerId, appointmentId);
         if (appointment.getStatus() != AppointmentStatus.PROPOSED) {
             throw new BusinessRuleException("Esta cita no tiene ninguna propuesta abierta.");
@@ -552,8 +569,9 @@ public class BookingService {
     /** El centro anula una cita confirmada que aún no ha empezado (el cliente recibe un aviso). */
     @Transactional
     public void cancelByCenter(Long centerId, Long appointmentId, String message) {
+        Center center = lockCenter(centerId);
         Appointment appointment = findInCenter(centerId, appointmentId);
-        LocalDateTime now = CenterClock.now(clock, appointment.getCenter());
+        LocalDateTime now = CenterClock.now(clock, center);
         if (appointment.getStatus() != AppointmentStatus.CONFIRMED || !appointment.getDateTime().isAfter(now)) {
             throw new BusinessRuleException("Solo se pueden anular citas confirmadas que aún no han empezado.");
         }
@@ -572,8 +590,9 @@ public class BookingService {
      */
     @Transactional
     public void markNoShow(Long centerId, Long appointmentId) {
+        Center center = lockCenter(centerId);
         Appointment appointment = findInCenter(centerId, appointmentId);
-        LocalDateTime now = CenterClock.now(clock, appointment.getCenter());
+        LocalDateTime now = CenterClock.now(clock, center);
         AppointmentStatus status = appointment.getStatus();
         if ((status != AppointmentStatus.CONFIRMED && status != AppointmentStatus.COMPLETED)
                 || appointment.getDateTime().isAfter(now)) {
@@ -875,6 +894,28 @@ public class BookingService {
         return free;
     }
 
+    /**
+     * Quién atiende una solicitud sin profesional cuando el centro la acepta o propone horas sin elegir a nadie: quien
+     * lo hace ({@code actingWorkerId}) si hace ese tratamiento y está libre en todas las horas; si no, el primero de los
+     * que lo hacen que esté libre (el más desocupado); y si nadie lo está, quien lo hace o el primero que lo hace, para
+     * que la comprobación de después diga por qué no cabe. Antes era siempre quien aceptaba, aunque no lo hiciera.
+     */
+    private Long defaultWorker(Long centerId, Appointment appointment, AgendaSnapshot agenda,
+                               List<AgendaSnapshot.Request> slots, Long actingWorkerId) {
+        List<User> doers = appointment.getTreatment().doneBy(userRepository.findByCenterIdAndRole(centerId, Role.WORKER));
+        if (doers.isEmpty()) {
+            return actingWorkerId;
+        }
+        Predicate<User> freeAtAll = w -> slots.stream().allMatch(slot -> agenda.freeWorker(slot, List.of(w)).isPresent());
+        Optional<User> acting = doers.stream().filter(w -> w.getId().equals(actingWorkerId)).findFirst();
+        if (acting.isPresent() && freeAtAll.test(acting.get())) {
+            return actingWorkerId;
+        }
+        return agenda.freeWorker(slots.getFirst(), doers.stream().filter(freeAtAll).toList())
+                .map(User::getId)
+                .orElse(acting.map(User::getId).orElse(doers.getFirst().getId()));
+    }
+
     private User workerOfCenter(Long centerId, Long workerId) {
         if (workerId == null) {
             throw new BusinessRuleException("Elige el profesional que atenderá la cita.");
@@ -956,6 +997,29 @@ public class BookingService {
     private Appointment findInCenter(Long centerId, Long appointmentId) {
         return appointmentRepository.findByIdAndCenterId(appointmentId, centerId)
                 .orElseThrow(() -> new ResourceNotFoundException("La cita no existe en tu centro."));
+    }
+
+    /**
+     * Una clienta pide cita como mucho hasta el final del {@code maxMonthsAhead}-ésimo mes siguiente: lo mismo que deja
+     * elegir el calendario de la reserva (booking-picker.js). El equipo sí puede poner citas más lejos desde la agenda.
+     */
+    private void ensureWithinBookingWindow(LocalDateTime start, LocalDateTime now) {
+        LocalDate limit = now.toLocalDate().withDayOfMonth(1).plusMonths(maxMonthsAhead + 1L);
+        if (!start.toLocalDate().isBefore(limit)) {
+            throw new BusinessRuleException("Se puede pedir cita con hasta " + maxMonthsAhead
+                    + " meses de antelación. Elige una fecha más cercana.");
+        }
+    }
+
+    /**
+     * Bloquea el centro de una cita de la clienta antes de leerla. Todos los cambios de cita bloquean el centro: así, si
+     * la clienta anula mientras el centro acepta, uno espera al otro y lee la cita ya cambiada, en vez de pisarla.
+     * Por eso se pide solo el id del centro: la cita se lee después, ya con el bloqueo.
+     */
+    private Center lockCenterOfClientAppointment(Long clientId, Long appointmentId) {
+        Long centerId = appointmentRepository.findCenterIdByIdAndClientId(appointmentId, clientId)
+                .orElseThrow(() -> new ResourceNotFoundException("La cita no existe."));
+        return lockCenter(centerId);
     }
 
     private Appointment findForClient(Long clientId, Long appointmentId) {

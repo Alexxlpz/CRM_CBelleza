@@ -174,6 +174,20 @@
                 <div class="callout callout-info" style="margin-bottom: 1rem;">
                     <div class="callout-icon">🆕</div>
                     <div class="callout-content">
+                        <strong>Novedades del 8 de diciembre (auditoría de fallos)</strong>
+                        <ul style="margin: 0.4rem 0 0 1.2rem; font-size: 0.92rem;">
+                            <li><strong>Sesión de una hora que no caduca mientras se usa la web</strong> (<code>GET /session/keep-alive</code>). Un envío con la sesión ya caducada vuelve a su página con «Tu sesión había caducado y no se ha guardado»; desde JavaScript recibe <code>403</code> con <code>{"code":"SESSION_EXPIRED"}</code>.</li>
+                            <li><strong>Denunciar una reseña</strong> (dueño, <code>POST /worker/reviews/{id}/report</code>) y moderarla desde administración (<code>/admin/resenas/{id}</code>). <a href="#modulo-worker">Ver reseñas</a>.</li>
+                            <li><strong>«Anular» un canje de puntos</strong> (todo el equipo, <code>POST /worker/clients/{clientId}/loyalty/{movementId}/undo</code>).</li>
+                            <li><strong>Una solicitud sin profesional va a quien hace el tratamiento</strong> al aceptarla o proponer otra hora; las clientas piden cita como mucho con 6 meses de antelación.</li>
+                            <li><strong>Reseñas y cartera por páginas</strong> (<code>?pagina=N</code>, 20 reseñas y 24 clientes).</li>
+                            <li>Una regla de negocio que ningún controlador captura ya no da error 500: un formulario vuelve a su página con el mensaje; un <code>fetch</code> recibe <code>409</code> con <code>{"message":…}</code>.</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="callout callout-info" style="margin-bottom: 1rem;">
+                    <div class="callout-icon">🆕</div>
+                    <div class="callout-content">
                         <strong>Novedades del 21 y 22 de noviembre</strong>
                         <ul style="margin: 0.4rem 0 0 1.2rem; font-size: 0.92rem;">
                             <li><strong>Contraseñas de 8 a 32 caracteres</strong>, solo letras, números y símbolos del teclado, con un contador «12/32» dentro del campo. En el login solo se limita la longitud, para que entren las contraseñas antiguas.</li>
@@ -222,10 +236,13 @@
                 </div>
 
                 <p>
-                    Las rutas <code>/client/**</code> solo las usa <code>ROLE_CLIENT</code> y <code>/worker/**</code> solo los trabajadores con centro asignado. Sin sesión, una ruta protegida lleva al login; una URL que no existe muestra la página 404 propia. Todos los <code>POST</code> llevan token CSRF (en <code>fetch</code> lo añade <code>app.js</code>).
+                    Las rutas <code>/client/**</code> solo las usa <code>ROLE_CLIENT</code> y <code>/worker/**</code> solo los trabajadores con centro asignado. Sin sesión, una ruta protegida lleva al login; una URL que no existe muestra la página 404 propia. Todos los <code>POST</code> llevan token CSRF (en <code>fetch</code> lo añade <code>app.js</code>, que lo vuelve a leer en cada envío).
+                </p>
+                <p>
+                    La sesión dura una hora sin actividad. Mientras se escribe o se pulsa en una página, <code>app.js</code> llama como mucho cada 5 minutos a <code>GET /session/keep-alive</code> (pública: con sesión responde <code>{"authenticated":true,"csrf":"…"}</code> y la alarga; sin ella, <code>{"authenticated":false}</code>), y al volver a una pestaña comprueba si la sesión sigue viva antes de que se pierda lo escrito. Si un envío llega con la sesión ya caducada (token CSRF que no vale), un formulario vuelve a su página con «Tu sesión había caducado y no se ha guardado. Vuelve a hacerlo.» y un <code>fetch</code> recibe <code>403</code> con <code>{"code":"SESSION_EXPIRED"}</code>.
                 </p>
 
-                <details class="more"><summary>Ver las 65 rutas una a una</summary><div class="more-body"><div class="table-responsive">
+                <details class="more"><summary>Ver las 68 rutas una a una</summary><div class="more-body"><div class="table-responsive">
                     <table class="doc-table">
                         <thead>
                             <tr>
@@ -426,6 +443,14 @@
                                 <td>❌ Bloqueado</td>
                             </tr>
                             <tr>
+                                <td><code>/client/appointments/{id}/calendario.ics</code></td>
+                                <td><span class="http-get">GET</span></td>
+                                <td>«Añadir al calendario»: la cita confirmada como archivo .ics (Apple, Outlook y otros calendarios)</td>
+                                <td>❌ Login</td>
+                                <td>✅ Las suyas</td>
+                                <td>❌ Bloqueado</td>
+                            </tr>
+                            <tr>
                                 <td><code>/client/appointments/{id}/review</code></td>
                                 <td><span class="http-post">POST</span></td>
                                 <td>Valorar una cita completada (1-5 estrellas y comentario; una por cita, 90 días)</td>
@@ -523,12 +548,20 @@
                                 <td>👑 Solo el dueño</td>
                             </tr>
                             <tr>
-                                <td><code>/worker/reviews, /worker/reviews/{id}/reply</code></td>
+                                <td><code>/worker/reviews, /worker/reviews/{id}/reply, /worker/reviews/{id}/report</code></td>
                                 <td><span class="http-get">GET</span> <span class="http-post">POST</span></td>
-                                <td>Reseñas del centro (filtro «Sin responder»); responder o quitar la respuesta</td>
+                                <td>Reseñas del centro, de 20 en 20 (filtro «Sin responder»); responder o quitar la respuesta; denunciarla</td>
                                 <td>❌ Login</td>
                                 <td>❌ Bloqueado</td>
-                                <td>✅ Ver · 👑 responder, solo el dueño</td>
+                                <td>✅ Ver · 👑 responder y denunciar, solo el dueño</td>
+                            </tr>
+                            <tr>
+                                <td><code>/admin/resenas/{id}, /admin/resenas/{id}/ocultar, /admin/resenas/{id}/publicar</code></td>
+                                <td><span class="http-get">GET</span> <span class="http-post">POST</span></td>
+                                <td>Revisar una reseña denunciada (enlace del correo): ocultarla o dejarla publicada</td>
+                                <td>❌ Login</td>
+                                <td>🔒 Solo la cuenta de administración (otra: 404)</td>
+                                <td>🔒 Solo la cuenta de administración (otra: 404)</td>
                             </tr>
                             <tr>
                                 <td><code>/worker/calendar</code></td>
@@ -653,7 +686,7 @@
                             <tr>
                                 <td><code>/worker/clients, /worker/clients/search</code></td>
                                 <td><span class="http-get">GET</span></td>
-                                <td>Cartera de clientes y buscador (JSON, para «Nueva cita»)</td>
+                                <td>Cartera de clientes, de 24 en 24, y buscador (JSON, para «Nueva cita»)</td>
                                 <td>❌ Login</td>
                                 <td>❌ Bloqueado</td>
                                 <td>✅ Permitido</td>
@@ -686,6 +719,14 @@
                                 <td><code>/worker/clients/{clientId}/loyalty/redeem</code></td>
                                 <td><span class="http-post">POST</span></td>
                                 <td>Canjear la recompensa de la tarjeta de puntos</td>
+                                <td>❌ Login</td>
+                                <td>❌ Bloqueado</td>
+                                <td>✅ Permitido</td>
+                            </tr>
+                            <tr>
+                                <td><code>/worker/clients/{clientId}/loyalty/{movementId}/undo</code></td>
+                                <td><span class="http-post">POST</span></td>
+                                <td>Anular un canje hecho por error (vuelven los puntos)</td>
                                 <td>❌ Login</td>
                                 <td>❌ Bloqueado</td>
                                 <td>✅ Permitido</td>
@@ -1025,6 +1066,7 @@
                         <li><code>POST /client/appointments/{id}/cancel</code>: anula la cita y se avisa al centro.</li>
                         <li><code>GET|POST /client/appointments/{id}/cambiar</code> (<code>workerId</code>, <code>dateTime</code>): cambia la hora y el profesional de una solicitud o cita confirmada (<code>BookingService.rescheduleByClient</code>) si el centro lo permite y faltan al menos <code>client_reschedule_hours</code> horas. Una confirmada sigue confirmada; el centro recibe campana y correo.</li>
                         <li><code>POST /client/appointments/{id}/review</code> (<code>rating</code> 1-5, <code>comment</code>): valora una cita completada de los últimos 90 días, una vez por cita. <code>?valorar={id}&amp;estrellas={n}</code> abre el modal ya marcado.</li>
+                        <li><code>GET /client/appointments/{id}/calendario.ics</code>: «Añadir al calendario», junto a la fecha de cada cita <strong>confirmada</strong>. Descarga la cita en iCalendar (<code>CalendarInvites.ics</code>: <code>METHOD:PUBLISH</code>, horas en UTC, <code>UID</code> fijo por cita y <code>SEQUENCE</code> que crece con cada cambio, para que al abrirlo de nuevo tras un cambio de hora se actualice en vez de duplicarse; aviso 1 h antes). Una cita sin confirmar o de otro cliente responde 404. En la página, antes de descargar sale una hoja para elegir también Google Calendar (enlace con el evento ya relleno, <code>CalendarInvites.googleCalendarUrl</code>); tras descargar el archivo, la hoja dice «Archivo descargado. Ábrelo para guardar la cita.». La misma hoja sale en «Tu próxima cita» del buscador de Centros (<code>/centers</code>). Si la cita ya está copiada en su Google Calendar conectado, en su lugar sale «En tu Google Calendar»; si la copia no se ha hecho, sigue el enlace.</li>
                     </ul>
                     <p style="font-size: 0.9rem;">Todas buscan la cita con <code>findByIdAndClientId</code>: la cita de otro cliente responde 404.</p>
                 </div>
@@ -1075,7 +1117,7 @@
                         <strong>/worker/dashboard</strong>
                         <span class="card-badge badge-worker">WORKER</span>
                     </div>
-                    <p>Métricas del centro: citas de hoy, citas de mañana, solicitudes pendientes y productos agotados o con stock bajo (por debajo del aviso que el dueño puso a cada producto; sin aviso, solo cuentan los agotados). Encima de «Hoy», «Por aprobar» (<code>DashboardService.pendingFor</code>: solicitudes pendientes futuras del centro, con Aceptar y Rechazar en <code>worker-requests.js</code>, que llaman a <code>/worker/appointments/{id}/approve</code> y <code>/reject</code>). Debajo, «Hoy» (<code>DashboardService.todayFor</code>, con teléfono y alergias de <code>ClientAllergyService</code>): las citas del día en la hora local del centro (pendientes, confirmadas y no presentadas; las completadas ya no salen) por hora, en una fila que se desliza de lado (<code>.today-list--scroll</code>) y que al abrir empieza en la cita en curso o la siguiente, con a cuántas citas del centro no se presentó ese cliente, y el filtro «Las mías» / «Todo el centro» (<code>worker-today.js</code>; la trabajadora empieza con las suyas y el dueño con todo, sin filtro si el equipo es de una persona). Cinco accesos directos: agenda, inventario, tratamientos, clientes y reseñas (con la nota media).</p>
+                    <p>Métricas del centro: citas de hoy, citas de mañana, solicitudes pendientes y productos agotados o con stock bajo (por debajo del aviso que el dueño puso a cada producto; sin aviso, solo cuentan los agotados). Encima de «Hoy», «Por aprobar» (<code>DashboardService.pendingFor</code>: solicitudes pendientes futuras del centro, con Aceptar y Rechazar en <code>worker-requests.js</code>, que llaman a <code>/worker/appointments/{id}/approve</code> y <code>/reject</code>). Debajo, «Hoy» (<code>DashboardService.todayFor</code>, con teléfono y alergias de <code>ClientAllergyService</code>; en «Hoy» y en «Por aprobar» como botones «Llamar» y «WhatsApp», y en el detalle de cada cita de la agenda junto al teléfono, «WhatsApp» abre el chat de la clienta con un mensaje que dice para qué se le escribe (te esperamos, hemos recibido tu solicitud, tu cita pasa a, sentimos anularla, no podemos atenderte), <code>WhatsAppLinks.forAppointment</code>, sin API ni bot): las citas del día en la hora local del centro (pendientes, confirmadas y no presentadas; las completadas ya no salen) por hora, en una fila que se desliza de lado (<code>.today-list--scroll</code>) y que al abrir empieza en la cita en curso o la siguiente, con a cuántas citas del centro no se presentó ese cliente, y el filtro «Las mías» / «Todo el centro» (<code>worker-today.js</code>; la trabajadora empieza con las suyas y el dueño con todo, sin filtro si el equipo es de una persona). Cinco accesos directos: agenda, inventario, tratamientos, clientes y reseñas (con la nota media).</p>
                 </div>
 
                 <div class="card-feature" style="margin-bottom: 1.5rem;">
@@ -1093,7 +1135,8 @@
                         <strong>/worker/reviews · /worker/reviews/{id}/reply</strong>
                         <span class="card-badge badge-worker">WORKER · 👑 responder</span>
                     </div>
-                    <p>Opiniones del centro (<code>ReviewService</code>), todas o solo las sin responder (<code>?filtro=sin-responder</code>). Las ve todo el equipo; el dueño responde con <code>reply</code> (hasta 1000 caracteres, pública en la ficha del centro). Una respuesta vacía la quita.</p>
+                    <p>Opiniones del centro (<code>ReviewService</code>), todas o solo las sin responder (<code>?filtro=sin-responder</code>), de 20 en 20 (<code>?pagina=N</code>; una página fuera de rango lleva a la primera o la última). Las ve todo el equipo; el dueño responde con <code>reply</code> (hasta 1000 caracteres, pública en la ficha del centro). Una respuesta vacía la quita.</p>
+                    <p><code>POST /worker/reviews/{id}/report</code> (solo el dueño): denuncia la reseña con <code>reason</code> (de 10 a 500 caracteres; una denuncia abierta a la vez). Sigue publicada y administración recibe el correo <code>email/review-report-admin</code> con el enlace a <code>/admin/resenas/{id}</code>, que pide la sesión de <code>CRM_ADMIN_EMAIL</code> con el correo comprobado (<code>AdminAccess</code>; otra cuenta: 404). Desde allí, <code>POST …/ocultar</code> la saca de la ficha pública y de las notas (la del centro, la del buscador y la de cada profesional) y <code>POST …/publicar</code> la deja o la vuelve a publicar; las dos cierran la denuncia. El equipo sigue viendo las ocultas, marcadas «Oculta por Cuquora».</p>
                 </div>
 
                 <div class="card-feature" style="margin-bottom: 1.5rem;">
@@ -1131,6 +1174,7 @@
                             </tbody>
                         </table>
                     </div>
+                    <p style="font-size: 0.9rem;">Cada respuesta trae la cita ya cambiada con <code>clientGetsEmail</code> (le llegan los correos: tiene correo de verdad, no ha borrado la cuenta y el centro está publicado) y <code>whatsAppUrl</code>. Con ellos, tras crear, mover, anular o rechazar, la agenda enseña una franja: «Le hemos enviado un correo» con «Avisar también por WhatsApp», o «No tiene correo: no le ha llegado ningún aviso» con «Avisar por WhatsApp».</p>
                     <p style="font-size: 0.9rem;">Fuera del horario de reservas del centro o del horario de ese profesional el servidor responde <strong>409</strong> con <code>code: OUTSIDE_HOURS</code> y la pantalla pregunta si guardar igualmente (se reenvía con <code>allowOutsideHours=true</code>). Los solapes nunca se permiten.</p>
                 </div>
 
@@ -1182,6 +1226,7 @@
                         <li>Bloquea la fila del inventario (<code>InventoryRepository.findForUpdate</code>), comprueba el stock y lo resta; guarda el precio del momento en <code>unit_price</code> y suma los puntos si el centro tiene la tarjeta activada.</li>
                         <li><code>POST /sales/{saleId}/cancel</code>: anula la venta, devuelve las unidades al inventario y quita sus puntos.</li>
                         <li><code>POST /worker/clients/{clientId}/loyalty/redeem</code>: canjea la recompensa (resta los puntos de la meta, con el centro bloqueado).</li>
+                        <li><code>POST /worker/clients/{clientId}/loyalty/{movementId}/undo</code>: anula un canje hecho por error y devuelve los puntos. Solo canjes: los puntos de citas y ventas se quitan anulando la venta o con «No se presentó». Otro movimiento, o de otro centro o cliente: 404.</li>
                     </ul>
                 </div>
 
@@ -1249,10 +1294,10 @@
                         <span class="card-badge badge-worker">WORKER</span>
                     </div>
                     <ul class="text-secondary" style="margin-left: 1.5rem; font-size: 0.9rem;">
-                        <li><strong><code>GET /worker/clients</code>:</strong> cartera del centro con buscador (<code>?search=</code>) y resumen. <code>GET /worker/clients/search</code> devuelve JSON para el buscador de «Nueva cita».</li>
+                        <li><strong><code>GET /worker/clients</code>:</strong> cartera del centro con buscador (<code>?search=</code>) y resumen, de 24 en 24 (<code>?pagina=N</code>; la búsqueda mira toda la cartera, no solo la página). No enseña ni busca por los correos internos <code>@cbelleza.local</code>. <code>GET /worker/clients/search</code> devuelve JSON para el buscador de «Nueva cita».</li>
                         <li><strong><code>POST /worker/clients/create</code>:</strong> alta manual (<code>name</code>, <code>phone</code>, <code>email</code>, <code>initialNotes</code>, <code>confirmDuplicate</code>). Siempre crea un cliente nuevo: el teléfono se guarda con el formato del registro (prefijo del país del centro) y el correo tiene que ser válido. Si alguien de la cartera del centro ya tiene ese teléfono o correo, no da de alta a nadie y vuelve a «Clientes» con el aviso «Abrir su ficha» / «Dar de alta igualmente» (este reenvía con <code>confirmDuplicate=true</code>); desde «Nueva cita» pide elegirlo en el buscador. Si el correo ya es de otra cuenta, el cliente se guarda sin él. Sin correo recibe uno interno <code>cliente_&lt;teléfono&gt;@cbelleza.local</code>, que la ficha no enseña.</li>
                         <li><strong><code>POST /worker/clients/{clientId}/contact</code>:</strong> «Editar datos» de la ficha (todo el equipo). Corrige <code>name</code>, <code>phone</code> y <code>email</code> solo de un cliente creado por el centro: sin contraseña ni Google, sin borrar y sin ficha ni citas en otro centro (<code>ClientCardService.canEditContact</code>). Correo vacío = uno interno; si el correo ya es de otra cuenta, se guarda el resto y se avisa.</li>
-                        <li><strong><code>/worker/clients/{clientId}</code></strong> y <strong><code>POST /{clientId}/card</code>:</strong> ver y guardar la ficha técnica (valores en JSON en <code>client_cards.data_json</code>; una por centro y cliente, y solo se crea al guardar). Con una clienta con cuenta que aún no ha dado su consentimiento, el formulario lleva la casilla <code>healthConsent</code> «La clienta ha dado su consentimiento»: sin ella no se guarda nada escrito (lo frenan el navegador y el servidor) y al marcarla se apunta quién y cuándo. La clienta también lo da al reservar por primera vez en el centro (casilla opcional <code>healthConsent</code> de la reserva); las clientas sin cuenta no lo necesitan. La ficha incluye el historial de citas (las 6 últimas y «Ver las N citas»; con filtro por tratamiento y buscador en notas y resúmenes, en el navegador, que buscan en todas), las ventas (el total en euros solo para el dueño) y la tarjeta de puntos.</li>
+                        <li><strong><code>/worker/clients/{clientId}</code></strong> y <strong><code>POST /{clientId}/card</code>:</strong> ver y guardar la ficha técnica (valores en JSON en <code>client_cards.data_json</code>; una por centro y cliente, y solo se crea al guardar). Con una clienta con cuenta que aún no ha dado su consentimiento, el formulario lleva la casilla <code>healthConsent</code> «La clienta ha dado su consentimiento»: sin ella no se guarda nada escrito (lo frenan el navegador y el servidor) y al marcarla se apunta quién y cuándo. La clienta también lo da al reservar por primera vez en el centro (casilla opcional <code>healthConsent</code> de la reserva); las clientas sin cuenta no lo necesitan. La cabecera lleva el teléfono y «WhatsApp» (<code>WhatsAppLinks.forClient</code>: abre su chat en <code>wa.me</code> con «Hola, Sofía. Te escribimos de &lt;centro&gt;.» ya escrito; sin teléfono válido no sale). La ficha incluye el historial de citas (las 6 últimas y «Ver las N citas»; con filtro por tratamiento y buscador en notas y resúmenes, en el navegador, que buscan en todas), las ventas (el total en euros solo para el dueño) y la tarjeta de puntos.</li>
                         <li><strong><code>/worker/clients/template</code>:</strong> campos de la ficha del centro (<code>text</code>, <code>textarea</code>, <code>select</code>, <code>checkbox</code>, <code>date</code>, <code>number</code>).</li>
                     </ul>
                 </div>
@@ -1471,7 +1516,7 @@
                         <li><strong>Cómo salen:</strong> plantillas Thymeleaf de <code>templates/email/</code> enviadas con <code>EmailGateway</code>, por SMTP (Brevo, <code>MAIL_HOST</code>…). Sin SMTP configurado se escriben en la consola (<code>LoggingEmailGateway</code>), también los enlaces.</li>
                         <li><strong>HTML y texto plano:</strong> cada correo lleva las dos versiones (<code>multipart/alternative</code>). La de texto la saca <code>HtmlToText</code> del HTML: los filtros de spam se fían más y se lee en relojes, lectores de pantalla y programas sin HTML.</li>
                         <li><strong>Alta de centros</strong> (<code>CenterOnboardingMailService</code>): acuse al centro, aviso a administración con el enlace de revisión (asunto «Nuevo centro para revisar: …»), invitación a cada trabajador y aviso de centro publicado.</li>
-                        <li><strong>Correos de citas</strong> (<code>AppointmentMailService</code>): solicitud, confirmación, cambio de hora, propuesta, anulación y recordatorio en las 24 h previas a la cita, «Mañana tienes cita» u «Hoy tienes cita» (lo envía <code>AppointmentStatusScheduler</code>; no sale si se avisó de la cita hace menos de 12 h ni si faltan menos de 2 h). Un centro sin publicar no escribe a clientes y cada centro puede mandar como mucho 150 al día (<code>crm.mail.max-client-emails-per-center-per-day</code>).</li>
+                        <li><strong>Correos de citas</strong> (<code>AppointmentMailService</code>): solicitud, confirmación, cambio de hora, propuesta, anulación y recordatorio en las 24 h previas a la cita, «Mañana tienes cita» u «Hoy tienes cita» (lo envía <code>AppointmentStatusScheduler</code>; no sale si se avisó de la cita hace menos de 12 h ni si faltan menos de 2 h). Un centro sin publicar no escribe a clientes y cada centro puede mandar como mucho 150 al día (<code>crm.mail.max-client-emails-per-center-per-day</code>). Los de cita confirmada, creada por el centro y cambiada de hora llevan la cita en <code>.ics</code> adjunta y el enlace «Añadir a Google Calendar», y los de cambio de hora le recuerdan borrar la de antes. Cuando la clienta acepta una propuesta o cambia ella la hora de una cita confirmada recibe también un correo con la cita para su calendario. El de cita anulada por el centro le recuerda borrarla de su calendario (el aviso tras anularla ella lo dice en la pantalla). Nada de esto si la clienta tiene Google Calendar conectado (allí se añade, se mueve y se borra sola). A la clienta sin cuenta (dada de alta por el centro) no se le pone el botón ni el enlace a «Mis citas», donde no puede entrar: el evento le da el teléfono del centro.</li>
                         <li><strong>Remitente:</strong> «Cuquora» con <code>CRM_FROM_EMAIL</code> (<code>citas@cuquora.com</code>, dominio autenticado en Brevo con SPF, DKIM y DMARC en el DNS de Cloudflare).</li>
                         <li><strong>Respuestas:</strong> los correos de citas al cliente llevan como «Responder a» (Reply-To) el correo del dueño del centro, o el del centro si no hay dueño. Lo que alguien escriba directamente a <code>citas@cuquora.com</code> lo recibe Cloudflare Email Routing y lo reenvía al correo de Alex; Cloudflare solo reenvía, no envía nada.</li>
                         <li><strong>Enlaces:</strong> se escriben con <code>SITE_URL</code> (<code>https://cuquora.com</code> en producción), nunca con la dirección de la petición.</li>

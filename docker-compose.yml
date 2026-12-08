@@ -136,6 +136,9 @@ services:
   # Si un código no lo conoce, lo busca en Open Beauty Facts: necesita salida a world.openbeautyfacts.org
   # e images.openbeautyfacts.org. Si se cae, la app sigue funcionando y los productos se rellenan a mano.
   product-api:
+    # Como la app: nombre fijo con la versión (la de <version> de product-api/pom.xml) para que «Construir» del NAS
+    # compile de nuevo al cambiarla en vez de arrancar la imagen vieja
+    image: cuquora-product-api:0.1.0
     build:
       context: ./product-api
       dockerfile: Dockerfile

@@ -206,7 +206,7 @@ public class CenterService {
     /** Plazos que puede elegir el dueño para que el cliente cambie la hora él mismo (0 = no puede). */
     public static final List<Integer> CLIENT_RESCHEDULE_OPTIONS = List.of(0, 2, 12, 24, 48);
 
-    /** Hasta cuántas horas antes de la cita puede el cliente cambiarla desde «Mis reservas». */
+    /** Hasta cuántas horas antes de la cita puede el cliente cambiarla desde «Mis citas». */
     public Center setClientRescheduleHours(Long centerId, int hours) {
         if (!CLIENT_RESCHEDULE_OPTIONS.contains(hours)) {
             throw new BusinessRuleException("Elige uno de los plazos de la lista.");
@@ -237,16 +237,17 @@ public class CenterService {
     public Center updateCenter(Long centerId, CenterForm form) {
         Center center = getCenterById(centerId);
         if (form.name() != null) {
-            String name = FormText.collapseSpaces(form.name().trim());
-            if (name.length() < 2 || name.length() > CenterRegistrationService.MAX_CENTER_NAME) {
+            // Solo espacios = vacío (collapseSpaces devuelve null): el mismo aviso que un nombre corto, no un error 500
+            String name = FormText.collapseSpaces(form.name());
+            if (name == null || name.length() < 2 || name.length() > CenterRegistrationService.MAX_CENTER_NAME) {
                 throw new FieldException("name", "El nombre del centro tiene que tener entre 2 y "
                         + CenterRegistrationService.MAX_CENTER_NAME + " caracteres.");
             }
             center.setName(name);
         }
         if (form.address() != null) {
-            String address = FormText.collapseSpaces(form.address().trim());
-            if (address.length() < 5) {
+            String address = FormText.collapseSpaces(form.address());
+            if (address == null || address.length() < 5) {
                 throw new FieldException("address", "Escribe la dirección del centro: calle, número, código postal y ciudad.");
             }
             if (address.length() > CenterRegistrationService.MAX_ADDRESS) {

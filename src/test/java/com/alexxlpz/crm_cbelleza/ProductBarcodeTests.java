@@ -156,7 +156,7 @@ class ProductBarcodeTests {
                 .andExpect(jsonPath("$.name").value("Lumière Sérum Hidratante"));
         // Y no se puede crear otro con el mismo código
         mvc.perform(multipart("/worker/inventory/add").with(csrf()).with(TestUsers.as(users, TestUsers.WORKER_CENTER_1))
-                        .param("mode", "new").param("name", "Copia").param("price", "10").param("barcode", EAN))
+                        .param("mode", "new").param("name", "Copia").param("category", "Rostro").param("price", "10").param("barcode", EAN))
                 .andExpect(flash().attribute("errorMessage", containsString("Ya tienes «Lumière Sérum Hidratante»")));
 
         // Otro centro no ve el producto ni su foto: para él es un producto nuevo
@@ -274,7 +274,8 @@ class ProductBarcodeTests {
         // Sin código no se comparte nada
         long before = events.stream(ProductSharedEvent.class).count();
         mvc.perform(multipart("/worker/inventory/add").with(csrf()).with(TestUsers.as(users, TestUsers.WORKER_CENTER_1))
-                        .param("mode", "new").param("name", "Mezcla de la casa").param("price", "5").param("stock", "1"))
+                        .param("mode", "new").param("name", "Mezcla de la casa").param("category", "Cuerpo")
+                        .param("price", "5").param("stock", "1"))
                 .andExpect(flash().attribute("successMessage", "Producto añadido al inventario."));
         assertEquals(before, events.stream(ProductSharedEvent.class).count());
     }

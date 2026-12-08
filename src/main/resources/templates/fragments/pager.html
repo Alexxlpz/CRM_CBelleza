@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* Anteriores / Siguientes de un listado partido en páginas (dto/PageOf). Los enlaces los construye el controlador
+       para conservar los filtros. Con una sola página no sale nada. */-->
+<nav class="pager" th:fragment="pager(page, previousUrl, nextUrl, label)" th:if="${page.totalPages > 1}"
+     th:attr="aria-label=${label}">
+    <a class="btn btn-secondary btn-sm" th:if="${page.hasPrevious()}" th:href="${previousUrl}">
+        <i class="lucide-chevron-left" aria-hidden="true"></i> Anteriores</a>
+    <span class="pager-status" th:text="${page.first() + '-' + page.last() + ' de ' + page.totalItems}">21-40 de 64</span>
+    <a class="btn btn-secondary btn-sm" th:if="${page.hasNext()}" th:href="${nextUrl}">
+        Siguientes <i class="lucide-chevron-right" aria-hidden="true"></i></a>
+</nav>
+</body>
+</html>

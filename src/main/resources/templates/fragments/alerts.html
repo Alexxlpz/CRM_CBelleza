@@ -1,5 +1,8 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<body>
 <!--/* Mensajes flash (successMessage / errorMessage) con el componente .alert común. */-->
-<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="flash">
+<th:block th:fragment="flash">
     <!--/* successTitle (opcional): título en negrita encima del mensaje, p. ej. «Solicitud enviada» al reservar */-->
     <div class="alert alert-success" role="status" th:if="${successMessage != null}"
          th:classappend="${successTitle != null} ? 'alert--titled'">
@@ -20,4 +23,5 @@
     <span hidden th:if="${errorField != null}" th:attr="data-server-field-error=${errorField}" th:text="${errorMessage}"></span>
     <input type="hidden" th:each="saved : ${submittedValues}" th:attr="data-restore-field=${saved.key}" th:value="${saved.value}">
 </th:block>
-
+</body>
+</html>

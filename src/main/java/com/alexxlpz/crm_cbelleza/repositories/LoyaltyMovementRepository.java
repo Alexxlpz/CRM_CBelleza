@@ -15,6 +15,9 @@ public interface LoyaltyMovementRepository extends JpaRepository<LoyaltyMovement
 
     List<LoyaltyMovement> findByCenterIdAndClientIdOrderByCreatedAtDescIdDesc(Long centerId, Long clientId);
 
+    /** Un movimiento concreto de la tarjeta de ese cliente en ese centro (de otro centro o cliente: vacío). */
+    java.util.Optional<LoyaltyMovement> findByIdAndCenterIdAndClientId(Long id, Long centerId, Long clientId);
+
     @Query("select m.appointmentId from LoyaltyMovement m where m.center.id = :centerId and m.client.id = :clientId and m.appointmentId is not null")
     List<Long> findRewardedAppointmentIds(@Param("centerId") Long centerId, @Param("clientId") Long clientId);
 

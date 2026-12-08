@@ -277,6 +277,43 @@
 }
 
 /* Agenda List: Always fills the remaining height and scrolls internally */
+/* Aviso tras crear, mover, anular o rechazar (worker-calendar.js, showNotice): .alert en rejilla con icono, texto
+   y ×; el botón de WhatsApp va debajo y aprovecha también el ancho de la × (en el móvil cabe en una línea) */
+.agenda-notice {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 10px 11px;
+    margin: 0 0 14px;
+    padding-right: 8px;
+}
+
+.agenda-list .agenda-notice {
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.agenda-notice > i {
+    margin-top: 2px;
+}
+
+.agenda-notice-text {
+    align-self: center;
+}
+
+.agenda-notice-action {
+    grid-column: 2 / 4;
+    justify-self: start;
+}
+
+.agenda-notice .btn i {
+    font-size: 1.15em;
+}
+
+.agenda-notice-close {
+    margin: -6px 0;
+}
+
 .agenda-list {
     flex: 1;
     min-height: 0;
@@ -374,6 +411,14 @@
     color: var(--text-main);
     word-break: break-word;
     overflow-wrap: break-word;
+}
+
+/* Teléfono y «WhatsApp»: si no caben juntos, WhatsApp baja a la línea siguiente sin sangría */
+.agenda-phone-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 14px;
 }
 
 .agenda-item-detail {

@@ -10,6 +10,7 @@ import com.alexxlpz.crm_cbelleza.entities.LoyaltyMovement.Reason;
 import com.alexxlpz.crm_cbelleza.entities.ProductSale;
 import com.alexxlpz.crm_cbelleza.entities.User;
 import com.alexxlpz.crm_cbelleza.exceptions.BusinessRuleException;
+import com.alexxlpz.crm_cbelleza.exceptions.ResourceNotFoundException;
 import com.alexxlpz.crm_cbelleza.forms.FormText;
 import com.alexxlpz.crm_cbelleza.forms.LoyaltySettingsForm;
 import com.alexxlpz.crm_cbelleza.repositories.AppointmentRepository;
@@ -87,9 +88,9 @@ public class LoyaltyService {
     public List<ClientLoyaltyCard> cardsOfClient(Long clientId) {
         User client = users.findById(clientId).orElseThrow();
         Map<Long, Center> visited = new LinkedHashMap<>();
-        appointments.findByClientIdOrderByDateTimeDesc(clientId).stream()
-                .filter(app -> app.getStatus() == AppointmentStatus.CONFIRMED || app.getStatus() == AppointmentStatus.COMPLETED)
-                .forEach(app -> visited.putIfAbsent(app.getCenter().getId(), app.getCenter()));
+        // Confirmada o completada (el programador pasa las confirmadas a completadas): basta con el centro, no con las citas
+        appointments.findCentersOfClient(clientId, Set.of(AppointmentStatus.CONFIRMED, AppointmentStatus.COMPLETED))
+                .forEach(center -> visited.putIfAbsent(center.getId(), center));
         movements.findByClientId(clientId).forEach(m -> visited.putIfAbsent(m.getCenter().getId(), m.getCenter()));
         return visited.values().stream()
                 .filter(Center::isLoyaltyEnabled)
@@ -140,7 +141,8 @@ public class LoyaltyService {
             throw new BusinessRuleException("Tu centro no tiene activada la tarjeta de puntos. Actívala en «Ajustes».");
         }
         if (!card.canRedeem()) {
-            throw new BusinessRuleException("Le faltan " + card.missing() + " puntos para canjear la recompensa.");
+            throw new BusinessRuleException(card.missing() == 1 ? "Le falta 1 punto para canjear la recompensa."
+                    : "Le faltan " + card.missing() + " puntos para canjear la recompensa.");
         }
         movements.save(LoyaltyMovement.builder()
                 .center(center)
@@ -151,6 +153,20 @@ public class LoyaltyService {
                 .createdAt(CenterClock.now(clock, center))
                 .createdBy(workerId != null ? users.getReferenceById(workerId) : null)
                 .build());
+    }
+
+    /**
+     * Deshace un canje hecho por error: se borra el movimiento y vuelven los puntos, como al anular una venta. Solo
+     * canjes (los puntos de citas y ventas se quitan anulando la venta o marcando «No se presentó»). Devuelve los puntos
+     * devueltos.
+     */
+    public int undoRedemption(Center center, User client, Long movementId) {
+        centers.findByIdForUpdate(center.getId());
+        LoyaltyMovement movement = movements.findByIdAndCenterIdAndClientId(movementId, center.getId(), client.getId())
+                .filter(m -> m.getReason() == Reason.REDEMPTION)
+                .orElseThrow(() -> new ResourceNotFoundException("Ese canje no existe en la tarjeta de este cliente."));
+        movements.delete(movement);
+        return -movement.getPoints();
     }
 
     /** Configuración desde «Ajustes». Al activarla empieza a contar desde ahora (las citas pasadas no suman). */
@@ -186,29 +202,39 @@ public class LoyaltyService {
         return centers.save(center);
     }
 
-    /** Apunta los puntos de las citas completadas desde que el centro activó la tarjeta y que aún no los tienen. */
+    /**
+     * Apunta los puntos de las citas completadas desde que el centro activó la tarjeta y que aún no los tienen. Se hace
+     * al leer la tarjeta (el estado de la cita se calcula al leer), así que dos lecturas a la vez (dos pestañas de «Mis
+     * citas») apuntaban la misma cita dos veces y una acababa en error 500. Si hay algo que apuntar se bloquea el centro
+     * y se vuelve a mirar: la segunda lectura espera y ve los puntos que apuntó la primera.
+     */
     private void awardCompletedTreatments(Center center, User client) {
-        Set<Long> rewarded = new HashSet<>(movements.findRewardedAppointmentIds(center.getId(), client.getId()));
-        LocalDateTime since = center.getLoyaltySince();
-        for (Appointment app : appointments.findByCenterIdAndClientIdOrderByDateTimeDesc(center.getId(), client.getId())) {
-            if (app.getStatus() != AppointmentStatus.COMPLETED || rewarded.contains(app.getId())
-                    || (since != null && app.getDateTime().isBefore(since))) {
-                continue;
-            }
-            int points = center.getLoyaltyMode().pointsFor(app.getPrice(), 1, center.getLoyaltyPointsPerUnit());
-            if (points <= 0) {
-                continue;
-            }
+        if (dueTreatments(center, client).isEmpty()) {
+            return;
+        }
+        centers.findByIdForUpdate(center.getId());
+        for (Appointment app : dueTreatments(center, client)) {
             movements.save(LoyaltyMovement.builder()
                     .center(center)
                     .client(client)
-                    .points(points)
+                    .points(center.getLoyaltyMode().pointsFor(app.getPrice(), 1, center.getLoyaltyPointsPerUnit()))
                     .reason(Reason.TREATMENT)
                     .description(app.getTreatment().getName())
                     .appointmentId(app.getId())
                     .createdAt(app.getEndDateTime())
                     .build());
         }
+    }
+
+    /** Citas completadas que deberían haber sumado puntos y aún no los tienen apuntados. */
+    private List<Appointment> dueTreatments(Center center, User client) {
+        Set<Long> rewarded = new HashSet<>(movements.findRewardedAppointmentIds(center.getId(), client.getId()));
+        LocalDateTime since = center.getLoyaltySince();
+        return appointments.findByCenterIdAndClientIdOrderByDateTimeDesc(center.getId(), client.getId()).stream()
+                .filter(app -> app.getStatus() == AppointmentStatus.COMPLETED && !rewarded.contains(app.getId()))
+                .filter(app -> since == null || !app.getDateTime().isBefore(since))
+                .filter(app -> center.getLoyaltyMode().pointsFor(app.getPrice(), 1, center.getLoyaltyPointsPerUnit()) > 0)
+                .toList();
     }
 
     private static LoyaltyMode parseMode(String value) {

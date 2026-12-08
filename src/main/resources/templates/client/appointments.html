@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <th:block th:replace="~{fragments/head :: meta('Mis Citas - Cuquora')}"></th:block>
+    <th:block th:replace="~{fragments/head :: meta('Mis citas - Cuquora')}"></th:block>
     <link rel="stylesheet" th:href="@{/css/citas.css}">
     <link rel="stylesheet" th:href="@{/css/reviews.css}">
 </head>
@@ -10,7 +10,7 @@
 
     <main class="main-container appointments-page">
         <div class="page-header">
-            <h1>Mis reservas</h1>
+            <h1>Mis citas</h1>
             <p>Estado y agenda de tus citas en Cuquora</p>
         </div>
 
@@ -69,7 +69,7 @@
                             <span>Ya puedes canjear <strong th:text="${card.rewardText()}">Manicura gratis</strong>. Pídelo en tu próxima visita.</span>
                         </p>
                         <p class="client-loyalty-goal" th:unless="${card.canRedeem()}">
-                            Te faltan <strong th:text="${card.missing()}">86</strong> puntos para <strong th:text="${card.rewardText()}">Manicura gratis</strong>.
+                            <th:block th:text="${card.missing() == 1} ? 'Te falta' : 'Te faltan'">Te faltan</th:block> <strong th:text="${card.missing()}">86</strong> <th:block th:text="${card.missing() == 1} ? 'punto para' : 'puntos para'">puntos para</th:block> <strong th:text="${card.rewardText()}">Manicura gratis</strong>.
                         </p>
                         <p class="client-loyalty-rule"
                            th:text="${card.mode().name() == 'PER_EURO'} ? ${card.pointsPerUnit() == 1 ? '1 punto por cada euro' : card.pointsPerUnit() + ' puntos por cada euro'} : ${card.pointsPerUnit() == 1 ? '1 punto por tratamiento o producto' : card.pointsPerUnit() + ' puntos por tratamiento o producto'}">1 punto por cada euro</p>
@@ -98,27 +98,11 @@
 
     <div th:replace="~{fragments/reviews :: reviewModal}"></div>
 
-    <!--/* «Añadir al calendario» de una cita confirmada: client-appointments.js pone los enlaces de la cita pulsada */-->
-    <div class="ui-modal-overlay ui-modal-overlay--sheet" id="calendarModal" hidden th:if="${!googleCalendarUrls.isEmpty()}">
-        <div class="ui-modal ui-modal--sheet" role="dialog" aria-modal="true" aria-labelledby="calendarModalTitle">
-            <button type="button" class="ui-modal-close" data-modal-close aria-label="Cerrar"><i class="lucide-x" aria-hidden="true"></i></button>
-            <h2 class="ui-modal-title" id="calendarModalTitle"><i class="lucide-calendar-plus" aria-hidden="true"></i> Añadir al calendario</h2>
-            <p class="ui-modal-text" id="calendarModalContext">Manicura rusa · martes 8/12, 11:00</p>
-            <div class="directions-options">
-                <a class="btn btn-secondary" id="calendarModalGoogle" href="#" target="_blank" rel="noopener noreferrer">
-                    <i class="lucide-calendar" aria-hidden="true"></i> Google Calendar</a>
-                <a class="btn btn-secondary" id="calendarModalFile" href="#" download>
-                    <i class="lucide-download" aria-hidden="true"></i> Apple, Outlook u otro calendario</a>
-            </div>
-            <p class="form-hint calendar-modal-hint" th:if="${calendarSync.available}">
-                Si usas Google Calendar, puedes <a th:href="@{/client/profile#google-calendar}">activarlo en tu perfil</a>
-                y tus citas se añadirán solas, también si el centro las cambia.
-            </p>
-        </div>
-    </div>
+    <div th:replace="~{fragments/calendar-sheet :: sheet}"></div>
 
     <div th:replace="~{fragments/footer :: footer('© 2026 Cuquora CRM. Software de gestión para centros de estética, salones y spas.')}"></div>
 
+    <script th:src="@{/js/calendar-sheet.js}" defer></script>
     <script th:src="@{/js/pages/client-appointments.js}" defer></script>
 </body>
 </html>

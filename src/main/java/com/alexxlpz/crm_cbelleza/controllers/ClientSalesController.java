@@ -68,4 +68,15 @@ public class ClientSalesController {
         }
         return "redirect:/worker/clients/" + clientId + "#puntos";
     }
+
+    /** «Anular» un canje hecho por error: vuelven los puntos. */
+    @PostMapping("/loyalty/{movementId}/undo")
+    public String undoRedemption(@AuthenticationPrincipal AppUserDetails worker, @PathVariable Long clientId,
+                                 @PathVariable Long movementId, RedirectAttributes redirect) {
+        var client = clientCards.requireClientOfCenter(worker.getCenterId(), clientId);
+        var center = centerService.getCenterById(worker.getCenterId());
+        int points = loyaltyService.undoRedemption(center, client, movementId);
+        redirect.addFlashAttribute("successMessage", "Canje anulado: " + client.getName() + " recupera " + points + " puntos.");
+        return "redirect:/worker/clients/" + clientId + "#puntos";
+    }
 }

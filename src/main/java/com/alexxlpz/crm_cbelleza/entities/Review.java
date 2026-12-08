@@ -19,6 +19,7 @@ import java.time.LocalDateTime;
 public class Review {
 
     public static final int MAX_TEXT = 1000;
+    public static final int MAX_REPORT_REASON = 500;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -53,6 +54,25 @@ public class Review {
     @Column(name = "replied_at")
     private LocalDateTime repliedAt;
 
+    /** Denuncia del centro (V37): cuándo, por qué y quién. Una abierta a la vez. */
+    @Column(name = "reported_at")
+    private LocalDateTime reportedAt;
+
+    @Column(name = "report_reason", length = MAX_REPORT_REASON)
+    private String reportReason;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reported_by_id")
+    private User reportedBy;
+
+    /** Cuándo la revisó administración; nulo con la denuncia aún pendiente. */
+    @Column(name = "report_resolved_at")
+    private LocalDateTime reportResolvedAt;
+
+    /** Oculta por administración: fuera de la ficha pública y de la nota del centro. */
+    @Column(name = "hidden_at")
+    private LocalDateTime hiddenAt;
+
     /**
      * «Sofía M.»: el nombre y la inicial del apellido, que es lo que se enseña en público. Si ha borrado su cuenta, solo
      * «Cliente» (la reseña se queda, sin su nombre: lo dice la política de privacidad).
@@ -68,5 +88,14 @@ public class Review {
 
     public boolean hasReply() {
         return reply != null && !reply.isBlank();
+    }
+
+    public boolean isHidden() {
+        return hiddenAt != null;
+    }
+
+    /** Denunciada y aún sin revisar por administración. */
+    public boolean isReportPending() {
+        return reportedAt != null && reportResolvedAt == null;
     }
 }

@@ -37,8 +37,13 @@ public class AdminAccess {
 
     /** Para cualquier otra cuenta, el enlace no existe (404): no se cuenta que es una página de administración. */
     public void require(AppUserDetails viewer) {
+        require(viewer, "El enlace no es válido o el centro ya está publicado.");
+    }
+
+    /** Lo mismo, con el texto de la página 404 que corresponda. */
+    public void require(AppUserDetails viewer, String notFoundMessage) {
         if (!isAdmin(viewer)) {
-            throw new ResourceNotFoundException("El enlace no es válido o el centro ya está publicado.");
+            throw new ResourceNotFoundException(notFoundMessage);
         }
     }
 }

@@ -62,7 +62,10 @@ public class AppointmentCalendarMapper {
                 .clientNoShows(clientNoShows)
                 .workerChosenByClient(app.getStatus() == AppointmentStatus.PENDING && app.getWorker() != null
                         && (app.getLastChange() == AppointmentChange.REQUESTED || app.getLastChange() == AppointmentChange.RESCHEDULED_BY_CLIENT))
-                .whatsAppUrl(app.getClient() != null && app.getClient().isDeleted() ? null : WhatsAppLinks.forAppointment(app, now.toLocalDate()))
+                .whatsAppUrl(app.getClient() != null && app.getClient().isDeleted() ? null : WhatsAppLinks.forAppointment(app, now))
+                // Las mismas condiciones con las que AppointmentMailService escribe a la clienta
+                .clientGetsEmail(app.getClient() != null && !app.getClient().isDeleted() && app.getClient().hasRealEmail()
+                        && app.getCenter() != null && app.getCenter().isPublished())
                 .build();
     }
 
@@ -92,6 +95,7 @@ public class AppointmentCalendarMapper {
                 .name(treatment.getName())
                 .price(treatment.getPrice())
                 .duration(duration)
+                .workerIds(List.copyOf(treatment.getWorkerIds()))
                 .build();
     }
 }

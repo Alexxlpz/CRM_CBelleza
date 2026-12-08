@@ -205,11 +205,11 @@
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="name">Nombre del Producto</label>
-                        <input type="text" name="name" id="name" class="form-control" placeholder="Ej. Sérum Reparador Noche...">
+                        <input type="text" name="name" id="name" class="form-control" maxlength="120" placeholder="Ej. Sérum Reparador Noche...">
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="description">Descripción</label>
-                        <textarea name="description" id="description" class="form-control form-textarea-fixed" placeholder="Escribe detalles del producto..." rows="2"></textarea>
+                        <textarea name="description" id="description" class="form-control form-textarea-fixed" maxlength="1000" placeholder="Escribe detalles del producto..." rows="2"></textarea>
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="category">Categoría</label>
@@ -222,7 +222,7 @@
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="price">Precio de Venta (€)</label>
-                        <input type="number" name="price" id="price" class="form-control" placeholder="0.00" step="0.01" min="0">
+                        <input type="number" name="price" id="price" class="form-control" placeholder="0.00" step="0.01" min="0" max="10000">
                     </div>
                 </div>
 

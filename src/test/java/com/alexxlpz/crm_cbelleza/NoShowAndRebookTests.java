@@ -31,7 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-/** «No se presentó» en la agenda, «Mis reservas» en próximas e historial y «Volver a reservar». */
+/** «No se presentó» en la agenda, «Mis citas» en próximas e historial y «Volver a reservar». */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional

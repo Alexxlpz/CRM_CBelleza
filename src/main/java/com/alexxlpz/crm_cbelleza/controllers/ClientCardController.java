@@ -1,6 +1,7 @@
 package com.alexxlpz.crm_cbelleza.controllers;
 
 import com.alexxlpz.crm_cbelleza.dto.ClientSummaryDTO;
+import com.alexxlpz.crm_cbelleza.dto.PageOf;
 import com.alexxlpz.crm_cbelleza.entities.Appointment;
 import com.alexxlpz.crm_cbelleza.entities.AppointmentStatus;
 import com.alexxlpz.crm_cbelleza.entities.Center;
@@ -31,7 +32,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.util.UriComponentsBuilder;
 
+import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -75,18 +79,38 @@ public class ClientCardController {
         this.centerService = centerService;
     }
 
+    /** Clientes por página: con toda la cartera a la vez, 20 clientes ya medían 7.400 px en el móvil. */
+    static final int PAGE_SIZE = 24;
+
     @GetMapping
     public String list(@AuthenticationPrincipal AppUserDetails worker,
                        @RequestParam(required = false) String search,
+                       @RequestParam(name = "pagina", required = false) Integer page,
                        Model model) {
         List<ClientSummaryDTO> clients = clientCardService.getClientsForCenter(worker.getCenterId(), search);
         long filledCards = clients.stream().filter(ClientSummaryDTO::isHasFilledCard).count();
+        PageOf<ClientSummaryDTO> shown = PageOf.of(clients, page, PAGE_SIZE);
         model.addAttribute("clients", clients);
+        model.addAttribute("clientPage", shown);
+        model.addAttribute("previousPageUrl", listUrl(search, shown.page() - 1));
+        model.addAttribute("nextPageUrl", listUrl(search, shown.page() + 1));
         model.addAttribute("filledCards", filledCards);
         model.addAttribute("pendingCards", clients.size() - filledCards);
         model.addAttribute("totalAppointments", clients.stream().mapToInt(ClientSummaryDTO::getTotalAppointments).sum());
         model.addAttribute("searchQuery", search);
         return "worker/clients";
+    }
+
+    /** La cartera con la búsqueda que se estaba viendo y la página (la primera, sin parámetro). */
+    private static String listUrl(String search, int page) {
+        UriComponentsBuilder url = UriComponentsBuilder.fromPath("/worker/clients");
+        if (search != null && !search.isBlank()) {
+            url.queryParam("search", search.trim());
+        }
+        if (page > 1) {
+            url.queryParam("pagina", page);
+        }
+        return url.encode().toUriString();
     }
 
     @GetMapping("/{clientId}")
@@ -114,8 +138,13 @@ public class ClientCardController {
         model.addAttribute("saleItems", inventoryService.getInventoryByCenter(worker.getCenterId()));
         Center center = centerService.getCenterById(worker.getCenterId());
         model.addAttribute("loyalty", loyaltyService.cardFor(center, view.client()));
+        // WhatsApp habla de su próxima cita en el centro, si la tiene
+        LocalDateTime now = summaryService.centerNow(worker.getCenterId());
+        Appointment next = appointments.stream()
+                .filter(a -> a.getDateTime().isAfter(now) && (a.getStatus() == AppointmentStatus.CONFIRMED || a.getStatus().isOpen()))
+                .min(Comparator.comparing(Appointment::getDateTime)).orElse(null);
         model.addAttribute("whatsAppUrl", view.client().isDeleted() ? null
-                : WhatsAppLinks.forClient(view.client().getName(), view.client().getPhone(), center));
+                : WhatsAppLinks.forClient(view.client().getName(), view.client().getPhone(), center, next, now));
         return "worker/client_detail";
     }
 

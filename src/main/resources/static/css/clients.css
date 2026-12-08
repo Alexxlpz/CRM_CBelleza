@@ -412,9 +412,18 @@
     display: flex;
     align-items: center;
     gap: 18px;
+    /* Ocupa el hueco que dejan los botones: si no caben los datos, bajan de línea ellos y no los botones */
+    flex: 1 1 0;
+    min-width: min(100%, 360px);
+}
+
+.profile-identity > div {
+    min-width: 0;
 }
 
 .profile-avatar-large {
+    /* Sin encogerse en el móvil, cuando el nombre y los datos ocupan todo el ancho */
+    flex-shrink: 0;
     width: 60px;
     height: 60px;
     border-radius: 18px;
@@ -450,11 +459,6 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-}
-
-/* El chip ya separa: «WhatsApp» sin el margen que lleva junto a un teléfono */
-.profile-chip .whatsapp-link {
-    margin-left: 0;
 }
 
 /* Ficha Form Container */
@@ -951,7 +955,7 @@
     gap: 8px;
 }
 
-/* Móvil: «Configurar Plantilla» ocupa su fila arriba; «Editar datos» y «Darle cita» van juntos debajo */
+/* Móvil: «Configurar plantilla» ocupa su fila arriba; «Editar datos» y «Darle cita» van juntos debajo */
 
 .client-visit-summary {
     flex-basis: 100%;

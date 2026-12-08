@@ -68,7 +68,9 @@ public class SecurityConfig {
             // Ficha pública de cada centro y sus opiniones, el enlace para Instagram y Google Maps (CenterLinkController)
             "/c/*", "/c/*/opiniones",
             // Solo existen con el perfil "dev" (DevLoginController); en producción devuelven 404.
-            "/login-selector", "/select-session"
+            "/login-selector", "/select-session",
+            // app.js alarga la sesión mientras se usa la página; sin sesión contesta {authenticated:false} (SessionKeepAliveController)
+            "/session/keep-alive"
     };
 
     private static final String[] STATIC_RESOURCES = {

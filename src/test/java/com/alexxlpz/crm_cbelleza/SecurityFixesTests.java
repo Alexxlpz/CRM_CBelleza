@@ -122,7 +122,7 @@ class SecurityFixesTests {
         Long first = centerOf(TestUsers.WORKER_CENTER_1).getId();
         Long second = centerOf(TestUsers.WORKER_CENTER_2).getId();
         inventoryService.addToInventory(first, new InventoryItemForm("new", null, "Sérum secreto", "Fórmula propia",
-                "Facial", 42.0, 3));
+                "Rostro", 42.0, 3));
         Product created = inventoryService.getInventoryByCenter(first).stream()
                 .map(item -> item.getProduct())
                 .filter(p -> "Sérum secreto".equals(p.getName()))

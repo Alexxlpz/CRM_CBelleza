@@ -93,20 +93,9 @@ public class InventoryService {
         if (!centerId.equals(product.getCenterId())) {
             throw new BusinessRuleException("Este producto es del catálogo general de Cuquora y no se puede cambiar.");
         }
-        if (FormText.isBlank(form.name()) || form.price() == null) {
-            throw new BusinessRuleException("Completa el nombre y el precio del producto.");
-        }
-        if (form.price() < 0 || form.price().isNaN() || form.price().isInfinite() || form.price() > MAX_PRICE) {
-            throw new BusinessRuleException("El precio tiene que estar entre 0 y 10.000 €.");
-        }
+        checkProductData(form.name(), form.description(), form.price());
         String name = form.name().trim();
         String description = FormText.trimToNull(form.description());
-        if (name.length() > MAX_NAME) {
-            throw new BusinessRuleException("El nombre puede tener como mucho " + MAX_NAME + " caracteres.");
-        }
-        if (description != null && description.length() > MAX_DESCRIPTION) {
-            throw new BusinessRuleException("La descripción puede tener como mucho " + MAX_DESCRIPTION + " caracteres.");
-        }
         product.setName(name);
         product.setDescription(description);
         product.setPrice(Math.round(form.price() * 100) / 100.0);
@@ -168,8 +157,10 @@ public class InventoryService {
     }
 
     private Product addNewProduct(Long centerId, InventoryItemForm form) {
-        if (form.price() != null && (form.price() < 0 || form.price().isNaN() || form.price().isInfinite())) {
-            throw new BusinessRuleException("El precio no puede ser negativo.");
+        // Las mismas reglas que al editarlo: un texto pegado de la web del proveedor no puede acabar en un error 500
+        checkProductData(form.name(), form.description(), form.price());
+        if (form.category() == null || !ProductEditForm.CATEGORIES.contains(form.category())) {
+            throw new BusinessRuleException("Elige la categoría del producto en la lista.");
         }
         String barcode = FormText.isBlank(form.barcode()) ? null : ProductLookupService.normalize(form.barcode());
         if (barcode != null) {
@@ -180,7 +171,7 @@ public class InventoryService {
         }
         Product product = productRepository.save(Product.builder()
                 .name(form.name().trim())
-                .description(form.description())
+                .description(FormText.trimToNull(form.description()))
                 .category(form.category())
                 .price(form.price())
                 .barcode(barcode)
@@ -197,6 +188,23 @@ public class InventoryService {
             events.publishEvent(new ProductSharedEvent(product.getId()));
         }
         return product;
+    }
+
+    /** Nombre, descripción y precio de un producto propio, al darlo de alta y al editarlo. */
+    private static void checkProductData(String rawName, String rawDescription, Double price) {
+        if (FormText.isBlank(rawName) || price == null) {
+            throw new BusinessRuleException("Completa el nombre y el precio del producto.");
+        }
+        if (price < 0 || price.isNaN() || price.isInfinite() || price > MAX_PRICE) {
+            throw new BusinessRuleException("El precio tiene que estar entre 0 y 10.000 €.");
+        }
+        if (rawName.trim().length() > MAX_NAME) {
+            throw new BusinessRuleException("El nombre puede tener como mucho " + MAX_NAME + " caracteres.");
+        }
+        String description = FormText.trimToNull(rawDescription);
+        if (description != null && description.length() > MAX_DESCRIPTION) {
+            throw new BusinessRuleException("La descripción puede tener como mucho " + MAX_DESCRIPTION + " caracteres.");
+        }
     }
 
     /** Un producto del catálogo general (sin centro) o creado por este centro. */

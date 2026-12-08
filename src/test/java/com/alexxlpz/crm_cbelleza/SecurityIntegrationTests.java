@@ -2,6 +2,7 @@ package com.alexxlpz.crm_cbelleza;
 
 import com.alexxlpz.crm_cbelleza.config.DatabaseSeeder;
 import com.alexxlpz.crm_cbelleza.repositories.UserRepository;
+import com.alexxlpz.crm_cbelleza.security.RoleAwareAccessDeniedHandler;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -18,6 +19,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -113,8 +115,18 @@ class SecurityIntegrationTests {
 
     @Test
     void postWithoutCsrfTokenIsRejected() throws Exception {
-        mvc.perform(post("/contact").param("name", "x"))
-                .andExpect(status().isForbidden());
+        // Sin clave CSRF (o con la de una sesión ya caducada) no se hace nada: vuelve a la página con el aviso
+        var session = (org.springframework.mock.web.MockHttpSession) mvc.perform(post("/contact").param("name", "x")
+                        .header("Referer", "http://localhost/contact"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/contact"))
+                .andReturn().getRequest().getSession();
+        mvc.perform(get("/contact").session(session))
+                .andExpect(content().string(containsString(RoleAwareAccessDeniedHandler.SESSION_EXPIRED_MESSAGE)));
+        // Desde JavaScript: 403 en JSON
+        mvc.perform(post("/contact").param("name", "x").header("X-Requested-With", "XMLHttpRequest"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("SESSION_EXPIRED"));
     }
 
     @Test

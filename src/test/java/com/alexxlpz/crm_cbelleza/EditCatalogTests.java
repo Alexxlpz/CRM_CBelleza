@@ -339,7 +339,7 @@ class EditCatalogTests {
         saved.setStock(0);
         inventories.saveAndFlush(saved);
         assertTrue(notifications.getNotificationsForCenter(centerId).stream()
-                .anyMatch(n -> n.message().startsWith("¡Agotado! " + name)));
+                .anyMatch(n -> n.message().startsWith("Agotado: " + name)));
     }
 
     @Test

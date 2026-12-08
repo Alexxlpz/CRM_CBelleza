@@ -201,6 +201,42 @@ class ProductSaleAndLoyaltyTests {
     }
 
     @Test
+    void aRedemptionMadeByMistakeCanBeUndone() throws Exception {
+        configureLoyalty(LoyaltyMode.PER_ITEM, 10, 20);
+        // Puntos de sobra: una cita completada de hace dos días
+        Treatment treatment = treatments.findByCenterId(center.getId()).getFirst();
+        appointments.saveAndFlush(Appointment.builder()
+                .center(center).treatment(treatment).client(sofia).worker(carlos)
+                .status(AppointmentStatus.CONFIRMED)
+                .dateTime(LocalDateTime.now().minusDays(2).withHour(11).withMinute(0))
+                .createdAt(LocalDateTime.now().minusDays(9))
+                .build());
+        mvc.perform(get("/worker/clients/" + sofia.getId()).with(TestUsers.as(users, TestUsers.WORKER_CENTER_1)));
+        mvc.perform(post("/worker/clients/" + sofia.getId() + "/loyalty/redeem").with(csrf())
+                .with(TestUsers.as(users, TestUsers.WORKER_CENTER_1)));
+        int afterRedemption = balance();
+        LoyaltyMovement redemption = movements.findByCenterIdAndClientIdOrderByCreatedAtDescIdDesc(center.getId(), sofia.getId())
+                .stream().filter(m -> m.getReason() == LoyaltyMovement.Reason.REDEMPTION).findFirst().orElseThrow();
+
+        // La ficha ofrece «Anular» en el canje, también a quien no es el dueño
+        mvc.perform(get("/worker/clients/" + sofia.getId()).with(TestUsers.as(users, "lucia.romero@cbelleza.com")))
+                .andExpect(content().string(containsString("/loyalty/" + redemption.getId() + "/undo")));
+        mvc.perform(post("/worker/clients/" + sofia.getId() + "/loyalty/" + redemption.getId() + "/undo").with(csrf())
+                        .with(TestUsers.as(users, "lucia.romero@cbelleza.com")))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(flash().attribute("successMessage", containsString("recupera 20 puntos")));
+        assertEquals(afterRedemption + 20, balance());
+        assertTrue(movements.findById(redemption.getId()).isEmpty());
+
+        // Solo canjes: los puntos de una cita o una venta no se quitan desde aquí
+        LoyaltyMovement earned = movements.findByCenterIdAndClientIdOrderByCreatedAtDescIdDesc(center.getId(), sofia.getId())
+                .stream().filter(m -> m.getReason() != LoyaltyMovement.Reason.REDEMPTION).findFirst().orElseThrow();
+        mvc.perform(post("/worker/clients/" + sofia.getId() + "/loyalty/" + earned.getId() + "/undo").with(csrf())
+                        .with(TestUsers.as(users, TestUsers.WORKER_CENTER_1)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void cannotRedeemWithoutEnoughPoints() throws Exception {
         configureLoyalty(LoyaltyMode.PER_ITEM, 1, 100_000);
 

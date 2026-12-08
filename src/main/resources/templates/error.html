@@ -9,10 +9,18 @@
     <main class="main-container error-page">
         <section class="error-card glass-panel">
             <span class="error-code" th:text="${status != null ? status : 'Error'}">404</span>
-            <h1 th:text="${status == 404 ? 'No encontramos esta página' : (status == 403 ? 'No tienes acceso a esta página' : 'Algo no ha ido bien')}">
+            <h1 th:text="${status == 404 ? 'No encontramos esta página'
+                         : (status == 403 ? 'No tienes acceso a esta página'
+                         : (status == 400 ? 'No hemos podido hacerlo'
+                         : (status == 405 ? 'Esta dirección no se abre así' : 'Algo no ha ido bien')))}">
                 No encontramos esta página
             </h1>
-            <p th:text="${status == 404 ? 'Puede que el enlace haya cambiado o que el contenido ya no exista.' : (status == 403 ? 'Tu cuenta no tiene permiso para ver este contenido.' : 'Ha ocurrido un error inesperado. Inténtalo de nuevo en unos minutos.')}">
+            <p th:if="${businessMessage != null}" th:text="${businessMessage}">Ese tratamiento ya no está en la carta.</p>
+            <p th:unless="${businessMessage != null}"
+               th:text="${status == 404 ? 'Puede que el enlace haya cambiado o que el contenido ya no exista.'
+                        : (status == 403 ? 'Tu cuenta no tiene permiso para ver este contenido.'
+                        : (status == 400 ? 'Al enlace le falta algo o lleva un dato que no esperábamos. Vuelve atrás y entra desde los botones de la página.'
+                        : (status == 405 ? 'Vuelve a la página anterior y usa sus botones.' : 'Ha ocurrido un error inesperado. Inténtalo de nuevo en unos minutos.')))}">
                 Puede que el enlace haya cambiado o que el contenido ya no exista.
             </p>
             <div class="error-actions">

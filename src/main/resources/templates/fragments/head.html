@@ -54,6 +54,8 @@
     <!-- Token CSRF para las peticiones fetch (lo usa /js/app.js) -->
     <meta name="_csrf" content="" th:if="${_csrf != null}" th:content="${_csrf.token}">
     <meta name="_csrf_header" content="" th:if="${_csrf != null}" th:content="${_csrf.headerName}">
+    <!-- Con sesión iniciada, app.js la mantiene viva mientras se usa la página (/session/keep-alive) -->
+    <meta name="cuquora-session" content="on" th:if="${currentUser != null}">
     <!-- Favicon -->
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
     <link rel="icon" type="image/png" href="/images/icon.png">

@@ -48,6 +48,7 @@ public final class TeamRoutes {
             "POST /worker/clients/{clientId}/sales",
             "POST /worker/clients/{clientId}/sales/{saleId}/cancel",
             "POST /worker/clients/{clientId}/loyalty/redeem",
+            "POST /worker/clients/{clientId}/loyalty/{movementId}/undo",
 
             // Carta, inventario y reseñas (ver; cambiar la carta y los productos es del dueño)
             "GET /worker/treatments",

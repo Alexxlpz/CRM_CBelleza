@@ -111,6 +111,8 @@
                     <span th:text="${photoError}">Sube la foto en JPG o PNG.</span>
                 </div>
                 <form th:action="@{/worker/center/photo}" method="post" enctype="multipart/form-data" id="centerPhotoForm">
+                    <!--/* th:for: el id lo pone el fragmento photo-picker y IntelliJ no lo ve */-->
+                    <label class="visually-hidden" th:for="${'centerPhoto'}">Foto del centro</label>
                     <div th:replace="~{fragments/photo-picker :: picker('centerPhoto', ${center.photoUrl}, ${center.initials}, ${maxPhotoMb})}"></div>
                 </form>
                 <form th:if="${center.photoUrl != null}" th:action="@{/worker/center/photo/delete}" method="post" id="removePhotoForm"
@@ -194,12 +196,12 @@
                         </form>
                     </div>
 
-                    <!-- Hasta cuándo puede el cliente cambiar la hora él mismo desde «Mis reservas» -->
+                    <!-- Hasta cuándo puede el cliente cambiar la hora él mismo desde «Mis citas» -->
                     <div class="sync-setting sync-setting--stacked">
                         <div class="sync-setting-text">
                             <p class="sync-setting-title">Cambios de hora por el cliente</p>
                             <p class="sync-setting-help" th:if="${center.clientRescheduleHours > 0}"
-                               th:text="${'Tus clientes pueden cambiar la hora de su cita desde «Mis reservas» hasta ' + center.clientRescheduleHours + ' h antes. Os avisamos en la campana y por correo.'}">
+                               th:text="${'Tus clientes pueden cambiar la hora de su cita desde «Mis citas» hasta ' + center.clientRescheduleHours + ' h antes. Os avisamos en la campana y por correo.'}">
                                 Tus clientes pueden cambiar la hora de su cita hasta 24 h antes.
                             </p>
                             <p class="sync-setting-help" th:unless="${center.clientRescheduleHours > 0}">
@@ -480,6 +482,7 @@
                     <span th:text="${myPhotoError}">Sube la foto en JPG o PNG.</span>
                 </div>
                 <form th:action="@{/worker/center/my-photo}" method="post" enctype="multipart/form-data" id="myPhotoForm">
+                    <label class="visually-hidden" th:for="${'myPhoto'}">Tu foto de perfil</label>
                     <div th:replace="~{fragments/photo-picker :: avatarPicker('myPhoto', ${worker.photoUrl}, ${worker.initial}, ${maxPhotoMb})}"></div>
                 </form>
                 <form th:if="${worker.photoUrl != null}" th:action="@{/worker/center/my-photo/delete}" method="post" id="removeMyPhotoForm"

@@ -38,7 +38,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 /**
- * Elegir profesional al reservar (y quién hace cada tratamiento) y cambiar la hora desde «Mis reservas».
+ * Elegir profesional al reservar (y quién hace cada tratamiento) y cambiar la hora desde «Mis citas».
  * Centro Histórico: dos cabinas, Carlos (dueño) y Lucía.
  */
 @SpringBootTest

@@ -70,24 +70,33 @@
                 </nav>
             </div>
 
-            <p class="reviews-empty" th:if="${reviews.isEmpty()}">¡Todo al día! Has respondido a todas las reseñas.</p>
+            <p class="reviews-empty" th:if="${reviews.isEmpty()}">Todo al día: has respondido a todas las reseñas.</p>
 
             <div class="worker-reviews-list">
-                <section class="glass-panel worker-review" th:each="review : ${reviews}" th:id="'resena-' + ${review.id}"
+                <!--/* El id resena-N lo lleva la reseña de dentro (fragments/reviews): aquí se repetía */-->
+                <section class="glass-panel worker-review" th:each="review : ${reviews}"
                          th:classappend="${!review.hasReply()} ? 'is-unanswered'">
                     <article th:replace="~{fragments/reviews :: review(${review}, ${sessionCenterName}, ${review.client.deleted ? null : '/worker/clients/' + review.client.id})}"></article>
                     <p class="review-meta review-meta--worker" th:if="${review.appointment.worker != null}">
                         <i class="lucide-user" aria-hidden="true"></i>
                         <span th:text="'Le atendió ' + ${review.appointment.worker.name} + ' el ' + ${#temporals.format(review.appointment.dateTime, 'd MMM yyyy')}">Le atendió Lucía</span>
                     </p>
+                    <p class="review-meta review-meta--worker review-moderation" th:if="${review.hidden or review.reportPending}">
+                        <i th:class="${review.hidden} ? 'lucide-eye-off' : 'lucide-flag'" aria-hidden="true"></i>
+                        <span th:text="${review.hidden} ? 'Oculta por Cuquora: no sale en la ficha del centro ni cuenta en la nota.'
+                                                          : 'Denunciada: la estamos revisando. Mientras, sigue publicada.'">Denunciada</span>
+                    </p>
 
-                    <details class="review-reply-editor" th:if="${isCenterOwner}" th:open="${!review.hasReply() and onlyUnanswered}">
+                    <div class="review-owner-actions" th:if="${isCenterOwner}">
+
+                    <details class="review-reply-editor" th:open="${!review.hasReply() and onlyUnanswered}">
                         <summary class="btn btn-secondary btn-sm">
                             <i class="lucide-message-square-reply" aria-hidden="true"></i>
                             <span th:text="${review.hasReply()} ? 'Editar respuesta' : 'Responder'">Responder</span>
                         </summary>
                         <form class="review-reply-form" method="post" th:action="@{/worker/reviews/{id}/reply(id=${review.id})}">
                             <input type="hidden" name="filtro" th:if="${onlyUnanswered}" value="sin-responder">
+                            <input type="hidden" name="pagina" th:if="${reviewPage.page > 1}" th:value="${reviewPage.page}">
                             <label class="form-label" th:for="'reply' + ${review.id}">Respuesta pública del centro</label>
                             <textarea class="form-control" name="reply" rows="3" maxlength="1000" required
                                       th:id="'reply' + ${review.id}" th:text="${review.reply}"
@@ -103,13 +112,36 @@
                               data-confirm="La reseña se queda publicada, pero sin tu respuesta." data-confirm-title="¿Quitar la respuesta?" data-confirm-button="Quitar respuesta">
                             <input type="hidden" name="reply" value="">
                             <input type="hidden" name="filtro" th:if="${onlyUnanswered}" value="sin-responder">
+                            <input type="hidden" name="pagina" th:if="${reviewPage.page > 1}" th:value="${reviewPage.page}">
                             <div class="review-reply-actions">
                                 <button type="submit" class="btn btn-secondary btn-sm"><i class="lucide-x" aria-hidden="true"></i> Quitar respuesta</button>
                             </div>
                         </form>
                     </details>
+
+                    <!--/* Denunciar: insultos, datos de otras personas o algo que no pasó. Administración decide (AdminReviewController) */-->
+                    <details class="review-reply-editor" th:if="${!review.hidden and !review.reportPending}">
+                        <summary class="btn btn-secondary btn-sm">
+                            <i class="lucide-flag" aria-hidden="true"></i> Denunciar
+                        </summary>
+                        <form class="review-reply-form" method="post" th:action="@{/worker/reviews/{id}/report(id=${review.id})}">
+                            <input type="hidden" name="filtro" th:if="${onlyUnanswered}" value="sin-responder">
+                            <input type="hidden" name="pagina" th:if="${reviewPage.page > 1}" th:value="${reviewPage.page}">
+                            <label class="form-label" th:for="'report' + ${review.id}">Qué tiene de malo esta reseña</label>
+                            <textarea class="form-control" name="reason" rows="2" minlength="10" required
+                                      th:maxlength="${reportReasonMax}" th:id="'report' + ${review.id}"
+                                      placeholder="Ej. Dice el nombre completo y el teléfono de otra clienta."></textarea>
+                            <span class="form-hint">La revisa el equipo de Cuquora. Si tiene insultos, datos de otras personas o cuenta algo que no pasó, la ocultamos. Mientras tanto sigue publicada.</span>
+                            <div class="review-reply-actions">
+                                <button type="submit" class="btn btn-primary btn-sm"><i class="lucide-send" aria-hidden="true"></i> Enviar denuncia</button>
+                            </div>
+                        </form>
+                    </details>
+                    </div>
                 </section>
             </div>
+
+            <nav th:replace="~{fragments/pager :: pager(${reviewPage}, ${previousPageUrl}, ${nextPageUrl}, 'Páginas de reseñas')}"></nav>
         </th:block>
     </main>
 

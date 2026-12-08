@@ -119,6 +119,11 @@
         padding-left: 12px;
         padding-right: 12px;
     }
+
+    /* Tres botones no caben en una fila: el calendario baja a la suya, a todo el ancho */
+    .next-appointment-actions .next-appointment-calendar {
+        flex-basis: 100%;
+    }
 }
 
 /* Search bar wrapper */

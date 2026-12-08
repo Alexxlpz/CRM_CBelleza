@@ -57,7 +57,7 @@
                 </button>
                 <a href="/worker/clients/template" class="btn btn-soft btn-sm" th:if="${isCenterOwner}">
                     <i class="lucide-sliders" aria-hidden="true"></i>
-                    <span>Configurar Plantilla</span>
+                    <span>Configurar plantilla</span>
                 </a>
                 <!-- Abre «Nueva cita» de la agenda con este cliente ya elegido -->
                 <a class="btn btn-primary client-book-btn" th:href="@{/worker/calendar(nuevaCita=${client.id})}">
@@ -123,7 +123,7 @@
                           max="150" value="120" aria-labelledby="loyaltyGoal"></progress>
                 <p class="loyalty-goal" id="loyaltyGoal">
                     <th:block th:if="${loyalty.canRedeem()}">Ya puede canjear: <strong th:text="${loyalty.rewardText()}">Manicura gratis</strong></th:block>
-                    <th:block th:unless="${loyalty.canRedeem()}">Le faltan <strong th:text="${loyalty.missing()}">30</strong> puntos para:
+                    <th:block th:unless="${loyalty.canRedeem()}"><th:block th:text="${loyalty.missing() == 1} ? 'Le falta' : 'Le faltan'">Le faltan</th:block> <strong th:text="${loyalty.missing()}">30</strong> <th:block th:text="${loyalty.missing() == 1} ? 'punto para:' : 'puntos para:'">puntos para:</th:block>
                         <strong th:text="${loyalty.rewardText()}">Manicura gratis</strong></th:block>
                 </p>
             </div>
@@ -143,6 +143,13 @@
                         </span>
                         <strong class="loyalty-move-points" th:classappend="${move.points < 0} ? 'is-negative'"
                                 th:text="${move.points > 0 ? '+' + move.points : move.points}">+35</strong>
+                        <form th:if="${move.reason.name() == 'REDEMPTION'}" class="loyalty-move-undo" method="post"
+                              th:action="@{/worker/clients/{id}/loyalty/{m}/undo(id=${client.id},m=${move.id})}"
+                              th:attr="data-confirm=${'Se devuelven ' + (-move.points) + ' puntos a la tarjeta de ' + client.name + '.'}"
+                              data-confirm-title="¿Anular el canje?" data-confirm-button="Anular canje">
+                            <button type="submit" class="btn btn-secondary btn-sm"
+                                    th:attr="aria-label=${'Anular el canje del ' + #temporals.format(move.createdAt, 'dd/MM/yyyy')}">Anular</button>
+                        </form>
                     </li>
                 </ul>
             </details>

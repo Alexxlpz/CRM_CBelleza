@@ -506,32 +506,9 @@ a.today-client:hover {
     margin-top: 2px;
 }
 
-.today-phone {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-top: 2px;
-    font-size: 13px;
-    color: var(--text-muted);
-}
-
-/* Teléfono y «WhatsApp»: si no caben juntos, WhatsApp baja alineado con el número */
-.today-phone-links {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 2px 14px;
-}
-
-.today-phone-links .whatsapp-link {
-    margin-left: 0;
-}
-
-/* Con WhatsApp en la línea de abajo, el icono del teléfono se queda junto al número */
-.today-phone > i {
-    flex-shrink: 0;
-    align-self: flex-start;
-    margin-top: 3px;
+/* Llamar y WhatsApp (fragments/tel :: buttons) debajo del tratamiento */
+.today-contact {
+    margin: 8px 0 4px;
 }
 
 /* ---- «Por aprobar»: solicitudes que se aceptan o rechazan desde el panel ---- */

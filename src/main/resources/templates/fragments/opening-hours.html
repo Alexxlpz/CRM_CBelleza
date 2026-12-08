@@ -1,10 +1,13 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<body>
 <!--/*
   Horario de apertura del centro (alta de centros y «Mi Centro»): un día por fila, abierto o cerrado,
   con un tramo y, si hace jornada partida, otro de tarde. Cada tramo envía hoursDay, hoursFrom y hoursTo;
   los días cerrados y el tramo de tarde quitado van deshabilitados y no se envían (opening-hours.js).
   rows: OpeningHoursService.DayRow; options: horas de media en media hora.
 */-->
-<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="editor(rows, options)">
+<th:block th:fragment="editor(rows, options)">
     <div class="hours-editor" data-hours-editor>
         <div class="hours-row" th:each="row : ${rows}" th:classappend="${row.open()} ? '' : 'is-closed'"
              th:attr="data-day=${row.day()}">
@@ -57,3 +60,5 @@
         </button>
     </div>
 </th:block>
+</body>
+</html>

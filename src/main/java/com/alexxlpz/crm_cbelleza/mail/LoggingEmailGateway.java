@@ -29,11 +29,14 @@ public class LoggingEmailGateway implements EmailGateway {
                 RESPONDER A: {}
                 ASUNTO: {}
                 ENLACES: {}
+                ADJUNTOS: {}
                 Configura MAIL_HOST para enviar correos reales.
                 ===========================================================================""",
                 message.to(),
                 message.replyTo() != null ? message.replyTo() : "-",
                 message.subject(),
-                links.isEmpty() ? "-" : links);
+                links.isEmpty() ? "-" : links,
+                message.attachments().isEmpty() ? "-" : message.attachments().stream()
+                        .map(EmailMessage.Attachment::fileName).collect(Collectors.joining(", ")));
     }
 }

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* «Añadir al calendario» de una cita confirmada («Mis citas» y «Tu próxima cita» en Centros). calendar-sheet.js pone
+       los enlaces de la cita pulsada: cada enlace con data-calendar-google (y su href al .ics) abre esta hoja.
+       Necesita googleCalendarUrls (CalendarInvites.googleCalendarUrls) y calendarSync. */-->
+<div th:fragment="sheet" class="ui-modal-overlay ui-modal-overlay--sheet" id="calendarModal" hidden
+     th:if="${googleCalendarUrls != null and !googleCalendarUrls.isEmpty()}">
+    <div class="ui-modal ui-modal--sheet" role="dialog" aria-modal="true" aria-labelledby="calendarModalTitle">
+        <button type="button" class="ui-modal-close" data-modal-close aria-label="Cerrar"><i class="lucide-x" aria-hidden="true"></i></button>
+        <h2 class="ui-modal-title" id="calendarModalTitle"><i class="lucide-calendar-plus" aria-hidden="true"></i> Añadir al calendario</h2>
+        <p class="ui-modal-text" id="calendarModalContext">Manicura rusa · Mañana, mar 8 dic · 11:00</p>
+        <div class="directions-options">
+            <a class="btn btn-secondary" id="calendarModalGoogle" href="#" target="_blank" rel="noopener noreferrer">
+                <i class="lucide-calendar" aria-hidden="true"></i> Google Calendar</a>
+            <a class="btn btn-secondary" id="calendarModalFile" href="#" download>
+                <i class="lucide-download" aria-hidden="true"></i> Apple, Outlook u otro calendario</a>
+        </div>
+        <!--/* Tras descargar el archivo la hoja sigue abierta y dice qué hacer con él */-->
+        <p class="form-hint calendar-modal-status" id="calendarModalStatus" role="status"></p>
+        <p class="form-hint calendar-modal-hint" th:if="${calendarSync != null and calendarSync.available and !calendarSync.connected}">
+            Si usas Google Calendar, puedes <a th:href="@{/client/profile#google-calendar}">activarlo en tu perfil</a>
+            y tus citas se añadirán solas, también si el centro las cambia.
+        </p>
+    </div>
+</div>
+</body>
+</html>

@@ -156,6 +156,15 @@
     color: var(--primary-text);
 }
 
+/* Con el dedo, 12,5 px de texto se quedaban en 17 px de alto: más zona para pulsar, sin mover nada. 6 px y no más:
+   debajo hay 7 px hasta la casilla de la contraseña */
+@media (pointer: coarse) {
+    .forgot-link {
+        padding-block: 6px;
+        margin-block: -6px;
+    }
+}
+
 .form-options {
     margin: 16px 0 22px 0;
     display: flex;

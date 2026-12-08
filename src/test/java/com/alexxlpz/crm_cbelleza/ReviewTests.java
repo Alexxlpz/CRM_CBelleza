@@ -358,7 +358,7 @@ class ReviewTests {
                 .andExpect(content().string(not(containsString("id=\"reviewPrompt\""))));
         assertNull(appointments.findById(done.getId()).orElseThrow().getReviewPromptedAt());
 
-        // En «Mis reservas» y en la portada, sí
+        // En «Mis citas» y en la portada, sí
         mvc.perform(get("/client/appointments").with(TestUsers.as(users, TestUsers.CLIENT)))
                 .andExpect(content().string(containsString("id=\"reviewPrompt\"")));
         mvc.perform(get("/home").with(TestUsers.as(users, TestUsers.CLIENT)))

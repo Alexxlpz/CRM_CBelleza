@@ -1,21 +1,21 @@
 <div xmlns:th="http://www.thymeleaf.org">
-    <!-- Contadores rápidos del panel del trabajador -->
+    <!-- Contadores del panel. «Quedan hoy» cuenta lo que falta del día (las ya atendidas no), como la lista «Hoy» -->
     <div class="quick-counters-grid" th:fragment="counters(todayCount, tomorrowCount, pendingCount, lowStockCount)">
         <div class="glass-panel counter-card">
             <div class="counter-value" th:text="${todayCount}">0</div>
-            <div class="counter-label">Citas Hoy</div>
+            <div class="counter-label">Quedan hoy</div>
         </div>
         <div class="glass-panel counter-card">
             <div class="counter-value" th:text="${tomorrowCount}">0</div>
-            <div class="counter-label">Citas Mañana</div>
+            <div class="counter-label">Citas mañana</div>
         </div>
         <a href="/worker/calendar" class="glass-panel counter-card counter-card--link" th:classappend="${pendingCount > 0} ? 'counter-card--alert'">
             <div class="counter-value" th:text="${pendingCount}">0</div>
-            <div class="counter-label">Solicitudes Pendientes</div>
+            <div class="counter-label">Solicitudes pendientes</div>
         </a>
         <a href="/worker/inventory" class="glass-panel counter-card counter-card--link" th:classappend="${lowStockCount > 0} ? 'counter-card--alert'">
             <div class="counter-value" th:text="${lowStockCount}">0</div>
-            <div class="counter-label">Stock Bajo</div>
+            <div class="counter-label">Stock bajo</div>
         </a>
     </div>
 </div>

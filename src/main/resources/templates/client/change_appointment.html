@@ -10,12 +10,12 @@
 <body>
     <div th:replace="~{fragments/navbar :: brand(true)}"></div>
 
-    <!-- Cambiar la hora (y el profesional) de una cita desde «Mis reservas», con el mismo selector que al reservar -->
+    <!-- Cambiar la hora (y el profesional) de una cita desde «Mis citas», con el mismo selector que al reservar -->
     <main class="main-container booking-page booking-page--change">
         <div th:replace="~{fragments/modals :: bookingError(${bookingError})}"></div>
 
         <a class="back-link" th:href="@{/client/appointments}">
-            <i class="lucide-arrow-left" aria-hidden="true"></i> Volver a Mis reservas
+            <i class="lucide-arrow-left" aria-hidden="true"></i> Volver a Mis citas
         </a>
 
         <section class="glass-panel booking-section">

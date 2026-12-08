@@ -19,25 +19,33 @@
  * 13. «Cómo llegar» (enlaces [data-directions] a Google Maps): en iPhone, iPad y Mac deja elegir Apple Maps o Google Maps.
  * 14. Contraseñas (input[data-password-rules] las nuevas, input[data-password-limit] la del login): contador «12/32»;
  *     en las nuevas, además, solo los caracteres que admite PasswordPolicy.
+ * 17. Sesión viva mientras se usa la página (meta cuquora-session): ver keepSessionAlive.
  */
 (function () {
     'use strict';
 
     /* ---------- 1. CSRF en fetch ---------- */
-    const csrfToken = document.querySelector('meta[name="_csrf"]')?.content;
+    // La clave se lee en cada envío: keepSessionAlive la cambia si la sesión se renovó con la página abierta
+    const csrfMeta = document.querySelector('meta[name="_csrf"]');
     const csrfHeader = document.querySelector('meta[name="_csrf_header"]')?.content;
-    if (csrfToken && csrfHeader && window.fetch) {
-        const originalFetch = window.fetch.bind(window);
-        window.fetch = function (input, options = {}) {
+    const originalFetch = window.fetch ? window.fetch.bind(window) : null;
+    const session = { lastContact: Date.now(), expired: false, check: null };
+    if (csrfMeta && csrfHeader && originalFetch) {
+        window.fetch = async function (input, options = {}) {
             const method = (options.method || (input instanceof Request ? input.method : 'GET')).toUpperCase();
             const url = new URL(input instanceof Request ? input.url : input, window.location.href);
-            if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && url.origin === window.location.origin) {
+            const sameOrigin = url.origin === window.location.origin;
+            if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && sameOrigin) {
+                // Tras mucho rato sin hablar con el servidor, primero se comprueba la sesión (y se trae la clave nueva)
+                if (session.check) await session.check();
                 const headers = new Headers(options.headers || (input instanceof Request ? input.headers : undefined));
-                headers.set(csrfHeader, csrfToken);
+                headers.set(csrfHeader, csrfMeta.content);
                 headers.set('X-Requested-With', 'XMLHttpRequest');
                 options = Object.assign({}, options, { headers });
             }
-            return originalFetch(input, options);
+            const response = await originalFetch(input, options);
+            if (sameOrigin && !response.redirected && response.status !== 403) session.lastContact = Date.now();
+            return response;
         };
     }
 
@@ -67,7 +75,7 @@
     function whatsAppLink(url, name) {
         if (!url) return '';
         return `<a class="tel-link whatsapp-link" href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer"
-                   aria-label="Escribir por WhatsApp a ${escapeHtml(name || 'la clienta')}"><i class="lucide-message-circle" aria-hidden="true"></i>WhatsApp</a>`;
+                   aria-label="Escribir por WhatsApp a ${escapeHtml(name || 'la clienta')}"><i class="lucide-message-circle" aria-hidden="true"></i><span>WhatsApp</span></a>`;
     }
 
     /** Hasta dos iniciales de un nombre, como Center.getInitials() (hueco de la foto de un centro sin foto). */
@@ -762,7 +770,99 @@
         field.focus({ preventScroll: true });
     }
 
+    /* ---------- 17. Sesión viva mientras se usa la página ---------- */
+    /* La sesión caduca tras una hora sin pedir nada al servidor. Mientras alguien escribe o pulsa, se avisa al servidor
+       cada pocos minutos (/session/keep-alive) y así no se pierde una ficha o un resumen a medias. Antes de enviar algo
+       tras mucho rato quieto se comprueba la sesión: si sigue (o «Recordar mi sesión» la ha renovado) se trae la clave
+       CSRF nueva y el envío sale bien; si no, se dice antes de enviar, con lo escrito aún en pantalla. */
+    function keepSessionAlive() {
+        if (!document.querySelector('meta[name="cuquora-session"]') || !originalFetch || !csrfMeta) return;
+        const ACTIVE_EVERY = 5 * 60 * 1000;   // con actividad, como mucho una llamada cada 5 minutos
+        const CHECK_AFTER = 20 * 60 * 1000;   // antes de enviar, si lleva 20 minutos sin hablar con el servidor
+        let pending = null;
+        let lastPing = 0;
+        let dialogOpen = false;
+        let warned = false;                  // al escribir se avisa una vez; al enviar, siempre
+
+        function setToken(token) {
+            csrfMeta.content = token;
+            document.querySelectorAll('input[name="_csrf"]').forEach(input => { input.value = token; });
+        }
+
+        function warnExpired() {
+            if (dialogOpen) return;
+            dialogOpen = true;
+            warned = true;
+            Cuquora.confirm('Lo que tienes en esta página no se ha enviado. Entra de nuevo en otra pestaña y vuelve aquí: podrás guardarlo sin repetirlo.', {
+                title: 'Tu sesión ha caducado', confirmText: 'Entrar en otra pestaña', cancelText: 'Cerrar', tone: 'primary'
+            }).then(ok => {
+                dialogOpen = false;
+                if (ok) window.open('/login', '_blank', 'noopener');
+            });
+        }
+
+        /** true si la sesión sigue (o se ha renovado); false si ha caducado. Un fallo de red no cuenta como caducada. */
+        function ping() {
+            if (!pending) {
+                lastPing = Date.now();
+                pending = originalFetch('/session/keep-alive', { headers: { Accept: 'application/json' }, cache: 'no-store' })
+                    .then(response => (response.ok && !response.redirected ? response.json() : null))
+                    .then(data => {
+                        if (!data) return true;
+                        if (data.authenticated) {
+                            session.lastContact = Date.now();
+                            session.expired = false;
+                            warned = false;
+                            setToken(data.csrf);
+                            return true;
+                        }
+                        session.expired = true;
+                        return false;
+                    })
+                    .catch(() => true)
+                    .finally(() => { pending = null; });
+            }
+            return pending;
+        }
+
+        const quietFor = () => Date.now() - session.lastContact;
+        // Antes de un envío por fetch: el propio envío dirá que la sesión caducó, sin un segundo diálogo
+        session.check = () => (session.expired || quietFor() > CHECK_AFTER ? ping() : Promise.resolve(true));
+        Cuquora.sessionExpired = () => { session.expired = true; warnExpired(); };
+
+        function onActivity() {
+            if (Date.now() - lastPing < 60 * 1000) return;
+            if (!session.expired && quietFor() < ACTIVE_EVERY) return;
+            ping().then(alive => { if (!alive && !warned) warnExpired(); });
+        }
+        ['keydown', 'pointerdown', 'input'].forEach(type => document.addEventListener(type, onActivity, { passive: true, capture: true }));
+        // Al volver a la pestaña (quizá tras entrar en otra) se trae la clave nueva sin avisar de nada
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && (session.expired || quietFor() > ACTIVE_EVERY)) ping();
+        });
+
+        // Formularios normales: se paran un momento para comprobar la sesión y salen solos si sigue viva
+        document.addEventListener('submit', async e => {
+            const form = e.target;
+            if (!(form instanceof HTMLFormElement) || form.method.toLowerCase() !== 'post') return;
+            if (form.dataset.sessionChecked) {
+                delete form.dataset.sessionChecked;
+                return;
+            }
+            if (!session.expired && quietFor() < CHECK_AFTER) return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (await ping()) {
+                form.dataset.sessionChecked = 'true';
+                form.requestSubmit(e.submitter && e.submitter.form === form ? e.submitter : undefined);
+            } else {
+                warnExpired();
+            }
+        }, true);
+    }
+
     function init() {
+        keepSessionAlive();
         // Cuando ya han cargado todos los scripts de la página (form-validation.js, phone-input.js…), no antes:
         // app.js va el primero y con defer se ejecuta antes que ellos
         if (document.readyState === 'complete') initServerFieldError();

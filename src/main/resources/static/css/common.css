@@ -655,7 +655,7 @@ html:has(body.mobile-nav-locked) {
     .nav-session-info .nav-logout {
         display: none; /* Accessible in the mobile drawer */
     }
-    /* Con sesión iniciada los accesos (Mi Panel, Mis Citas...) están en el menú lateral:
+    /* Con sesión iniciada los accesos (Mi Panel, Mis citas...) están en el menú lateral:
        así la barra nunca provoca scroll horizontal en móviles. */
     .nav-session-info:not(.nav-auth-duo) .nav-auth-btn {
         display: none;
@@ -2885,6 +2885,27 @@ body.modal-open .info-modal-overlay.is-open .info-modal-card {
     display: flex;
 }
 
+/* «Añadir al calendario» (fragments/calendar-sheet.html, en «Mis citas» y en Centros): lo que pasa tras descargar
+   el archivo y la nota de Google Calendar */
+.calendar-modal-hint {
+    margin: 14px 0 0;
+}
+
+.calendar-modal-status {
+    margin: 14px 0 0;
+    font-weight: 600;
+    color: var(--success-strong);
+}
+
+.calendar-modal-status:empty {
+    display: none;
+}
+
+.calendar-modal-hint a {
+    color: var(--primary-text);
+    font-weight: 600;
+}
+
 /* Móvil (≤600 px): .ui-modal-overlay--sheet + .ui-modal--sheet suben desde abajo como los paneles del inventario,
    con asa, ancho completo y scroll vertical dentro si el contenido no cabe (p. ej. «Editar tratamiento»). */
 @media (max-width: 600px) {
@@ -3921,6 +3942,19 @@ body.media-viewer-open {
     color: var(--text-main);
 }
 
+/* «Anular» de un canje (ficha del cliente): el texto ocupa lo que sobra y puntos y botón quedan a la derecha */
+.loyalty-history li:has(.loyalty-move-undo) {
+    align-items: center;
+}
+
+.loyalty-move-text {
+    flex: 1;
+}
+
+.loyalty-move-undo {
+    margin: 0;
+}
+
 /* ---------- Ubicación del centro en el mapa (fragments/location-picker.html) ---------- */
 .location-picker-actions {
     display: flex;
@@ -4213,15 +4247,62 @@ body.media-viewer-open {
     text-decoration-thickness: 2px;
 }
 
-/* «WhatsApp» junto al teléfono (fragments/tel :: whatsapp y Cuquora.whatsAppLink): el icono separa y no se subraya */
+/* «WhatsApp» junto al teléfono (fragments/tel :: whatsapp y Cuquora.whatsAppLink): el icono, centrado con el texto y
+   sin subrayar; solo se subraya la palabra. La separación con el teléfono la pone el contenedor */
 .whatsapp-link {
-    margin-left: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    text-decoration: none;
 }
 
-.whatsapp-link i {
-    display: inline-block;
-    margin-right: 4px;
-    text-decoration: none;
+.whatsapp-link span {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+}
+
+.whatsapp-link:hover span,
+.whatsapp-link:focus-visible span {
+    text-decoration-thickness: 2px;
+}
+
+/* Con el dedo, los enlaces de texto pequeños (teléfono, WhatsApp, pie, «Ajustes» para volver) medían menos de 24 px de
+   alto. Se amplía la zona que se puede pulsar con relleno y se devuelve con margen negativo: no se mueve nada */
+@media (pointer: coarse) {
+    .tel-link,
+    .whatsapp-link {
+        padding-block: 8px;
+        margin-block: -8px;
+    }
+
+    /* El pie tiene 6 px entre filas: con más, las zonas de dos enlaces se pisarían */
+    .footer-legal a {
+        padding-block: 4px;
+        margin-block: -4px;
+    }
+
+    .center-settings-back {
+        padding-block: 8px;
+        margin-top: -8px;
+        margin-bottom: 8px;
+    }
+}
+
+/* Llamar y WhatsApp como botones (fragments/tel :: buttons): 8 px entre ellos para no pulsar el que no era */
+.contact-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.contact-buttons-phone {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--text-muted);
 }
 
 /* ---------- Escala de porcentajes: pct-0 … pct-100 ---------- */
@@ -4508,4 +4589,19 @@ body > footer {
     :root :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]), select, textarea) {
         font-size: 16px;
     }
+}
+
+/* ---------- Páginas de un listado largo (fragments/pager.html) ---------- */
+.pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin: 24px 0 8px;
+}
+
+.pager-status {
+    color: var(--text-muted);
+    font-size: 14px;
 }

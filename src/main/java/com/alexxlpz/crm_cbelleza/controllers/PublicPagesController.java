@@ -1,10 +1,13 @@
 package com.alexxlpz.crm_cbelleza.controllers;
 
 import com.alexxlpz.crm_cbelleza.config.LegalOwner;
+import com.alexxlpz.crm_cbelleza.entities.Appointment;
 import com.alexxlpz.crm_cbelleza.entities.DataProcessing;
+import com.alexxlpz.crm_cbelleza.googlecalendar.GoogleCalendarService;
 import com.alexxlpz.crm_cbelleza.security.AppUserDetails;
 import com.alexxlpz.crm_cbelleza.security.RoleHomes;
 import com.alexxlpz.crm_cbelleza.services.AppointmentService;
+import com.alexxlpz.crm_cbelleza.services.CalendarInvites;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -41,12 +44,14 @@ public class PublicPagesController {
     private final String contactEmail;
     private final LegalOwner legalOwner;
     private final AppointmentService appointmentService;
+    private final GoogleCalendarService googleCalendar;
 
     public PublicPagesController(@Value("${crm.mail.admin-email}") String contactEmail, LegalOwner legalOwner,
-                                 AppointmentService appointmentService) {
+                                 AppointmentService appointmentService, GoogleCalendarService googleCalendar) {
         this.contactEmail = contactEmail;
         this.legalOwner = legalOwner;
         this.appointmentService = appointmentService;
+        this.googleCalendar = googleCalendar;
     }
 
     @GetMapping("/")
@@ -72,7 +77,16 @@ public class PublicPagesController {
         model.addAttribute("activePage", "centers");
         // Un cliente con citas por venir ve arriba la próxima (es su página de inicio al entrar)
         if (user != null && user.isClient()) {
-            appointmentService.nextForClient(user.getId()).ifPresent(next -> model.addAttribute("nextAppointment", next));
+            appointmentService.nextForClient(user.getId()).ifPresent(next -> {
+                model.addAttribute("nextAppointment", next);
+                // «Añadir al calendario» también aquí, con la misma hoja que en «Mis citas»
+                List<Appointment> only = List.of(next.appointment());
+                GoogleCalendarService.CalendarSyncStatus calendarSync = googleCalendar.status(user.getId());
+                model.addAttribute("calendarSync", calendarSync);
+                model.addAttribute("googleCalendarUrls", CalendarInvites.googleCalendarUrls(only, calendarSync.connected(),
+                        (String) model.getAttribute("siteUrl")));
+                model.addAttribute("dateLabels", appointmentService.friendlyDates(only));
+            });
         }
         model.addAttribute("pageDescription",
                 "Encuentra centros de belleza cerca de ti, consulta sus tratamientos y pide cita online.");

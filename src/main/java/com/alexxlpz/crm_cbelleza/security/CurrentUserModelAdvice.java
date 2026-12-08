@@ -7,13 +7,16 @@ import com.alexxlpz.crm_cbelleza.services.NotificationService;
 import com.alexxlpz.crm_cbelleza.services.NotificationService.NotificationItem;
 import com.alexxlpz.crm_cbelleza.services.ReviewService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.ControllerAdvice;
-import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Component;
+import org.springframework.ui.ModelMap;
+import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.ModelAndView;
+import org.springframework.web.servlet.SmartView;
 
 import java.util.List;
 import java.util.Set;
@@ -21,9 +24,12 @@ import java.util.Set;
 /**
  * Añade a todas las vistas los datos del usuario autenticado que usan la navbar y los fragmentos
  * (rol, nombre, centro y notificaciones). Así ningún controlador tiene que repetirlos.
+ * <p>
+ * Es un interceptor y no un {@code @ModelAttribute}: así solo trabaja cuando de verdad se pinta una página. Antes la
+ * campana se calculaba también al pedir una foto, un JSON o un envío que acaba en redirección.
  */
-@ControllerAdvice(annotations = Controller.class)
-public class CurrentUserModelAdvice {
+@Component
+public class CurrentUserModelAdvice implements HandlerInterceptor {
 
     private final NotificationService notificationService;
     private final ClientNotificationService clientNotificationService;
@@ -46,10 +52,26 @@ public class CurrentUserModelAdvice {
         this.devLoginEnabled = environment.acceptsProfiles(Profiles.of("dev"));
     }
 
-    @ModelAttribute
-    public void addCurrentUser(@AuthenticationPrincipal AppUserDetails user,
-                               HttpServletRequest request,
-                               Model model) {
+    @Override
+    public void postHandle(HttpServletRequest request, HttpServletResponse response, Object handler, ModelAndView mav) {
+        if (mav == null || !rendersPage(mav)) {
+            return;
+        }
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        AppUserDetails user = auth != null && auth.getPrincipal() instanceof AppUserDetails details ? details : null;
+        addCurrentUser(user, request, mav.getModelMap());
+    }
+
+    /** Una vista que se pinta: ni una respuesta con cuerpo propio (mav nulo) ni una redirección. */
+    static boolean rendersPage(ModelAndView mav) {
+        if (mav.getView() instanceof SmartView view && view.isRedirectView()) {
+            return false;
+        }
+        String name = mav.getViewName();
+        return mav.getView() != null || (name != null && !name.startsWith("redirect:") && !name.startsWith("forward:"));
+    }
+
+    void addCurrentUser(AppUserDetails user, HttpServletRequest request, ModelMap model) {
         model.addAttribute("devLoginEnabled", devLoginEnabled);
         if (user == null) {
             return;
@@ -90,7 +112,7 @@ public class CurrentUserModelAdvice {
      * Todas las pantallas de gestión (agenda, inventario, clientes...) cuelgan de "Mi Panel".
      */
     /** Apartado del panel en la barra de arriba del trabajador (Agenda, Clientes, Tratamientos, Inventario). */
-    /** Páginas en las que puede salir «¿Qué tal tu cita?»: «Mis reservas», el buscador de centros y la portada. */
+    /** Páginas en las que puede salir «¿Qué tal tu cita?»: «Mis citas», el buscador de centros y la portada. */
     static boolean showsReviewPrompt(String uri) {
         return REVIEW_PROMPT_PAGES.contains(uri);
     }

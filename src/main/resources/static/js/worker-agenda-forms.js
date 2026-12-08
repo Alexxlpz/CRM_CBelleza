@@ -41,6 +41,10 @@
 
     let reload = async () => {};
 
+    /** Avisa a la agenda de lo que se acaba de guardar (worker-calendar.js dice si la clienta se ha enterado). */
+    const changed = (action, appointment) =>
+        document.dispatchEvent(new CustomEvent('agenda:changed', { detail: { action, appointment } }));
+
     /* ---------- Utilidades comunes ---------- */
 
     function isOpenAt(dateKey, minute, duration) {
@@ -241,6 +245,7 @@
         if (!result.ok) return showError(newForm, result.message);
         Cuquora.closeModal('newAppointmentModal');
         await reload({ focusDate: newDate.value });
+        changed('created', result.data);
     });
 
     /* ---------- Cambiar hora ---------- */
@@ -256,7 +261,8 @@
         showError(rescheduleForm, '');
         const [date, time] = app.dateTime.split('T');
         document.getElementById('rescheduleSummary').textContent =
-            `${app.treatment?.name || 'Cita'} con ${app.client?.name || app.guestName || 'el cliente'}. La cita sigue confirmada y avisaremos al cliente del cambio.`;
+            `${app.treatment?.name || 'Cita'} con ${app.client?.name || app.guestName || 'el cliente'}. La cita sigue confirmada`
+            + (app.clientGetsEmail ? ' y le avisaremos por correo del cambio.' : '.');
         rescheduleDate.value = date;
         rescheduleDate.min = todayKey();
         fillTimes(rescheduleTime, date, minutesOf(time.substring(0, 5)), app.treatment?.duration);
@@ -271,7 +277,10 @@
     async function reschedule(app, dateTime, workerId) {
         const result = await post(`/worker/appointments/${encodeURIComponent(app.id)}/reschedule`,
             { dateTime, workerId }, { askOutsideHours: true });
-        if (result.ok) await reload({ focusDate: dateTime.substring(0, 10) });
+        if (result.ok) {
+            await reload({ focusDate: dateTime.substring(0, 10) });
+            changed('moved', result.data);
+        }
         return result;
     }
 
@@ -331,7 +340,7 @@
         document.getElementById('proposeMessage').value = '';
         document.getElementById('proposeSummary').textContent =
             `${app.client?.name || 'El cliente'} pidió ${app.treatment?.name || 'una cita'} el ${new Date(app.dateTime).toLocaleString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}. `
-            + 'Propón hasta 3 horas: el cliente elegirá una desde «Mis Citas» y quedan reservadas para él mientras decide.';
+            + 'Propón hasta 3 horas: el cliente elegirá una desde «Mis citas» y quedan reservadas para él mientras decide.';
         proposeList.innerHTML = '';
         const [date, time] = app.dateTime.split('T');
         proposeRow(date < todayKey() ? todayKey() : date, minutesOf(time.substring(0, 5)) + 60);

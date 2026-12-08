@@ -96,7 +96,9 @@ public class ReviewService {
             return Optional.empty();
         }
         Set<Long> reviewed = ratingsOfClient(clientId).keySet();
-        return appointments.findByClientIdOrderByDateTimeDesc(clientId).stream()
+        // Un día de margen por las zonas horarias de los centros; la comprobación exacta va abajo
+        LocalDateTime from = LocalDateTime.now(clock).minusDays(DAYS_TO_PROMPT + 1L);
+        return appointments.findRecentForClient(clientId, from, from).stream()
                 .filter(appointment -> appointment.getStatus() == AppointmentStatus.COMPLETED
                         && appointment.getReviewPromptedAt() == null
                         && !reviewed.contains(appointment.getId()))
@@ -154,8 +156,70 @@ public class ReviewService {
         return review;
     }
 
+    /** Las que se enseñan en público (sin las ocultas por administración). */
     public List<Review> forCenter(Long centerId) {
+        return reviews.findByCenterIdAndHiddenAtIsNullOrderByCreatedAtDesc(centerId);
+    }
+
+    /** Todas, también las ocultas: las ve el equipo en «Reseñas», con su estado. */
+    public List<Review> allForCenter(Long centerId) {
         return reviews.findByCenterIdOrderByCreatedAtDesc(centerId);
+    }
+
+    /**
+     * El dueño denuncia una reseña (insultos, datos de otras personas, algo que no pasó): queda pendiente de revisión y
+     * administración recibe un correo. Sigue publicada hasta que administración decida.
+     */
+    @Transactional
+    public Review report(Long centerId, Long reviewId, Long workerId, String reason) {
+        Review review = reviews.findByIdAndCenterId(reviewId, centerId)
+                .orElseThrow(() -> new ResourceNotFoundException("La reseña no existe en tu centro."));
+        if (review.isHidden()) {
+            throw new BusinessRuleException("Esa reseña ya está oculta.");
+        }
+        if (review.isReportPending()) {
+            throw new BusinessRuleException("Ya la has denunciado: administración la está revisando.");
+        }
+        String text = FormText.trimToNull(reason);
+        if (text == null || text.length() < 10) {
+            throw new BusinessRuleException("Cuenta en una frase qué tiene de malo la reseña (al menos 10 caracteres).");
+        }
+        if (text.length() > Review.MAX_REPORT_REASON) {
+            throw new BusinessRuleException("El motivo no puede pasar de " + Review.MAX_REPORT_REASON + " caracteres.");
+        }
+        review.setReportedAt(LocalDateTime.now(clock));
+        review.setReportReason(text);
+        review.setReportedBy(users.getReferenceById(workerId));
+        review.setReportResolvedAt(null);
+        return review;
+    }
+
+    /** Una reseña con su centro, para la página de administración. */
+    @Transactional(readOnly = true)
+    public Review forAdmin(Long reviewId) {
+        Review review = reviews.findById(reviewId)
+                .orElseThrow(() -> new ResourceNotFoundException("La reseña no existe."));
+        // La página enseña el centro, la cita y quién denunció: se cargan aquí (sin sesión abierta en la vista)
+        review.getCenter().getName();
+        review.getAppointment().getTreatment().getName();
+        review.getAuthorName();
+        if (review.getReportedBy() != null) {
+            review.getReportedBy().getName();
+        }
+        return review;
+    }
+
+    /** Administración decide: oculta ({@code hide}) o deja publicada la reseña, y la denuncia queda revisada. */
+    @Transactional
+    public Review moderate(Long reviewId, boolean hide) {
+        Review review = reviews.findById(reviewId)
+                .orElseThrow(() -> new ResourceNotFoundException("La reseña no existe."));
+        LocalDateTime now = LocalDateTime.now(clock);
+        review.setHiddenAt(hide ? now : null);
+        if (review.getReportedAt() != null) {
+            review.setReportResolvedAt(now);
+        }
+        return review;
     }
 
     /** Las reseñas del centro ordenadas y filtradas como pide la pantalla «Todas las opiniones». */

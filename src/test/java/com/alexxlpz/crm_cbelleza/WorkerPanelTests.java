@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -35,9 +36,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Panel del trabajador: «Hoy», barra con los apartados del panel, resumen de la ficha y «Darle cita». */
+/**
+ * Panel del trabajador: «Hoy», barra con los apartados del panel, resumen de la ficha y «Darle cita». Cada test deshace
+ * sus citas: las de hoy a las 23:30 rompían los tests de horario y cabinas que se ejecutaban después.
+ */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Transactional
 class WorkerPanelTests {
 
     private static final String LUCIA = "lucia.romero@cbelleza.com";
