@@ -95,6 +95,28 @@ class ReviewTests {
                 .andExpect(redirectedUrl("/client/appointments"));
     }
 
+    /**
+     * «Denunciar» abre un solo modal para toda la página, que el script rellena con la reseña del botón. Solo el dueño
+     * puede denunciar: la trabajadora ve la reseña, pero ni el botón ni el modal ni el script.
+     */
+    @Test
+    void onlyTheOwnerGetsTheReportButtonAndItsModal() throws Exception {
+        review(appointment(AppointmentStatus.COMPLETED, LocalDateTime.now().minusDays(3)), 2, "Me hicieron esperar media hora.");
+
+        mvc.perform(get("/worker/reviews").with(TestUsers.as(users, TestUsers.WORKER_CENTER_1)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-report-review")))
+                .andExpect(content().string(containsString("data-comment=\"Me hicieron esperar media hora.\"")))
+                .andExpect(content().string(containsString("id=\"reportReviewModal\"")))
+                .andExpect(content().string(containsString("/js/pages/review-report")));
+        mvc.perform(get("/worker/reviews").with(TestUsers.as(users, LUCIA)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Me hicieron esperar media hora.")))
+                .andExpect(content().string(not(containsString("data-report-review"))))
+                .andExpect(content().string(not(containsString("id=\"reportReviewModal\""))))
+                .andExpect(content().string(not(containsString("/js/pages/review-report"))));
+    }
+
     @Test
     void clientReviewsACompletedAppointmentOnceAndItShowsOnTheCenterPage() throws Exception {
         Appointment done = appointment(AppointmentStatus.COMPLETED, LocalDateTime.now().minusDays(3));

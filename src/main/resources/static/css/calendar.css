@@ -438,6 +438,16 @@
     flex-shrink: 0;
 }
 
+/* Respuesta al recordatorio: confirmada en verde; sin contestar, en el gris de los demás datos */
+.agenda-attendance.is-confirmed {
+    color: var(--success-strong);
+    font-weight: 700;
+}
+
+.agenda-attendance.is-confirmed i {
+    color: var(--success-strong);
+}
+
 /* In-calendar approval forms styling */
 .approval-message-box {
     margin-top: 10px;
@@ -1140,6 +1150,13 @@ button.calendar-day-cell {
     color: var(--primary-text);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+}
+
+/* Ha confirmado en el recordatorio: un icono junto a la hora (el texto está en el título y en el detalle) */
+.week-event-confirmed {
+    margin-left: 2px;
+    font-size: 11px;
+    color: var(--success-strong);
 }
 
 .status-pending .week-event-time {

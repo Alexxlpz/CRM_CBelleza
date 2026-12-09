@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/head :: meta('Tu cita - Cuquora')}"></th:block>
+    <meta name="robots" content="noindex">
+    <link rel="stylesheet" th:href="@{/css/public.css}">
+</head>
+<body>
+    <div th:replace="~{fragments/navbar :: brand(true)}"></div>
+
+    <!--/* «Confirmo» y «No puedo ir» del recordatorio (AttendanceController). Sin sesión: el enlace del correo dice qué cita es */-->
+    <main class="public-page-container">
+        <section class="form-card-container">
+            <div th:replace="~{fragments/alerts :: flash}"></div>
+
+            <!--/* El enlace ya no vale: lo ha sustituido el recordatorio de la hora nueva o está mal copiado (404) */-->
+            <div class="form-card" th:if="${attendance == null}">
+                <div class="form-card-header form-card-header--divided">
+                    <h1 class="approval-title">Este enlace ya no vale</h1>
+                    <p>Puede que tu cita haya cambiado de hora y te hayamos enviado otro correo: usa el enlace del último. Si no lo encuentras, llama al centro.</p>
+                </div>
+                <div class="approval-actions attendance-actions">
+                    <a class="btn btn-secondary btn-lg" th:href="@{/centers}">
+                        <i class="lucide-map-pin" aria-hidden="true"></i> Buscar el centro
+                    </a>
+                </div>
+                <p class="attendance-account">Si tienes cuenta en Cuquora, tus citas están en <a th:href="@{/client/appointments}">Mis citas</a>.</p>
+            </div>
+
+            <div class="form-card" th:if="${attendance != null}" th:with="state=${attendance.state().name()}">
+                <div class="form-card-header form-card-header--divided">
+                    <h1 class="approval-title" th:switch="${state}">
+                        <th:block th:case="'OPEN'" th:text="${wantsToCancel} ? '¿Anulamos tu cita?' : '¿Vienes a tu cita?'">¿Vienes a tu cita?</th:block>
+                        <th:block th:case="'CONFIRMED'">Cita confirmada</th:block>
+                        <th:block th:case="'CANCELLED'">Cita anulada</th:block>
+                        <th:block th:case="*">Esta cita ya ha pasado</th:block>
+                    </h1>
+                    <p>
+                        <th:block th:if="${attendance.clientName() != null}" th:text="${'Hola, ' + attendance.clientName() + '.'}">Hola, Sofía.</th:block>
+                        <th:block th:switch="${state}">
+                            <th:block th:case="'OPEN'" th:text="${wantsToCancel}
+                                    ? 'Si no puedes venir, anúlala y el hueco quedará libre para otra persona.'
+                                    : 'Confírmalo y el centro sabrá que te espera.'">Confírmalo y el centro sabrá que te espera.</th:block>
+                            <th:block th:case="'CONFIRMED'">El centro ya sabe que vienes. Si al final no puedes, anúlala aquí.</th:block>
+                            <th:block th:case="'CANCELLED'">Si quieres otra cita, pídela en Cuquora o llama al centro.</th:block>
+                            <th:block th:case="*">Si necesitas algo, llama al centro.</th:block>
+                        </th:block>
+                    </p>
+                </div>
+
+                <!--/* Tratamiento, hora y profesional solo mientras la cita está por venir (AttendanceService.view) */-->
+                <dl class="approval-data">
+                    <th:block th:if="${attendance.treatmentName() != null}">
+                        <dt>Tratamiento</dt>
+                        <dd th:text="${attendance.treatmentName()}">Manicura rusa</dd>
+                    </th:block>
+                    <th:block th:if="${attendance.when() != null}">
+                        <dt>Cuándo</dt>
+                        <dd>
+                            <span th:text="${#strings.capitalize(attendance.when())}">Martes 10 de diciembre a las 11:00</span>
+                            <th:block th:if="${attendance.previousWhen() != null}">
+                                <br><span class="attendance-before" th:text="${'Antes era el ' + attendance.previousWhen()}">Antes era el lunes 9 de diciembre a las 10:00</span>
+                            </th:block>
+                        </dd>
+                    </th:block>
+                    <th:block th:if="${attendance.workerName() != null}">
+                        <dt>Te atiende</dt>
+                        <dd th:text="${attendance.workerName()}">Lucía Romero</dd>
+                    </th:block>
+                    <dt>Centro</dt>
+                    <dd>
+                        <span th:text="${attendance.centerName()}">Centro Histórico</span>
+                        <th:block th:if="${attendance.centerAddress() != null}">
+                            <br><span th:text="${attendance.centerAddress()}">Calle Mayor 12, Madrid</span>
+                        </th:block>
+                        <th:block th:if="${attendance.directionsUrl() != null and attendance.answerable}">
+                            <br><a th:href="${attendance.directionsUrl()}" target="_blank" rel="noopener">Cómo llegar</a>
+                        </th:block>
+                    </dd>
+                    <th:block th:if="${attendance.centerPhone() != null}">
+                        <dt>Teléfono</dt>
+                        <dd><a th:href="${'tel:' + #strings.replace(attendance.centerPhone(), ' ', '')}"
+                               th:text="${attendance.centerPhone()}">+34 612 345 678</a></dd>
+                    </th:block>
+                </dl>
+
+                <!--/* Por contestar: primero el botón que eligió en el correo */-->
+                <div class="approval-actions attendance-actions" th:if="${state == 'OPEN' and !wantsToCancel}">
+                    <form th:action="@{/cita/{token}/confirmar(token=${token})}" method="post">
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            <i class="lucide-calendar-check" aria-hidden="true"></i> Confirmo que voy
+                        </button>
+                    </form>
+                    <form th:action="@{/cita/{token}/anular(token=${token})}" method="post"
+                          data-confirm="El hueco quedará libre para otra persona y avisaremos al centro."
+                          data-confirm-title="¿Anular tu cita?" data-confirm-button="Anular cita">
+                        <button type="submit" class="btn btn-secondary btn-lg">
+                            <i class="lucide-calendar-x" aria-hidden="true"></i> No puedo ir
+                        </button>
+                    </form>
+                </div>
+
+                <div class="approval-actions attendance-actions" th:if="${state == 'OPEN' and wantsToCancel}">
+                    <form th:action="@{/cita/{token}/anular(token=${token})}" method="post">
+                        <button type="submit" class="btn btn-danger btn-lg">
+                            <i class="lucide-calendar-x" aria-hidden="true"></i> Anular mi cita
+                        </button>
+                    </form>
+                    <form th:action="@{/cita/{token}/confirmar(token=${token})}" method="post">
+                        <button type="submit" class="btn btn-secondary btn-lg">
+                            <i class="lucide-calendar-check" aria-hidden="true"></i> Sí que voy
+                        </button>
+                    </form>
+                </div>
+
+                <div class="approval-actions attendance-actions" th:if="${state == 'CONFIRMED'}">
+                    <form th:action="@{/cita/{token}/anular(token=${token})}" method="post"
+                          data-confirm="El hueco quedará libre para otra persona y avisaremos al centro."
+                          data-confirm-title="¿Anular tu cita?" data-confirm-button="Anular cita">
+                        <button type="submit" class="btn btn-secondary btn-lg">
+                            <i class="lucide-calendar-x" aria-hidden="true"></i> No puedo ir
+                        </button>
+                    </form>
+                </div>
+
+                <p class="attendance-account" th:if="${attendance.hasAccount()}">
+                    <a th:href="@{/client/appointments}">Ver todas mis citas</a>
+                </p>
+            </div>
+        </section>
+    </main>
+
+    <div th:replace="~{fragments/footer :: footer('© 2026 Cuquora. Software de gestión para centros de estética, salones y spas.')}"></div>
+</body>
+</html>

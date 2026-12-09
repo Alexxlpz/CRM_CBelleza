@@ -122,8 +122,8 @@
                     <div><b>≈140</b><span>rutas HTTP</span></div>
                     <div><b>50</b><span>servicios</span></div>
                     <div><b>28</b><span>entidades JPA</span></div>
-                    <div><b>36</b><span>migraciones (V1–V36)</span></div>
-                    <div><b>482</b><span>tests (+9 en la API)</span></div>
+                    <div><b>38</b><span>migraciones (V1–V38)</span></div>
+                    <div><b>589</b><span>tests (+12 en la API)</span></div>
                 </div>
             </section>
 
@@ -689,7 +689,7 @@
                             <tr><td><code>centers</code></td><td><code>slug</code> único y fijo (enlace corto <code>/c/{slug}</code>; no cambia al renombrar), <code>published</code> (oculto = fuera del buscador, 404 y sin reservas), <code>approval_token_hash</code> + <code>approval_requested_at</code> (caduca a los 30 días), <code>photo_updated_at</code> (versiona la URL de la foto), <code>instagram</code>/<code>tiktok</code>/<code>facebook</code>/<code>website</code>, <code>dpa_version</code> + <code>dpa_accepted_at</code> + <code>dpa_accepted_by</code> (contrato de encargo aceptado, sin clave ajena para que quede aunque se borre la cuenta).</td></tr>
                             <tr><td><code>users</code></td><td><code>hasAccount()</code> = tiene contraseña o Google. Sin cuenta: clientes dados de alta a mano y trabajadores invitados. <code>deleted_at</code>: cuenta vaciada por RGPD (sin nombre, correo ni acceso; sus citas pasadas siguen contando). Correos internos <code>cliente_…@cbelleza.local</code> para clientes sin correo.</td></tr>
                             <tr><td><code>treatments</code></td><td><code>treatment_type</code>, <code>price</code>, <code>duration_minutes</code>, <code>offer_price</code> + <code>offer_ends_on</code>, <code>hidden</code> (fuera de la carta sin borrar). Sin filas en <code>treatment_workers</code> = lo hace todo el equipo.</td></tr>
-                            <tr><td><code>appointments</code></td><td><code>status</code> (ver ciclo de vida), <code>price</code> y <code>duration_minutes</code> copiados al pedirla, <code>previous_date_time</code>, <code>proposal_expires_at</code>, <code>reminder_sent_at</code>, <code>treatment_summary</code> + <code>treatment_alert</code>, <code>google_event_id</code>/<code>google_event_owner_id</code> y <code>client_google_event_id</code>.</td></tr>
+                            <tr><td><code>appointments</code></td><td><code>status</code> (ver ciclo de vida), <code>price</code> y <code>duration_minutes</code> copiados al pedirla, <code>previous_date_time</code>, <code>proposal_expires_at</code>, <code>reminder_sent_at</code>, <code>attendance_token_hash</code>/<code>attendance_confirmed_at</code> (V38: enlace «Confirmo / No puedo ir» del recordatorio, solo su huella, y cuándo confirmó), <code>treatment_summary</code> + <code>treatment_alert</code>, <code>google_event_id</code>/<code>google_event_owner_id</code> y <code>client_google_event_id</code>.</td></tr>
                             <tr><td><code>agenda_blocks</code></td><td>Vacaciones o descansos de un profesional; <code>worker_id</code> nulo = todo el centro cerrado.</td></tr>
                             <tr><td><code>inventories</code></td><td>Único por (centro, producto). <code>low_stock_alert</code> opcional; nulo = sin aviso (salvo agotado). Máximo 999 unidades y ±10 por ajuste rápido.</td></tr>
                             <tr><td><code>products</code></td><td><code>center_id</code> nulo = catálogo general. <code>barcode</code> (EAN/UPC), <code>photo_source</code> (nula = la subió el centro; <code>OPEN_BEAUTY_FACTS</code> = crédito CC BY-SA).</td></tr>
@@ -1498,7 +1498,7 @@
 
                 <figure class="diagram">
                     <div class="diagram-scroll">
-                        <svg class="dg" viewBox="0 0 1100 250" role="img" aria-label="Las 37 migraciones agrupadas por etapa">
+                        <svg class="dg" viewBox="0 0 1100 266" role="img" aria-label="Las 38 migraciones agrupadas por etapa">
                             <line x1="30" y1="60" x2="1070" y2="60" class="ar" marker-end="url(#dga)"/>
                             <circle cx="110" cy="60" r="8" class="bx b-client"/>
                             <circle cx="290" cy="60" r="8" class="bx b-worker"/>
@@ -1511,22 +1511,22 @@
                             <text x="470" y="40" text-anchor="middle" class="tt">V11–V18</text>
                             <text x="650" y="40" text-anchor="middle" class="tt">V19–V25</text>
                             <text x="830" y="40" text-anchor="middle" class="tt">V26–V30</text>
-                            <text x="1000" y="40" text-anchor="middle" class="tt">V31–V37</text>
-                            <rect x="30" y="85" width="160" height="150" rx="10" class="bx b-client"/>
+                            <text x="1000" y="40" text-anchor="middle" class="tt">V31–V38</text>
+                            <rect x="30" y="85" width="160" height="166" rx="10" class="bx b-client"/>
                             <text x="110" y="108" text-anchor="middle" class="lb">La base</text>
                             <text x="42" y="132" class="lbs">esquema inicial</text>
                             <text x="42" y="150" class="lbs">sin invitados</text>
                             <text x="42" y="168" class="lbs">usuarios Google</text>
                             <text x="42" y="186" class="lbs">sesiones recordadas</text>
                             <text x="42" y="204" class="lbs">Google Calendar</text>
-                            <rect x="210" y="85" width="160" height="150" rx="10" class="bx b-worker"/>
+                            <rect x="210" y="85" width="160" height="166" rx="10" class="bx b-worker"/>
                             <text x="290" y="108" text-anchor="middle" class="lb">Agenda y negocio</text>
                             <text x="222" y="132" class="lbs">zona horaria</text>
                             <text x="222" y="150" class="lbs">agenda flexible</text>
                             <text x="222" y="168" class="lbs">resumen tratamiento</text>
                             <text x="222" y="186" class="lbs">ventas de productos</text>
                             <text x="222" y="204" class="lbs">fidelización</text>
-                            <rect x="390" y="85" width="160" height="150" rx="10" class="bx b-owner"/>
+                            <rect x="390" y="85" width="160" height="166" rx="10" class="bx b-owner"/>
                             <text x="470" y="108" text-anchor="middle" class="lb">Centros completos</text>
                             <text x="402" y="128" class="lbs">alta de centros · foto</text>
                             <text x="402" y="146" class="lbs">Calendar del cliente</text>
@@ -1534,7 +1534,7 @@
                             <text x="402" y="182" class="lbs">ofertas · auto-aceptar</text>
                             <text x="402" y="200" class="lbs">horario y dueño</text>
                             <text x="402" y="218" class="lbs">no presentado</text>
-                            <rect x="570" y="85" width="160" height="150" rx="10" class="bx b-ok"/>
+                            <rect x="570" y="85" width="160" height="166" rx="10" class="bx b-ok"/>
                             <text x="650" y="108" text-anchor="middle" class="lb">Clientes y equipo</text>
                             <text x="582" y="128" class="lbs">profesional al reservar</text>
                             <text x="582" y="146" class="lbs">reseñas verificadas</text>
@@ -1542,7 +1542,7 @@
                             <text x="582" y="182" class="lbs">avisos descartados</text>
                             <text x="582" y="200" class="lbs">aviso «valorar» (×2)</text>
                             <text x="582" y="218" class="lbs">foto del profesional</text>
-                            <rect x="750" y="85" width="160" height="150" rx="10" class="bx b-admin"/>
+                            <rect x="750" y="85" width="160" height="166" rx="10" class="bx b-admin"/>
                             <text x="830" y="108" text-anchor="middle" class="lb">Seguridad y RGPD</text>
                             <text x="762" y="132" class="lbs">slug, productos propios,</text>
                             <text x="762" y="150" class="lbs">correo verificado</text>
@@ -1550,7 +1550,7 @@
                             <text x="762" y="186" class="lbs">recuperar contraseña</text>
                             <text x="762" y="204" class="lbs">fotos/vídeos de cita</text>
                             <text x="762" y="222" class="lbs">borrar cuenta</text>
-                            <rect x="930" y="85" width="150" height="150" rx="10" class="bx b-info"/>
+                            <rect x="930" y="85" width="150" height="166" rx="10" class="bx b-info"/>
                             <text x="1005" y="108" text-anchor="middle" class="lb">Inventario y carta</text>
                             <text x="942" y="128" class="lbs">fotos y códigos</text>
                             <text x="942" y="144" class="lbs">crédito de fotos</text>
@@ -1559,10 +1559,11 @@
                             <text x="942" y="192" class="lbs">editar carta/stock</text>
                             <text x="942" y="208" class="lbs">redes · consentimiento</text>
                             <text x="942" y="224" class="lbs">reseñas denunciadas</text>
+                            <text x="942" y="240" class="lbs">confirmar asistencia</text>
                         </svg>
                     </div>
                     <p class="swipe-hint">Desliza el dibujo hacia los lados para verlo entero →</p>
-                    <figcaption>Ficheros SQL en <code>src/main/resources/db/migration/</code>; la <code>V27</code> está en Java (<code>src/main/java/db/migration/</code>) porque reutiliza las reglas de <code>PhoneNumbers</code>. <strong>La siguiente libre es <code>V38</code>.</strong> La API de productos tiene sus propias migraciones (V1-V3) en su esquema.</figcaption>
+                    <figcaption>Ficheros SQL en <code>src/main/resources/db/migration/</code>; la <code>V27</code> está en Java (<code>src/main/java/db/migration/</code>) porque reutiliza las reglas de <code>PhoneNumbers</code>. <strong>La siguiente libre es <code>V39</code>.</strong> La API de productos tiene sus propias migraciones (V1-V3) en su esquema.</figcaption>
                 </figure>
 
                 <ul class="tasks">

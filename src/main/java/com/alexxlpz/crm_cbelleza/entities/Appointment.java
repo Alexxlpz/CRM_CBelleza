@@ -107,6 +107,18 @@ public class Appointment {
     @Column(name = "reminder_sent_at")
     private LocalDateTime reminderSentAt;
 
+    /**
+     * Huella del enlace «Confirmo / No puedo ir» del último recordatorio que salió (el enlace solo va en el correo). Se
+     * apunta cuando el correo ha salido y la cambia el recordatorio siguiente; mover la cita no la borra: la página
+     * enseña siempre la hora de ahora.
+     */
+    @Column(name = "attendance_token_hash", length = 64)
+    private String attendanceTokenHash;
+
+    /** Cuándo confirmó la clienta que viene, desde el recordatorio; nulo si no ha contestado. */
+    @Column(name = "attendance_confirmed_at")
+    private LocalDateTime attendanceConfirmedAt;
+
     /** Cuándo se enseñó al cliente el aviso para valorar la cita (sale una sola vez); nulo si aún no. */
     @Column(name = "review_prompted_at")
     private LocalDateTime reviewPromptedAt;
@@ -167,6 +179,30 @@ public class Appointment {
     public void recordChange(AppointmentChange change, LocalDateTime at) {
         this.lastChange = change;
         this.lastChangeAt = at;
+    }
+
+    /**
+     * La cita cambia de hora: el recordatorio y la respuesta eran de la hora de antes, así que la hora nueva tendrá su
+     * recordatorio. El enlace del correo ya enviado sigue valiendo: lleva a la página con la hora nueva (y la de antes),
+     * donde puede confirmar o anular; no se queda en un «enlace no válido» sin explicación.
+     */
+    public void forgetReminder() {
+        this.reminderSentAt = null;
+        this.attendanceConfirmedAt = null;
+    }
+
+    /** Ha confirmado desde el recordatorio que viene y la cita sigue confirmada ({@code now}: hora del centro). */
+    public boolean isAttendanceConfirmed(LocalDateTime now) {
+        return attendanceConfirmedAt != null && statusAt(now) == AppointmentStatus.CONFIRMED;
+    }
+
+    /**
+     * Le ha llegado el recordatorio de esta hora con «Confirmo / No puedo ir» y aún no ha contestado; la cita está por
+     * venir ({@code now}: hora del centro). Tras mover la cita no, hasta que salga el recordatorio de la hora nueva.
+     */
+    public boolean isAttendanceAwaited(LocalDateTime now) {
+        return attendanceConfirmedAt == null && attendanceTokenHash != null && reminderSentAt != null
+                && statusAt(now) == AppointmentStatus.CONFIRMED && dateTime != null && dateTime.isAfter(now);
     }
 
     /** Aún no ha empezado (hora local del centro): el cliente todavía puede anularla. */

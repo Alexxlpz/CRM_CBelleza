@@ -47,7 +47,8 @@ import java.util.UUID;
  *     ({@link LoginAttemptService}).</li>
  *     <li>Acceso con Google (OpenID Connect) si están configurados GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET.</li>
  *     <li>/client/** solo para clientes y /worker/** solo para trabajadores con centro asignado.</li>
- *     <li>Protección CSRF activa en todos los formularios y peticiones fetch.</li>
+ *     <li>Protección CSRF activa en todos los formularios y peticiones fetch, salvo «Confirmo» y «No puedo ir» del
+ *     recordatorio ({@code /cita/{token}/…}): su enlace secreto ya hace ese papel.</li>
  * </ul>
  */
 @Configuration
@@ -63,6 +64,8 @@ public class SecurityConfig {
             "/invitation/*", "/invitation/*/renew", "/invitation/*/join",
             // «¿Olvidaste tu contraseña?» (PasswordResetController)
             "/forgot-password", "/reset-password/*",
+            // «Confirmo» y «No puedo ir» del recordatorio de cita (AttendanceController): el secreto va en la ruta
+            "/cita/*", "/cita/*/confirmar", "/cita/*/anular",
             // Fotos de presentación de los centros (las de un centro sin publicar solo las sirve a su equipo)
             "/centers/*/photo", "/team/*/photo",
             // Ficha pública de cada centro y sus opiniones, el enlace para Instagram y Google Maps (CenterLinkController)
@@ -178,6 +181,11 @@ public class SecurityConfig {
 
         // para que si entras donde no te corresponde te avise con un mensaje y te envie a tu pagina
         http.exceptionHandling(ex -> ex.accessDeniedHandler(accessDeniedHandler));
+
+        // «Confirmo» y «No puedo ir» del recordatorio: otra web no puede enviarlos por la clienta porque no conoce el
+        // enlace secreto, que es lo que protege la clave CSRF. Sin ella, la página abierta más de una hora (la sesión
+        // anónima dura 60 min) no responde «Tu sesión había caducado» a quien nunca ha iniciado sesión.
+        http.csrf(csrf -> csrf.ignoringRequestMatchers("/cita/*/confirmar", "/cita/*/anular"));
 
         // Tras iniciar sesión se vuelve a la página protegida que se pidió (p. ej. el centro elegido),
         // sin añadir el parámetro "?continue" a la URL.

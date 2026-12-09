@@ -1,7 +1,9 @@
 <div xmlns:th="http://www.thymeleaf.org">
     <!--/*
         Barra de navegación común.
-        - brand(showSession): páginas públicas (muestra Login/Registro si no hay sesión).
+        - brand(showSession): páginas públicas (muestra Login/Registro si no hay sesión). Un trabajador
+          con centro ve aquí también la barra de su panel: al leer el contrato o los términos no pierde
+          la agenda ni la campana.
         - worker(notifications): panel del trabajador. Arriba lleva los apartados del panel
           (Agenda, Clientes, Tratamientos, Inventario) en vez de los enlaces de la web pública.
         Todas comparten los mismos fragmentos internos (enlaces, acciones de sesión y drawer móvil).
@@ -9,17 +11,22 @@
 
     <!-- ===== Navbar pública ===== -->
     <th:block th:fragment="brand(showSession)">
-        <nav class="navbar" aria-label="Navegación principal">
-            <div class="nav-left-group">
-                <th:block th:replace="~{fragments/navbar :: logo}"></th:block>
-                <th:block th:replace="~{fragments/navbar :: menuLinks}"></th:block>
-            </div>
-            <div class="nav-right-group">
-                <th:block th:replace="~{fragments/navbar :: sessionActions(${sessionRole}, ${showSession}, ${notifications})}"></th:block>
-                <th:block th:replace="~{fragments/navbar :: hamburger}"></th:block>
-            </div>
-        </nav>
-        <th:block th:replace="~{fragments/navbar :: mobileDrawer(${showSession}, ${sessionRole}, false)}"></th:block>
+        <th:block th:if="${sessionRole == 'WORKER' and sessionCenterId != null}">
+            <th:block th:replace="~{fragments/navbar :: worker(${notifications})}"></th:block>
+        </th:block>
+        <th:block th:unless="${sessionRole == 'WORKER' and sessionCenterId != null}">
+            <nav class="navbar" aria-label="Navegación principal">
+                <div class="nav-left-group">
+                    <th:block th:replace="~{fragments/navbar :: logo}"></th:block>
+                    <th:block th:replace="~{fragments/navbar :: menuLinks}"></th:block>
+                </div>
+                <div class="nav-right-group">
+                    <th:block th:replace="~{fragments/navbar :: sessionActions(${sessionRole}, ${showSession}, ${notifications})}"></th:block>
+                    <th:block th:replace="~{fragments/navbar :: hamburger}"></th:block>
+                </div>
+            </nav>
+            <th:block th:replace="~{fragments/navbar :: mobileDrawer(${showSession}, ${sessionRole}, false)}"></th:block>
+        </th:block>
     </th:block>
 
     <!-- ===== Navbar del trabajador ===== -->

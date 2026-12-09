@@ -291,6 +291,14 @@ document.addEventListener('DOMContentLoaded', function () {
         card.className = 'agenda-item-card' + (app.status === 'PENDING' ? ' pending-card' : '')
             + (app.status === 'PROPOSED' ? ' proposed-card' : '');
 
+        // Respuesta al recordatorio de las 24 h («Confirmo» / «No puedo ir»): si no contesta, quizá convenga llamarla
+        const attendance = app.attendanceConfirmed ? `
+            <div class="agenda-item-detail agenda-attendance is-confirmed">
+                <i class="lucide-calendar-check" aria-hidden="true"></i><span>Ha confirmado que viene</span>
+            </div>` : app.attendanceAwaited ? `
+            <div class="agenda-item-detail agenda-attendance">
+                <i class="lucide-mail-question" aria-hidden="true"></i><span>Recordatorio enviado: aún no ha contestado</span>
+            </div>` : '';
         const newClient = app.isNewClient
             ? '<span class="badge-new-client"><i class="lucide-sparkles" aria-hidden="true"></i> Nuevo Cliente</span>' : '';
         const clientCardLink = (app.status === 'CONFIRMED' || app.status === 'COMPLETED' || app.status === 'NO_SHOW') && client.id && !client.deleted ? `
@@ -414,6 +422,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 <i class="lucide-phone" aria-hidden="true"></i>
                 <span class="agenda-phone-links"><span>Teléfono: ${Cuquora.telLink(client.phone || app.guestPhone)}</span>${Cuquora.whatsAppLink(app.whatsAppUrl, client.name || app.guestName)}</span>
             </div>
+            ${attendance}
             <div class="agenda-item-detail">
                 <i class="lucide-sparkles" aria-hidden="true"></i>
                 <span>Profesional: ${esc(app.worker ? app.worker.name : 'Pendiente de asignación')}</span>
@@ -916,15 +925,19 @@ document.addEventListener('DOMContentLoaded', function () {
         const flag = app.status === 'PENDING' ? '<span class="week-event-flag">Solicitud</span>'
             : app.status === 'PROPOSED' ? '<span class="week-event-flag">Propuesta enviada</span>'
             : app.status === 'NO_SHOW' ? '<span class="week-event-flag">No se presentó</span>' : '';
+        const confirmed = app.attendanceConfirmed
+            ? ' <i class="lucide-calendar-check week-event-confirmed" aria-hidden="true"></i>' : '';
         button.innerHTML = `
-            <span class="week-event-time">${clock(start)} – ${clock(start + durationOf(app))}</span>
+            <span class="week-event-time">${clock(start)} – ${clock(start + durationOf(app))}${confirmed}</span>
             <span class="week-event-title">${esc(app.treatment?.name)}</span>
             <span class="week-event-client">${esc(client)}${app.worker && WORKERS.length > 1 ? ` · ${esc(app.worker.name)}` : ''}</span>
             ${flag}`;
         button.setAttribute('aria-label',
-            `${clock(start)}, ${app.treatment?.name || 'Cita'}, ${client}, ${status.label}. Ver detalle`);
+            `${clock(start)}, ${app.treatment?.name || 'Cita'}, ${client}, ${status.label}`
+            + `${app.attendanceConfirmed ? ', ha confirmado que viene' : ''}. Ver detalle`);
         // En la rejilla el texto puede no caber: el texto completo sale al pasar el ratón
-        button.title = `${clock(start)} – ${clock(start + durationOf(app))} · ${app.treatment?.name || 'Cita'} · ${client} (${status.label})`;
+        button.title = `${clock(start)} – ${clock(start + durationOf(app))} · ${app.treatment?.name || 'Cita'} · ${client} (${status.label})`
+            + (app.attendanceConfirmed ? ' · Ha confirmado que viene' : '');
         button.addEventListener('click', () => {
             if (button.dataset.dragged === 'true') {
                 delete button.dataset.dragged;

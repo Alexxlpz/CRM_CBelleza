@@ -123,7 +123,9 @@ public class DashboardService {
                     state,
                     phoneOf(a),
                     client != null ? allergies.get(client.getId()) : null,
-                    WhatsAppLinks.forAppointment(a, now));
+                    WhatsAppLinks.forAppointment(a, now),
+                    a.isAttendanceConfirmed(now),
+                    a.isAttendanceAwaited(now));
         }).toList();
     }
 
@@ -216,11 +218,16 @@ public class DashboardService {
     /** En qué momento del día está una cita respecto a «ahora». */
     public enum TimeState { PAST, NOW, NEXT, LATER }
 
-    /** Una línea de «Hoy»: lo que la trabajadora necesita ver de un vistazo ({@code whatsAppUrl}: nulo sin teléfono válido). */
+    /**
+     * Una línea de «Hoy»: lo que la trabajadora necesita ver de un vistazo ({@code whatsAppUrl}: nulo sin teléfono válido).
+     * {@code attendanceConfirmed}: ha pulsado «Confirmo» en el recordatorio; {@code attendanceAwaited}: le llegó y aún no
+     * ha contestado.
+     */
     public record TodayAppointment(Long id, LocalDateTime start, LocalDateTime end, Long clientId, String clientName,
                                    boolean clientHasCard, String treatmentName, Long workerId, String workerName,
                                    AppointmentStatus status, int clientNoShows, TimeState timeState,
-                                   String clientPhone, String clientAllergies, String whatsAppUrl) {
+                                   String clientPhone, String clientAllergies, String whatsAppUrl,
+                                   boolean attendanceConfirmed, boolean attendanceAwaited) {
 
         public boolean isPast() {
             return timeState == TimeState.PAST;

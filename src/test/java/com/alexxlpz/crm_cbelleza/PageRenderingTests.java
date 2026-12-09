@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.Clock;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -115,6 +116,19 @@ class PageRenderingTests {
         mvc.perform(get(path))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("admin@cuquora.test")));
+    }
+
+    /** Al leer el contrato o los términos desde su panel, el trabajador sigue con la barra de Agenda, Clientes… */
+    @ParameterizedTest
+    @ValueSource(strings = {"/encargo", "/terms", "/privacy", "/cookies", "/contact"})
+    void publicPagesKeepWorkerNavbar(String path) throws Exception {
+        mvc.perform(get(path).with(TestUsers.as(users, TestUsers.WORKER_CENTER_1)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/worker/calendar\" class=\"nav-menu-link\"")))
+                .andExpect(content().string(not(containsString("href=\"/register-center\" class=\"nav-menu-link\""))));
+        mvc.perform(get(path))
+                .andExpect(content().string(containsString("href=\"/register-center\" class=\"nav-menu-link\"")))
+                .andExpect(content().string(not(containsString("href=\"/worker/calendar\" class=\"nav-menu-link\""))));
     }
 
     @Test

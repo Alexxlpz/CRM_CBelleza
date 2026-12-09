@@ -51,6 +51,10 @@ public class AppointmentCalendarDTO {
      * la agenda dice tras cada cambio si se ha enterado o si hay que avisarle por WhatsApp.
      */
     private boolean clientGetsEmail;
+    /** Ha pulsado «Confirmo» en el recordatorio de las 24 h. */
+    private boolean attendanceConfirmed;
+    /** Le ha llegado el recordatorio con «Confirmo» y «No puedo ir» y aún no ha contestado (cita por venir). */
+    private boolean attendanceAwaited;
 
     @Data
     @NoArgsConstructor

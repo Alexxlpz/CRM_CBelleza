@@ -24,6 +24,7 @@ import com.alexxlpz.crm_cbelleza.repositories.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.Serial;
@@ -235,9 +236,39 @@ public class BookingService {
     @Transactional
     public void cancelByClient(Long clientId, Long appointmentId) {
         Center center = lockCenterOfClientAppointment(clientId, appointmentId);
-        Appointment appointment = findForClient(clientId, appointmentId);
+        cancelForClient(findForClient(clientId, appointmentId), center);
+    }
+
+    /**
+     * «No puedo ir» del recordatorio: lo mismo que anular desde «Mis citas», sin iniciar sesión (el enlace secreto del
+     * correo dice de qué cita se trata). El centro recibe el aviso de siempre y el hueco queda libre.
+     */
+    @Transactional
+    public void cancelFromReminder(String token) {
+        Appointment appointment = lockByAttendanceToken(token);
+        cancelForClient(appointment, appointment.getCenter());
+    }
+
+    /**
+     * La cita del enlace «Confirmo / No puedo ir» con su centro bloqueado, como en todo cambio de cita: así no se cruza
+     * con un cambio de hora o una anulación. Solo dentro de la transacción del llamante, que es la que guarda el bloqueo.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Appointment lockByAttendanceToken(String token) {
+        String hash = SecureTokens.hash(token);
+        Long centerId = appointmentRepository.findCenterIdByAttendanceTokenHash(hash)
+                .orElseThrow(BookingService::invalidAttendanceLink);
+        lockCenter(centerId);
+        return appointmentRepository.findByAttendanceTokenHash(hash).orElseThrow(BookingService::invalidAttendanceLink);
+    }
+
+    private static ResourceNotFoundException invalidAttendanceLink() {
+        return new ResourceNotFoundException("Este enlace no es válido.");
+    }
+
+    private void cancelForClient(Appointment appointment, Center center) {
         LocalDateTime now = CenterClock.now(clock, center);
-        AppointmentStatus status = appointment.getStatus();
+        AppointmentStatus status = appointment.statusAt(now);
         if (!(status.isOpen() || status == AppointmentStatus.CONFIRMED) || !appointment.getDateTime().isAfter(now)) {
             throw new BusinessRuleException("Esta cita ya no se puede anular.");
         }
@@ -288,7 +319,7 @@ public class BookingService {
         if (timeChanged) {
             appointment.setPreviousDateTime(appointment.getDateTime());
             appointment.setDateTime(start);
-            appointment.setReminderSentAt(null);
+            appointment.forgetReminder();
         }
         appointment.setWorker(worker);
         appointment.recordChange(AppointmentChange.RESCHEDULED_BY_CLIENT, LocalDateTime.now(clock));
@@ -557,7 +588,7 @@ public class BookingService {
         if (timeChanged) {
             appointment.setPreviousDateTime(appointment.getDateTime());
             appointment.setDateTime(start);
-            appointment.setReminderSentAt(null);
+            appointment.forgetReminder();
         }
         appointment.setWorker(worker);
         appointment.recordChange(AppointmentChange.RESCHEDULED, LocalDateTime.now(clock));

@@ -119,24 +119,13 @@
                         </form>
                     </details>
 
-                    <!--/* Denunciar: insultos, datos de otras personas o algo que no pasó. Administración decide (AdminReviewController) */-->
-                    <details class="review-reply-editor" th:if="${!review.hidden and !review.reportPending}">
-                        <summary class="btn btn-secondary btn-sm">
-                            <i class="lucide-flag" aria-hidden="true"></i> Denunciar
-                        </summary>
-                        <form class="review-reply-form" method="post" th:action="@{/worker/reviews/{id}/report(id=${review.id})}">
-                            <input type="hidden" name="filtro" th:if="${onlyUnanswered}" value="sin-responder">
-                            <input type="hidden" name="pagina" th:if="${reviewPage.page > 1}" th:value="${reviewPage.page}">
-                            <label class="form-label" th:for="'report' + ${review.id}">Qué tiene de malo esta reseña</label>
-                            <textarea class="form-control" name="reason" rows="2" minlength="10" required
-                                      th:maxlength="${reportReasonMax}" th:id="'report' + ${review.id}"
-                                      placeholder="Ej. Dice el nombre completo y el teléfono de otra clienta."></textarea>
-                            <span class="form-hint">La revisa el equipo de Cuquora. Si tiene insultos, datos de otras personas o cuenta algo que no pasó, la ocultamos. Mientras tanto sigue publicada.</span>
-                            <div class="review-reply-actions">
-                                <button type="submit" class="btn btn-primary btn-sm"><i class="lucide-send" aria-hidden="true"></i> Enviar denuncia</button>
-                            </div>
-                        </form>
-                    </details>
+                    <!--/* Denunciar: insultos, datos de otras personas o algo que no pasó. Administración decide (AdminReviewController).
+                           Un solo modal para toda la página (abajo); review-report.js lo rellena con esta reseña */-->
+                    <button type="button" class="btn btn-secondary btn-sm" data-report-review
+                            th:if="${!review.hidden and !review.reportPending}"
+                            th:attr="data-id=${review.id},data-author=${review.authorName},data-rating=${review.rating},data-comment=${review.comment}">
+                        <i class="lucide-flag" aria-hidden="true"></i> Denunciar
+                    </button>
                     </div>
                 </section>
             </div>
@@ -145,6 +134,35 @@
         </th:block>
     </main>
 
+    <div class="ui-modal-overlay" id="reportReviewModal" hidden th:if="${isCenterOwner}">
+        <div class="ui-modal ui-modal--form" role="dialog" aria-modal="true" aria-labelledby="reportReviewTitle">
+            <button type="button" class="ui-modal-close" data-modal-close aria-label="Cerrar"><i class="lucide-x" aria-hidden="true"></i></button>
+            <h2 class="ui-modal-title" id="reportReviewTitle"><i class="lucide-flag" aria-hidden="true"></i> Denunciar reseña</h2>
+            <blockquote class="report-review-quote">
+                <p class="report-review-who">
+                    <strong id="reportReviewAuthor">Sofía M.</strong>
+                    <span class="stars" id="reportReviewStars" aria-hidden="true"><span class="stars-fill"></span></span>
+                    <span class="visually-hidden" id="reportReviewRating">2 de 5 estrellas</span>
+                </p>
+                <p class="report-review-comment" id="reportReviewComment">Me hicieron esperar media hora.</p>
+            </blockquote>
+            <form id="reportReviewForm" class="report-review-form" method="post" th:action="@{/worker/reviews/0/report}">
+                <input type="hidden" name="filtro" th:if="${onlyUnanswered}" value="sin-responder">
+                <input type="hidden" name="pagina" th:if="${reviewPage.page > 1}" th:value="${reviewPage.page}">
+                <label class="form-label" for="reportReviewReason">Qué tiene de malo esta reseña</label>
+                <textarea class="form-control" name="reason" id="reportReviewReason" rows="3" minlength="10" required
+                          th:maxlength="${reportReasonMax}"
+                          placeholder="Ej. Dice el nombre completo y el teléfono de otra clienta."></textarea>
+                <span class="form-hint">La revisa el equipo de Cuquora. Si tiene insultos, datos de otras personas o cuenta algo que no pasó, la ocultamos. Mientras tanto sigue publicada.</span>
+                <div class="ui-modal-actions">
+                    <button type="button" class="btn btn-secondary" data-modal-close tabindex="-1">Cancelar</button>
+                    <button type="submit" class="btn btn-primary"><i class="lucide-send" aria-hidden="true"></i> Enviar denuncia</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div th:replace="~{fragments/footer :: footer('© 2026 Cuquora CRM. Panel de gestión de centros.')}"></div>
+    <script th:src="@{/js/pages/review-report.js}" defer th:if="${isCenterOwner}"></script>
 </body>
 </html>

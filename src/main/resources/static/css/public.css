@@ -256,6 +256,36 @@
     font-weight: 700;
 }
 
+/* «Ver todas mis citas» bajo los botones de /cita/{token} (attendance.html) */
+.attendance-account {
+    margin: 22px 0 0;
+    font-size: 14px;
+}
+
+.attendance-account a {
+    color: var(--primary-text);
+    font-weight: 700;
+}
+
+/* La cita ha cambiado de hora desde el recordatorio: la de antes, debajo y en gris */
+.attendance-before {
+    color: var(--text-muted);
+    font-size: 14px;
+}
+
+/* En el móvil, los botones a todo el ancho: se pulsan con el pulgar desde el correo */
+@media (max-width: 600px) {
+    .attendance-actions > form,
+    .attendance-actions > .btn {
+        flex: 1 1 100%;
+    }
+
+    .attendance-actions .btn {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
 /* Rechazar justo a la izquierda de publicar */
 .approval-actions {
     display: flex;

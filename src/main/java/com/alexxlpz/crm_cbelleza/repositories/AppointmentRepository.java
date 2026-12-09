@@ -126,19 +126,35 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
                                                                              LocalDateTime from, LocalDateTime to);
 
     /**
-     * Apunta el recordatorio como enviado, en su propia transacción y solo si nadie lo ha hecho antes.
-     * Devuelve 1 si lo ha apuntado esta llamada y 0 si ya lo estaba.
+     * Apunta el recordatorio como enviado, en su propia transacción y solo si nadie lo ha hecho antes y la cita sigue
+     * confirmada a la hora {@code dateTime} con la que se cargó: si el centro la ha movido o anulado entretanto, no sale
+     * un recordatorio de la hora de antes. Devuelve 1 si lo ha apuntado esta llamada y 0 si no.
      */
     @Transactional
     @Modifying
-    @Query("update Appointment a set a.reminderSentAt = :sentAt where a.id = :id and a.reminderSentAt is null")
-    int markReminderSent(@Param("id") Long id, @Param("sentAt") LocalDateTime sentAt);
+    @Query("update Appointment a set a.reminderSentAt = :sentAt where a.id = :id and a.reminderSentAt is null"
+            + " and a.status = :status and a.dateTime = :dateTime")
+    int markReminderSent(@Param("id") Long id, @Param("sentAt") LocalDateTime sentAt,
+                         @Param("status") AppointmentStatus status, @Param("dateTime") LocalDateTime dateTime);
 
     /** Deshace {@link #markReminderSent}: el correo no salió y el programador lo volverá a intentar. */
     @Transactional
     @Modifying
     @Query("update Appointment a set a.reminderSentAt = null where a.id = :id")
     int clearReminderSent(@Param("id") Long id);
+
+    /** El recordatorio con «Confirmo / No puedo ir» ha salido: su enlace sustituye al del recordatorio anterior. */
+    @Transactional
+    @Modifying
+    @Query("update Appointment a set a.attendanceTokenHash = :hash where a.id = :id")
+    int setAttendanceToken(@Param("id") Long id, @Param("hash") String hash);
+
+    @Query("select a.center.id from Appointment a where a.attendanceTokenHash = :hash")
+    Optional<Long> findCenterIdByAttendanceTokenHash(@Param("hash") String attendanceTokenHash);
+
+    /** La cita del enlace «Confirmo / No puedo ir» (se busca por la huella; el enlace nunca se guarda). */
+    @EntityGraph(attributePaths = {"treatment", "center", "worker", "client"})
+    Optional<Appointment> findByAttendanceTokenHash(String attendanceTokenHash);
 
     /** Carga todo lo que se escribe en el evento de Google Calendar. */
     @EntityGraph(attributePaths = {"treatment", "client", "worker", "center"})

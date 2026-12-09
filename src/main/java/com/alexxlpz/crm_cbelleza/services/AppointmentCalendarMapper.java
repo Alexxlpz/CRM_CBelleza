@@ -66,6 +66,8 @@ public class AppointmentCalendarMapper {
                 // Las mismas condiciones con las que AppointmentMailService escribe a la clienta
                 .clientGetsEmail(app.getClient() != null && !app.getClient().isDeleted() && app.getClient().hasRealEmail()
                         && app.getCenter() != null && app.getCenter().isPublished())
+                .attendanceConfirmed(app.isAttendanceConfirmed(now))
+                .attendanceAwaited(app.isAttendanceAwaited(now))
                 .build();
     }
 

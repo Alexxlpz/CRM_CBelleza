@@ -805,6 +805,38 @@
     display: none;
 }
 
+/* Modal «Denunciar reseña»: la reseña citada, para saber cuál se denuncia sin cerrar el modal */
+.report-review-quote {
+    margin: 0 0 18px;
+    padding: 12px 14px;
+    border-left: 3px solid var(--border-soft);
+    border-radius: var(--border-radius-sm);
+    background: var(--surface-muted);
+}
+
+.report-review-who {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+}
+
+.report-review-comment {
+    margin: 6px 0 0;
+    line-height: 1.5;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.report-review-comment.is-empty {
+    color: var(--text-muted);
+}
+
+.report-review-form .ui-modal-actions {
+    margin-top: 20px;
+}
+
 @media (max-width: 768px) {
     .reviews-section {
         margin-top: 16px;

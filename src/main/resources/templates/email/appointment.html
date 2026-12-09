@@ -3,7 +3,8 @@
        proposals (horas propuestas, opcional), note (mensaje del centro, opcional), buttonUrl/buttonLabel (opcional),
        directionsUrl («Cómo llegar» en Google Maps, opcional), calendarUrl (Google Calendar con la cita ya rellena,
        opcional: entonces el correo lleva además la cita en .ics adjunta), calendarMoved (la cita ha cambiado de hora:
-       el enlace de Google crea otro evento, así que se le pide que quite el de antes). */-->
+       el enlace de Google crea otro evento, así que se le pide que quite el de antes), confirmUrl/cancelUrl («Confirmo»
+       y «No puedo ir» del recordatorio, opcional: entonces sustituyen al botón). */-->
 <html xmlns:th="http://www.thymeleaf.org"
       th:replace="~{email/layout :: layout(${heading}, ${subtitle}, ~{::content})}">
 <body>
@@ -35,7 +36,16 @@
         Mensaje del centro: «<span th:text="${note}">Mensaje</span>»
     </p>
 
-    <p th:if="${buttonUrl != null}" style="margin:0 0 24px;">
+    <!--/* Recordatorio: «Confirmo» y «No puedo ir» llevan a /cita/{token}, que pide pulsar otra vez (AttendanceService) */-->
+    <div th:if="${confirmUrl != null}" style="margin:0 0 24px;">
+        <p style="margin:0 0 10px; font-size:14px; font-weight:700;">¿Vienes?</p>
+        <a th:href="${confirmUrl}"
+           style="display:inline-block; margin:0 8px 8px 0; padding:12px 22px; background:#8a6a45; color:#ffffff; text-decoration:none; border-radius:10px; font-weight:700; font-size:14px;">Confirmo que voy</a>
+        <a th:href="${cancelUrl}"
+           style="display:inline-block; margin:0 8px 8px 0; padding:11px 21px; border:1px solid #8a6a45; color:#84653d; text-decoration:none; border-radius:10px; font-weight:700; font-size:14px;">No puedo ir</a>
+    </div>
+
+    <p th:if="${buttonUrl != null and confirmUrl == null}" style="margin:0 0 24px;">
         <a th:href="${buttonUrl}" th:text="${buttonLabel}"
            style="display:inline-block; padding:12px 22px; background:#8a6a45; color:#ffffff; text-decoration:none; border-radius:10px; font-weight:700; font-size:14px;">Ver mis citas</a>
     </p>

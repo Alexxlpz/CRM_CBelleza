@@ -4,12 +4,13 @@ import com.alexxlpz.crm_cbelleza.booking.CenterClock;
 import com.alexxlpz.crm_cbelleza.entities.Appointment;
 import com.alexxlpz.crm_cbelleza.entities.AppointmentChange;
 import com.alexxlpz.crm_cbelleza.entities.AppointmentStatus;
-import com.alexxlpz.crm_cbelleza.entities.User;
 import com.alexxlpz.crm_cbelleza.entities.Center;
+import com.alexxlpz.crm_cbelleza.entities.User;
 import com.alexxlpz.crm_cbelleza.googlecalendar.GoogleCalendarService;
 import com.alexxlpz.crm_cbelleza.repositories.AppointmentRepository;
 import com.alexxlpz.crm_cbelleza.repositories.UserRepository;
 import com.alexxlpz.crm_cbelleza.services.CalendarInvites;
+import com.alexxlpz.crm_cbelleza.services.SecureTokens;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -194,7 +195,7 @@ public class AppointmentMailService {
                 continue;
             }
             // Se aparta antes de enviarlo (dos pasadas a la vez no lo mandan dos veces) y se devuelve si no sale
-            if (appointments.markReminderSent(app.getId(), now) == 0) {
+            if (appointments.markReminderSent(app.getId(), now, AppointmentStatus.CONFIRMED, app.getDateTime()) == 0) {
                 continue;
             }
             boolean today = app.getDateTime().toLocalDate().equals(centerNow.toLocalDate());
@@ -205,8 +206,8 @@ public class AppointmentMailService {
             boolean done = toClient(app, "Recordatorio: " + day + " a las " + time + ", " + treatment + " en " + center,
                     today ? "Hoy tienes cita" : "Mañana tienes cita",
                     "Te recordamos tu cita de " + treatment + " en " + center + " " + day + ", " + when(app.getDateTime())
-                            + ". Si no puedes venir, anúlala para que otra persona pueda aprovechar el hueco.",
-                    "Ver o anular mi cita", CalendarNote.NONE);
+                            + ". Si no puedes venir, anúlala desde este correo y el hueco quedará libre para otra persona.",
+                    "Ver o anular mi cita", CalendarNote.NONE, true);
             if (done) {
                 reminderRetries.remove(app.getId());
                 sent++;
@@ -248,6 +249,15 @@ public class AppointmentMailService {
      * centro), para que el recordatorio se vuelva a intentar; sin correo o con el centro sin publicar no hay nada que hacer.
      */
     private boolean toClient(Appointment app, String subject, String heading, String intro, String buttonLabel, CalendarNote calendarNote) {
+        return toClient(app, subject, heading, intro, buttonLabel, calendarNote, false);
+    }
+
+    /**
+     * {@code withAttendance}: el correo lleva «Confirmo» y «No puedo ir» (recordatorio). Su huella se guarda solo si el
+     * correo sale: la agenda dice «Recordatorio enviado: aún no ha contestado» únicamente de los que han llegado.
+     */
+    private boolean toClient(Appointment app, String subject, String heading, String intro, String buttonLabel,
+                             CalendarNote calendarNote, boolean withAttendance) {
         User client = app.getClient();
         if (client == null || !hasRealEmail(client.getEmail())) {
             return true;
@@ -268,8 +278,13 @@ public class AppointmentMailService {
                 ? calendarNote : CalendarNote.NONE;
         // Sin cuenta, «Ver mis citas» la llevaría a un inicio de sesión que no puede pasar
         String path = client.hasAccount() ? "/client/appointments" : null;
-        return send(client.getEmail(), replyToFor(app.getCenter()), app.getCenter().getName(),
-                subject, heading, "Hola, " + client.getName(), intro, app, path, buttonLabel, true, calendar);
+        String token = withAttendance && !siteUrl.isEmpty() ? SecureTokens.newToken() : null;
+        boolean sent = send(client.getEmail(), replyToFor(app.getCenter()), app.getCenter().getName(), subject, heading,
+                "Hola, " + client.getName(), intro, app, path, buttonLabel, true, calendar, token == null ? null : "/cita/" + token);
+        if (sent && token != null) {
+            appointments.setAttendanceToken(app.getId(), SecureTokens.hash(token));
+        }
+        return sent;
     }
 
     private void toCenter(Appointment app, String subject, String heading, String intro) {
@@ -281,7 +296,7 @@ public class AppointmentMailService {
             return;
         }
         send(to, null, null, subject, heading, app.getCenter().getName(), intro, app,
-                "/worker/calendar?date=" + app.getDateTime().toLocalDate(), "Abrir la agenda", false, CalendarNote.NONE);
+                "/worker/calendar?date=" + app.getDateTime().toLocalDate(), "Abrir la agenda", false, CalendarNote.NONE, null);
     }
 
     /** La cita está en el Google Calendar que conectó la clienta: se le añade, se mueve y se borra sola. */
@@ -300,9 +315,10 @@ public class AppointmentMailService {
         return hasRealEmail(center.getEmail()) ? center.getEmail() : null;
     }
 
-    /** true si el correo ha salido. */
+    /** true si el correo ha salido. {@code attendancePath}: «/cita/{token}» para «Confirmo» y «No puedo ir» (o nulo). */
     private boolean send(String to, String replyTo, String replyToName, String subject, String heading, String subtitle, String intro,
-                         Appointment app, String path, String buttonLabel, boolean toClient, CalendarNote calendarNote) {
+                         Appointment app, String path, String buttonLabel, boolean toClient, CalendarNote calendarNote,
+                         String attendancePath) {
         boolean calendar = calendarNote != CalendarNote.NONE;
         Map<String, Object> vars = new HashMap<>();
         vars.put("heading", heading);
@@ -314,6 +330,9 @@ public class AppointmentMailService {
                 : List.of());
         vars.put("note", app.getWorkerMessage() == null || app.getWorkerMessage().isBlank() ? null : app.getWorkerMessage());
         vars.put("buttonUrl", siteUrl.isEmpty() || path == null ? null : siteUrl + path);
+        // La página del enlace pide pulsar otra vez: los antivirus del correo abren los enlaces y no deben anular nada
+        vars.put("confirmUrl", attendancePath == null ? null : siteUrl + attendancePath + "?respuesta=voy");
+        vars.put("cancelUrl", attendancePath == null ? null : siteUrl + attendancePath + "?respuesta=no-puedo-ir");
         vars.put("buttonLabel", buttonLabel);
         // «Cómo llegar» solo a la clienta y con la cita confirmada (confirmación, cambio de hora y recordatorio)
         vars.put("directionsUrl", toClient && app.getStatus() == AppointmentStatus.CONFIRMED ? app.getCenter().getDirectionsUrl() : null);

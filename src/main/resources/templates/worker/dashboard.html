@@ -142,6 +142,13 @@
                                 <span th:text="${app.treatmentName}">Manicura rusa</span>
                                 <span class="today-worker"><span class="today-sep" aria-hidden="true">·</span><span th:text="${app.workerName != null} ? ${app.workerName} : 'Sin asignar'">Carlos Mendoza</span></span>
                             </p>
+                            <!--/* Respuesta al recordatorio de las 24 h («Confirmo» / «No puedo ir») */-->
+                            <p class="today-attendance is-confirmed" th:if="${app.attendanceConfirmed}">
+                                <i class="lucide-calendar-check" aria-hidden="true"></i> <span>Ha confirmado que viene</span>
+                            </p>
+                            <p class="today-attendance" th:if="${app.attendanceAwaited}">
+                                <i class="lucide-mail-question" aria-hidden="true"></i> <span>Aún no ha contestado al recordatorio</span>
+                            </p>
                             <p class="today-contact" th:if="${app.clientPhone != null}">
                                 <th:block th:replace="~{fragments/tel :: buttons(${app.clientPhone}, ${app.whatsAppUrl}, ${app.clientName})}"></th:block>
                             </p>
