@@ -174,11 +174,12 @@ class HoursChangeTests {
 
     @Test
     void hoursThatLeaveNothingOutsideSaveStraightAway() throws Exception {
-        // Más horas que ahora: ninguna cita queda fuera
+        // Más horas que ahora y todos los días: ninguna cita queda fuera. Con el sábado hasta las 15:00 fallaba en las
+        // semanas en que los datos de ejemplo ponen una cita el sábado por la tarde
         MvcResult result = mvc.perform(post("/worker/center/hours").with(csrf()).with(TestUsers.as(users, TestUsers.WORKER_CENTER_1))
-                        .param("hoursDay", "1", "2", "3", "4", "5", "6")
-                        .param("hoursFrom", "08:00", "08:00", "08:00", "08:00", "08:00", "09:00")
-                        .param("hoursTo", "21:00", "21:00", "21:00", "21:00", "21:00", "15:00"))
+                        .param("hoursDay", "1", "2", "3", "4", "5", "6", "7")
+                        .param("hoursFrom", "08:00", "08:00", "08:00", "08:00", "08:00", "08:00", "08:00")
+                        .param("hoursTo", "21:00", "21:00", "21:00", "21:00", "21:00", "21:00", "21:00"))
                 .andExpect(status().is3xxRedirection())
                 .andReturn();
         assertNull(outside(result));

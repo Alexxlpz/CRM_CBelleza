@@ -356,6 +356,30 @@
     color: var(--text-main);
 }
 
+/* Normas del centro en la ficha pública: separadas de la carta como las opiniones (client/fragments/center-rules.html) */
+.center-rules {
+    margin-top: 30px;
+}
+
+/* Y encima del botón de reservar */
+.booking-rules .center-rules-text {
+    font-size: 14px;
+}
+
+.booking-rules-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 6px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-main);
+}
+
+.booking-rules-title i {
+    color: var(--primary);
+}
+
 /* Si el centro confirma las citas al momento o las revisa antes */
 .booking-mode {
     display: flex;
@@ -377,6 +401,7 @@
     .hero-meta-container { gap: 12px; }
     .hero-meta-item { min-width: 100%; }
     .booking-section { padding: 24px 16px; }
+    .center-rules { margin-top: 16px; }
     .booking-section-title { margin-bottom: 20px; font-size: 20px; }
 }
 

@@ -323,7 +323,12 @@ class AgendaTests {
     @Test
     void thePanelOffersToAcceptWithWhoDoesTheTreatment() throws Exception {
         onlyLucia();
-        Appointment request = pendingRequest(CenterClock.now(Clock.systemDefaultZone(), center).toLocalDate().plusDays(3).atTime(10, 0));
+        // Dentro de unos días, pero entre semana: el centro cierra los domingos (si hoy es jueves, +3 caía en domingo)
+        LocalDate day = CenterClock.now(Clock.systemDefaultZone(), center).toLocalDate().plusDays(3);
+        while (day.getDayOfWeek() == DayOfWeek.SATURDAY || day.getDayOfWeek() == DayOfWeek.SUNDAY) {
+            day = day.plusDays(1);
+        }
+        Appointment request = pendingRequest(day.atTime(10, 0));
 
         // El panel ya no promete «al aceptarla, contigo» a quien no lo hace
         mvc.perform(get("/worker/dashboard").with(TestUsers.as(users, TestUsers.WORKER_CENTER_1)))

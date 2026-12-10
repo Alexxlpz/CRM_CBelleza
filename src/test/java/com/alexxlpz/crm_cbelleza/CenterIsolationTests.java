@@ -137,6 +137,24 @@ class CenterIsolationTests {
     }
 
     @Test
+    void centerRulesOnlyChangeTheOwnCenter() throws Exception {
+        Long own = centerOf(TestUsers.WORKER_CENTER_2);
+        Long other = centerOf(TestUsers.WORKER_CENTER_1);
+        String otherBefore = centers.findById(other).orElseThrow().getBookingRules();
+        try {
+            mvc.perform(post("/worker/center/rules").param("rules", "Llega 5 minutos antes.").with(csrf())
+                            .with(TestUsers.as(users, TestUsers.WORKER_CENTER_2)))
+                    .andExpect(status().is3xxRedirection());
+            assertEquals("Llega 5 minutos antes.", centers.findById(own).orElseThrow().getBookingRules());
+            assertEquals(otherBefore, centers.findById(other).orElseThrow().getBookingRules());
+        } finally {
+            var center = centers.findById(own).orElseThrow();
+            center.setBookingRules(null);
+            centers.save(center);
+        }
+    }
+
+    @Test
     void workerCannotPutOnOfferATreatmentOfAnotherCenter() throws Exception {
         var foreign = treatments.findByCenterId(centerOf(TestUsers.WORKER_CENTER_1)).getFirst();
 

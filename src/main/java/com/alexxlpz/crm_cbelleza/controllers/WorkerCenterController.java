@@ -163,6 +163,7 @@ public class WorkerCenterController {
             case BOOKINGS -> {
                 model.addAttribute("shortLink", site.siteUrl() + "/c/" + centerService.shortSlug(center));
                 model.addAttribute("loyaltyModes", LoyaltyMode.values());
+                model.addAttribute("bookingRulesMaxLength", CenterService.BOOKING_RULES_MAX_LENGTH);
             }
             case TEAM -> {
                 model.addAttribute("teamMembers", team.members(centerId));
@@ -451,6 +452,23 @@ public class WorkerCenterController {
                 ? "Guardado: los clientes tendrán que llamaros para cambiar la hora de una cita."
                 : "Guardado: los clientes podrán cambiar la hora de sus citas hasta " + hours + " h antes.");
         return "redirect:/worker/center/reservas";
+    }
+
+    @PostMapping("/worker/center/rules")
+    public String updateBookingRules(@AuthenticationPrincipal AppUserDetails worker,
+                                     @RequestParam(required = false) String rules,
+                                     RedirectAttributes redirect) {
+        try {
+            Center center = centerService.setBookingRules(worker.getCenterId(), rules);
+            redirect.addFlashAttribute("rulesMessage", center.getBookingRules() == null
+                    ? "Normas quitadas: ya no salen en vuestra ficha ni al reservar."
+                    : "Normas guardadas. Tus clientes las verán en vuestra ficha y antes de pedir cita.");
+        } catch (BusinessRuleException e) {
+            // Se devuelve lo escrito para no perderlo
+            redirect.addFlashAttribute("rulesError", e.getMessage());
+            redirect.addFlashAttribute("rulesDraft", rules);
+        }
+        return "redirect:/worker/center/reservas#normas";
     }
 
     @PostMapping("/worker/center/photo")

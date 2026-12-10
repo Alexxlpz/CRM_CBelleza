@@ -246,6 +246,34 @@
                     </a>
                 </div>
             </section>
+
+            <!--/* Normas del centro: las escribe el dueño; salen en la ficha pública y antes de pedir cita.
+                 El resto del equipo las ve para poder explicarlas por teléfono. */-->
+            <section class="settings-card" id="normas" th:if="${isOwner or center.bookingRules != null}">
+                <h2 class="settings-section-title"><i class="lucide-scroll-text" aria-hidden="true"></i> Normas del centro</h2>
+                <th:block th:if="${isOwner}">
+                    <div class="alert alert-success" role="status" th:if="${rulesMessage != null}">
+                        <i class="lucide-check-circle-2" aria-hidden="true"></i>
+                        <span th:text="${rulesMessage}">Normas guardadas.</span>
+                    </div>
+                    <div class="alert alert-error" role="alert" th:if="${rulesError != null}">
+                        <i class="lucide-alert-circle" aria-hidden="true"></i>
+                        <span th:text="${rulesError}">Acórtalas un poco.</span>
+                    </div>
+                    <form th:action="@{/worker/center/rules}" method="post">
+                        <label for="bookingRules" class="form-label">Lo que tus clientes deben saber antes de venir</label>
+                        <textarea id="bookingRules" name="rules" class="form-control" rows="6" aria-describedby="bookingRulesHelp"
+                                  th:attr="maxlength=${bookingRulesMaxLength}"
+                                  th:text="${rulesDraft != null ? rulesDraft : center.bookingRules}"
+                                  placeholder="Ej: Si no puedes venir, avísanos con 24 h para dar el hueco a otra clienta.&#10;Llega 5 minutos antes para la primera visita.&#10;Para la manicura semipermanente, ven sin esmalte."></textarea>
+                        <p class="form-help" id="bookingRulesHelp" th:text="${'Hasta ' + bookingRulesMaxLength + ' caracteres. Salen en vuestra ficha y justo antes de pedir cita; déjalo vacío si no queréis poner normas.'}">Hasta 500 caracteres. Salen en vuestra ficha y justo antes de pedir cita; déjalo vacío si no queréis poner normas.</p>
+                        <div class="settings-actions">
+                            <button type="submit" class="btn btn-primary"><i class="lucide-save" aria-hidden="true"></i> Guardar normas</button>
+                        </div>
+                    </form>
+                </th:block>
+                <p class="center-rules-text" th:unless="${isOwner}" th:text="${center.bookingRules}">Si no puedes venir, avísanos con 24 h.</p>
+            </section>
         </div>
 
         <div class="settings-side" th:if="${isOwner}">

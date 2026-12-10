@@ -44,7 +44,7 @@
                 <!--/* Al dueño, en el orden del alta; al resto, primero lo que puede cambiar */-->
                 <th:block th:if="${isOwner}">
                     <a th:replace="~{worker/fragments/center-sections :: navItem('centro', 'store', 'Centro', 'Datos, ubicación, horario y foto')}"></a>
-                    <a th:replace="~{worker/fragments/center-sections :: navItem('reservas', 'calendar-plus', 'Reservas', 'Reservas automáticas, enlace, cartel y tarjeta de puntos')}"></a>
+                    <a th:replace="~{worker/fragments/center-sections :: navItem('reservas', 'calendar-plus', 'Reservas', 'Reservas automáticas, normas, enlace, cartel y tarjeta de puntos')}"></a>
                     <a th:replace="~{worker/fragments/center-sections :: navItem('equipo', 'users', 'Equipo', 'Personas, invitaciones y dueño del centro')}"></a>
                     <a th:replace="~{worker/fragments/center-sections :: navItem('cuenta', 'user-cog', 'Mi cuenta', 'Tus datos, contraseña, foto y Google Calendar')}"></a>
                 </th:block>

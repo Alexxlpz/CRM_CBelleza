@@ -1,0 +1,26 @@
+<div xmlns:th="http://www.thymeleaf.org">
+    <!--/* Normas del centro («Mi Centro» > Reservas): solo si el centro las ha escrito. Los saltos de línea se respetan
+         con CSS (.center-rules-text), así el texto sigue escapado. En el móvil, si pasan de 4 líneas, center-rules.js
+         las recorta y enseña «Ver todas las normas» para desplegarlas. */-->
+
+    <!-- En la ficha pública: un apartado propio, entre la carta y las opiniones -->
+    <section class="glass-panel booking-section center-rules" th:fragment="panel(center)"
+             th:if="${center.bookingRules != null}" aria-labelledby="centerRulesTitle">
+        <h2 class="booking-section-title" id="centerRulesTitle">
+            <i class="lucide-scroll-text" aria-hidden="true"></i> Normas del centro
+        </h2>
+        <p class="center-rules-text" id="centerRulesText" data-rules-text th:text="${center.bookingRules}">Si no puedes venir, avísanos con 24 h para dar el hueco a otra clienta.</p>
+        <button type="button" class="center-rules-toggle" data-rules-toggle aria-controls="centerRulesText" aria-expanded="false" hidden>
+            <span>Ver todas las normas</span> <i class="lucide-chevron-down" aria-hidden="true"></i>
+        </button>
+    </section>
+
+    <!-- En la reserva: justo encima del botón, para leerlas antes de pedir la cita -->
+    <div class="consent-box booking-rules" th:fragment="beforeBooking(center)" th:if="${center.bookingRules != null}">
+        <p class="booking-rules-title"><i class="lucide-scroll-text" aria-hidden="true"></i> Normas del centro</p>
+        <p class="center-rules-text" id="bookingRulesText" data-rules-text th:text="${center.bookingRules}">Si no puedes venir, avísanos con 24 h para dar el hueco a otra clienta.</p>
+        <button type="button" class="center-rules-toggle" data-rules-toggle aria-controls="bookingRulesText" aria-expanded="false" hidden>
+            <span>Ver todas las normas</span> <i class="lucide-chevron-down" aria-hidden="true"></i>
+        </button>
+    </div>
+</div>

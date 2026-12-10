@@ -4576,6 +4576,48 @@ body > footer {
     font-size: 13px;
 }
 
+/* Normas del centro: el dueño las escribe con saltos de línea y se respetan tal cual (ficha pública, reserva, «Mi Centro») */
+.center-rules-text {
+    margin: 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+    line-height: 1.55;
+    color: var(--text-main);
+}
+
+/* En el móvil, las normas largas se recortan a 4 líneas hasta pulsar «Ver todas las normas» (center-rules.js) */
+.center-rules-text.is-collapsed {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+}
+
+.center-rules-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    margin-top: 2px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--primary);
+    cursor: pointer;
+}
+
+.center-rules-toggle i {
+    transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.center-rules-toggle[aria-expanded="true"] i {
+    transform: rotate(180deg);
+}
+
 .booking-consent {
     margin-bottom: 14px;
     text-align: left;

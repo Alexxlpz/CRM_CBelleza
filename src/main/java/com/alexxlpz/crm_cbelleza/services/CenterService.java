@@ -216,6 +216,27 @@ public class CenterService {
         return centerRepository.save(center);
     }
 
+    /** Largo máximo de las normas del centro: unas 6-8 líneas, para que se lean antes de reservar (la columna admite 1000). */
+    public static final int BOOKING_RULES_MAX_LENGTH = 500;
+
+    /**
+     * Normas del centro que lee la clienta en la ficha pública y antes de pedir cita. Se guardan tal cual, con sus
+     * saltos de línea, pero sin espacios al final de cada línea ni más de una línea en blanco seguida. Vacío = sin normas.
+     */
+    public Center setBookingRules(Long centerId, String rules) {
+        String text = rules == null ? "" : rules.replace("\r\n", "\n").replace('\r', '\n')
+                .replaceAll("[ \t]+\n", "\n")
+                .replaceAll("\n{3,}", "\n\n")
+                .strip();
+        if (text.length() > BOOKING_RULES_MAX_LENGTH) {
+            throw new BusinessRuleException("Las normas pueden tener hasta " + BOOKING_RULES_MAX_LENGTH
+                    + " caracteres. Ahora tienen " + text.length() + ": acórtalas un poco.");
+        }
+        Center center = getCenterById(centerId);
+        center.setBookingRules(text.isEmpty() ? null : text);
+        return centerRepository.save(center);
+    }
+
     /** Redes sociales del centro: cada campo vacío quita esa red; si alguno no es válido no se guarda ninguno. */
     public Center updateSocialLinks(Long centerId, CenterSocialForm form) {
         Center center = getCenterById(centerId);
