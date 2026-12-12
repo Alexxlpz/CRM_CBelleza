@@ -1,6 +1,7 @@
 package com.alexxlpz.crm_cbelleza.controllers;
 
 import com.alexxlpz.crm_cbelleza.booking.CenterClock;
+import com.alexxlpz.crm_cbelleza.config.SiteModelAdvice;
 import com.alexxlpz.crm_cbelleza.entities.Center;
 import com.alexxlpz.crm_cbelleza.security.AppUserDetails;
 import com.alexxlpz.crm_cbelleza.services.AnalyticsCsv;
@@ -10,6 +11,7 @@ import com.alexxlpz.crm_cbelleza.services.CenterService;
 import com.alexxlpz.crm_cbelleza.services.DashboardService;
 import com.alexxlpz.crm_cbelleza.services.DashboardService.DashboardStats;
 import com.alexxlpz.crm_cbelleza.services.DashboardService.TodayAppointment;
+import com.alexxlpz.crm_cbelleza.services.FirstStepsService;
 import com.alexxlpz.crm_cbelleza.services.ReviewService;
 import com.alexxlpz.crm_cbelleza.services.UserService;
 import org.springframework.http.ContentDisposition;
@@ -35,11 +37,16 @@ public class WorkerDashboardController {
     private final AnalyticsService analyticsService;
     private final ReviewService reviewService;
     private final UserService userService;
+    private final FirstStepsService firstSteps;
+    private final SiteModelAdvice site;
     private final Clock clock;
 
     public WorkerDashboardController(DashboardService dashboardService, CenterService centerService,
                                      AnalyticsService analyticsService, ReviewService reviewService,
-                                     UserService userService, Clock clock) {
+                                     UserService userService, FirstStepsService firstSteps, SiteModelAdvice site,
+                                     Clock clock) {
+        this.firstSteps = firstSteps;
+        this.site = site;
         this.reviewService = reviewService;
         this.userService = userService;
         this.clock = clock;
@@ -63,11 +70,14 @@ public class WorkerDashboardController {
         addToday(model, center, worker.getId(), owner);
         // Contrato de encargo del tratamiento (art. 28 RGPD): el dueño lo acepta una vez por versión
         model.addAttribute("dpaPending", owner && !center.hasAcceptedCurrentDpa());
-        // Centro recién dado de alta: «Primeros pasos» con dibujos (el equipo solo ve si ya sale en el buscador)
-        DashboardService.FirstSteps steps = dashboardService.firstStepsFor(center);
-        if (!steps.done() && (owner || !steps.published())) {
-            model.addAttribute("firstSteps", steps);
-        }
+        // Centro recién dado de alta: «Primeros pasos» con lo que le falta al dueño (el equipo solo ve si ya sale en el
+        // buscador). Cada paso hecho sale de la tarjeta, y la tarjeta se va al completar el último
+        firstSteps.pendingFor(center.getId())
+                .filter(steps -> owner || !steps.published())
+                .ifPresent(steps -> {
+                    model.addAttribute("firstSteps", steps);
+                    model.addAttribute("shortLink", site.siteUrl() + "/c/" + centerService.shortSlug(center));
+                });
         // Resumen del mes en el panel: las tres primeras cifras del análisis (ingresos, visitas y clientes nuevos).
         // Las cifras del negocio solo las ve el dueño del centro
         if (owner) {

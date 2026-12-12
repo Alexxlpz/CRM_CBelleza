@@ -12,7 +12,9 @@
  *     [data-view="grid|list"]. Añade .is-list-view al listado y recuerda la elección.
  *  8. Aviso de cookies (#cookieBanner, en fragments/footer): se muestra hasta que se pulsa «Entendido».
  *  9. «¿Qué tal tu cita?» (#reviewPrompt, en fragments/footer): sale una vez por cita, después del aviso de cookies.
- * 10. Botones [data-copy="idDelCampo"]: copian el texto del campo y lo confirman en el propio botón.
+ * 10. Botones [data-copy="idDelCampo"]: copian el texto del campo y lo confirman en el propio botón
+ *     (con data-copy-notify="/ruta", además se avisa al servidor con un POST y, si responde bien, se lanza
+ *     el evento cuquora:copy-notified desde el botón).
  * 11. Color al estirar: <html> lleva .is-near-end en la mitad final de la página, para que el rebote
  *     de abajo enseñe el color del pie y el de arriba el de la cabecera (common.css).
  * 12. Botón del ojo (data-toggle-password="idDelInput"): muestra u oculta lo escrito en un campo de contraseña.
@@ -525,16 +527,34 @@
             const field = document.getElementById(button.dataset.copy);
             if (!field) return;
             const label = button.querySelector('span');
+            const say = (text, ms) => {
+                if (!label) return;
+                const original = label.dataset.text || (label.dataset.text = label.textContent);
+                label.textContent = text;
+                clearTimeout(label.copyTimer);
+                label.copyTimer = setTimeout(() => { label.textContent = original; }, ms);
+            };
             try {
                 await navigator.clipboard.writeText(field.value);
             } catch (e) {
-                // Sin permiso para el portapapeles: se deja el texto seleccionado para copiarlo a mano
+                // Sin permiso para el portapapeles (pasa en navegadores dentro de otras aplicaciones):
+                // se deja el texto seleccionado y el botón lo dice
+                field.focus();
                 field.select();
+                field.setSelectionRange?.(0, field.value.length);
+                say('Cópialo a mano', 4000);
                 return;
             }
-            if (label) {
-                label.textContent = 'Copiado';
-                setTimeout(() => { label.textContent = 'Copiar'; }, 2000);
+            say('Copiado', 2000);
+            // data-copy-notify: avisa al servidor de que se ha copiado (primeros pasos: «Comparte tu enlace»).
+            // Si lo apunta, lanza cuquora:copy-notified para que la página lo refleje (js/pages/first-steps.js)
+            const notify = button.dataset.copyNotify;
+            if (notify) {
+                fetch(notify, { method: 'POST' }).then(response => {
+                    if (!response.ok) return;
+                    delete button.dataset.copyNotify;
+                    button.dispatchEvent(new CustomEvent('cuquora:copy-notified', { bubbles: true }));
+                }).catch(() => {});
             }
         }));
     }

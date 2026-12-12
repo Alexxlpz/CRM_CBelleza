@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -24,6 +25,9 @@ public interface AccountInvitationRepository extends JpaRepository<AccountInvita
 
     /** Invitaciones sin usar de un trabajador (se anulan al reenviarla o al sacarle del equipo). */
     List<AccountInvitation> findByUserIdAndUsedAtIsNull(Long userId);
+
+    /** ¿Hay alguien invitado a unirse al equipo que aún puede aceptar? (Primeros pasos: «Invita a tu equipo».) */
+    boolean existsByCenterIdAndUsedAtIsNullAndExpiresAtAfter(Long centerId, LocalDateTime now);
 
     /** Todas las invitaciones de una cuenta (se borran con la cuenta). */
     List<AccountInvitation> findByUserId(Long userId);

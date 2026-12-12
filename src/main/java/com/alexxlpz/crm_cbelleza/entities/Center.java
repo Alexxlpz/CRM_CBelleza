@@ -82,6 +82,23 @@ public class Center {
     @Column(name = "booking_rules", length = 1000)
     private String bookingRules;
 
+    /** «Primeros pasos» (V40): el dueño copió el enlace de reservar con el centro ya publicado. */
+    @Column(name = "link_shared_at")
+    private LocalDateTime linkSharedAt;
+
+    /** «Primeros pasos»: el dueño dijo que no tiene equipo, así que «Invita a tu equipo» cuenta como hecho. */
+    @Column(name = "works_alone", nullable = false)
+    @Builder.Default
+    private boolean worksAlone = false;
+
+    /** Primera cita que pidió una clienta desde la web (la reserva de prueba o una de verdad); nula = ninguna. */
+    @Column(name = "first_client_booking_at")
+    private LocalDateTime firstClientBookingAt;
+
+    /** La tarjeta «Primeros pasos» terminó o el dueño la ocultó: no vuelve aunque después falte algún paso. */
+    @Column(name = "first_steps_done_at")
+    private LocalDateTime firstStepsDoneAt;
+
     /**
      * Dueño del centro: el trabajador que lo dio de alta. Es el único que cambia los datos, el horario, la foto,
      * la carta, la tarjeta de puntos y las reservas automáticas (ver {@code CenterAccess}).

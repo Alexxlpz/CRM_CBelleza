@@ -2,8 +2,10 @@
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 <!--
   Dibujos con muñequitos para explicar de un vistazo lo que se hace en el panel (SVG propio, colores en illustrations.css,
-  también en modo oscuro). art(escena): 'carta', 'foto', 'reservas', 'buscar' o 'confirmada' (las dos últimas, en la portada).
-  card(steps, owner): tarjeta «Primeros pasos» del panel de un centro recién dado de alta (DashboardService.FirstSteps).
+  también en modo oscuro). art(escena): 'carta', 'foto', 'equipo', 'enlace', 'reservas', 'buscar' o 'confirmada'
+  (las dos últimas, en la portada).
+  card(steps, owner, shortLink): tarjeta «Primeros pasos» del panel de un centro recién dado de alta
+  (FirstStepsService.FirstSteps). Solo salen los pasos que faltan; la tarjeta se va al terminar el último.
 -->
 <body>
 
@@ -102,6 +104,54 @@
   <path class="fs-heart" d="M74 24c-3-5-11-3-10 3 1 4 10 9 10 9s9-5 10-9c1-6-7-8-10-3z"/>
 </svg>
 </th:block>
+<th:block th:case="'equipo'">
+<svg class="fs-art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+  <ellipse class="fs-blob" cx="80" cy="64" rx="66" ry="50"/>
+  <ellipse class="fs-shadow" cx="80" cy="110" rx="52" ry="5"/>
+  <!-- muñequita -->
+  <path class="fs-hair" d="M36 34c0-11 8-17 17-17s17 6 17 17v14H36z"/>
+  <circle class="fs-skin" cx="53" cy="36" r="12"/>
+  <path class="fs-hair" d="M41 32c3-7 9-10 16-9 5 1 8 3 10 7-6-1-11 0-15 3-3-2-7-2-11-1z"/>
+  <circle class="fs-eye" cx="49" cy="37" r="1.4"/><circle class="fs-eye" cx="57" cy="37" r="1.4"/><path class="fs-smile" d="M50 42q3 2.5 6 0"/>
+  <path class="fs-top" d="M31 108c0-32 9-50 22-50s22 18 22 50z"/>
+  <rect class="fs-skin" x="49" y="46" width="8" height="12" rx="3"/>
+  <!-- compañero -->
+  <path class="fs-hair" d="M90 36c0-10 7-16 16-16s16 6 16 15v3H90z"/>
+  <circle class="fs-skin" cx="106" cy="38" r="12"/>
+  <circle class="fs-eye" cx="102" cy="39" r="1.4"/><circle class="fs-eye" cx="110" cy="39" r="1.4"/><path class="fs-smile" d="M103 44q3 2.5 6 0"/>
+  <path class="fs-top2" d="M84 108c0-32 9-50 22-50s22 18 22 50z"/>
+  <rect class="fs-skin" x="102" y="48" width="8" height="12" rx="3"/>
+  <!-- uno más -->
+  <circle class="fs-ok" cx="138" cy="28" r="11"/>
+  <path class="fs-ok-check" d="M138 22.5v11M132.5 28h11"/>
+</svg>
+</th:block>
+<th:block th:case="'enlace'">
+<svg class="fs-art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
+  <ellipse class="fs-blob" cx="80" cy="64" rx="66" ry="50"/>
+  <ellipse class="fs-shadow" cx="80" cy="110" rx="52" ry="5"/>
+  <!-- perfil del centro en el móvil, con su botón para pedir cita -->
+  <rect class="fs-phone-big" x="84" y="16" width="48" height="86" rx="9"/>
+  <rect class="fs-screen" x="89" y="24" width="38" height="68" rx="4"/>
+  <circle class="fs-accent" cx="108" cy="38" r="7"/>
+  <rect class="fs-line" x="96" y="50" width="24" height="4" rx="2"/>
+  <rect class="fs-line-soft" x="99" y="57" width="18" height="4" rx="2"/>
+  <rect class="fs-btn" x="94" y="70" width="28" height="9" rx="4.5"/>
+  <!-- eslabones del enlace -->
+  <g class="fs-chain" transform="rotate(-45 70 24)">
+    <rect x="55" y="18" width="17" height="12" rx="6"/>
+    <rect x="68" y="18" width="17" height="12" rx="6"/>
+  </g>
+  <!-- clienta -->
+  <path class="fs-hair" d="M28 40c-2-13 6-21 17-21s19 8 17 21l2 20H26z"/>
+  <circle class="fs-skin" cx="45" cy="38" r="12"/>
+  <path class="fs-top" d="M23 108c0-32 9-50 22-50s22 18 22 50z"/>
+  <rect class="fs-skin" x="41" y="48" width="8" height="12" rx="3"/>
+  <circle class="fs-eye" cx="41" cy="38" r="1.4"/><circle class="fs-eye" cx="49" cy="38" r="1.4"/><path class="fs-smile" d="M42 43q3 2.5 6 0"/>
+  <path class="fs-arm" d="M60 78l20-6"/>
+  <circle class="fs-skin" cx="82" cy="73" r="4.5"/>
+</svg>
+</th:block>
 <th:block th:case="*">
 <svg class="fs-art" viewBox="0 0 160 120" aria-hidden="true" focusable="false">
   <ellipse class="fs-blob" cx="80" cy="64" rx="66" ry="50"/>
@@ -131,49 +181,158 @@
 </th:block>
 </th:block>
 
-<section th:fragment="card(steps, owner)" class="first-steps glass-panel" aria-labelledby="firstStepsTitle">
-    <header class="first-steps-header">
-        <h2 id="firstStepsTitle" th:text="${owner} ? 'Primeros pasos' : 'Tu centro'">Primeros pasos</h2>
-        <p th:if="${owner}">Tres pasos y tus clientas ya pueden reservar.</p>
-    </header>
-    <ol class="first-steps-list" th:classappend="${owner} ? '' : 'first-steps-list--single'">
-        <li class="first-step" th:if="${owner}" th:classappend="${steps.hasTreatments()} ? 'is-done'">
-            <a class="first-step-link" th:href="@{/worker/treatments}">
-                <span class="first-step-art" th:insert="~{:: art('carta')}"></span>
-                <span class="first-step-text">
-                    <span class="first-step-title"><span class="first-step-num" aria-hidden="true">1</span> Crea tu carta</span>
-                    <span class="first-step-state" th:if="${steps.hasTreatments()}"><i class="lucide-check" aria-hidden="true"></i> Hecho</span>
-                    <span class="first-step-go" th:unless="${steps.hasTreatments()}">Añadir tratamientos <i class="lucide-arrow-right" aria-hidden="true"></i></span>
-                </span>
-            </a>
-        </li>
-        <li class="first-step" th:if="${owner}" th:classappend="${steps.hasPhoto()} ? 'is-done'">
-            <a class="first-step-link" th:with="photoUrl=@{/worker/center/centro}" th:href="${photoUrl + '#foto'}">
-                <span class="first-step-art" th:insert="~{:: art('foto')}"></span>
-                <span class="first-step-text">
-                    <span class="first-step-title"><span class="first-step-num" aria-hidden="true">2</span> Pon tu foto</span>
-                    <span class="first-step-state" th:if="${steps.hasPhoto()}"><i class="lucide-check" aria-hidden="true"></i> Hecho</span>
-                    <span class="first-step-go" th:unless="${steps.hasPhoto()}">Subir foto <i class="lucide-arrow-right" aria-hidden="true"></i></span>
-                </span>
-            </a>
-        </li>
-        <li class="first-step" th:classappend="${steps.published()} ? 'is-done'">
-            <div class="first-step-link">
-                <span class="first-step-art" th:insert="~{:: art('reservas')}"></span>
-                <span class="first-step-text">
-                    <span class="first-step-title"><span class="first-step-num" aria-hidden="true" th:if="${owner}">3</span> Tus clientas reservan</span>
-                    <span class="first-step-state" th:if="${steps.published()}"><i class="lucide-check" aria-hidden="true"></i> Ya sales en el buscador</span>
-                    <span class="first-step-review" th:unless="${steps.published()}"><i class="lucide-hourglass" aria-hidden="true"></i> En revisión: te avisamos por correo</span>
-                </span>
+<section th:fragment="card(steps, owner, shortLink)" id="primeros-pasos" class="first-steps glass-panel"
+         th:attr="aria-labelledby=${owner} ? 'firstStepsTitle' : 'firstStepsTeamTitle'" aria-labelledby="firstStepsTitle">
+    <!--/* Dueño: solo los pasos que faltan, cada uno con su botón. El enlace y la reserva de prueba esperan a que se
+         publique el centro y a que tenga carta: antes, el enlace no abre nada o abre una ficha sin nada que reservar.
+         Al copiar el enlace, js/pages/first-steps.js quita el paso sin recargar */-->
+    <th:block th:if="${owner}">
+        <header class="first-steps-header">
+            <div class="first-steps-heading">
+                <h2 id="firstStepsTitle">Primeros pasos</h2>
+                <p id="firstStepsCount" th:text="${steps.remaining() == 1 ? 'Te queda 1 paso' : 'Te quedan ' + steps.remaining() + ' pasos'}">Te quedan 4 pasos</p>
             </div>
-        </li>
-    </ol>
-    <p class="first-steps-tip" th:if="${owner and !steps.autoAccept()}">
-        <i class="lucide-zap" aria-hidden="true"></i>
-        <span>¿Quieres que las citas se confirmen solas, sin esperar a que las apruebes?
-            <a th:with="bookingsUrl=@{/worker/center/reservas}" th:href="${bookingsUrl + '#reservas'}">Actívalo en Ajustes</a></span>
-    </p>
+            <progress class="progress-line first-steps-progress" th:max="${steps.total()}" th:value="${steps.doneCount()}"
+                      max="5" value="1" aria-labelledby="firstStepsCount"></progress>
+            <p class="first-step-review" th:if="${steps.waitsForPublishing()}">
+                <i class="lucide-hourglass" aria-hidden="true"></i>
+                <span>Estamos revisando tu centro y te avisaremos por correo cuando salga en el buscador. Mientras, deja listo lo demás.</span>
+            </p>
+        </header>
+        <div class="first-steps-status" id="firstStepsStatus" role="status" tabindex="-1"></div>
+        <template id="firstStepsCopied">
+            <div class="alert alert-success">
+                <i class="lucide-check-circle-2" aria-hidden="true"></i>
+                <span>Enlace copiado. Pégalo en Google o Instagram:
+                    <a th:with="linkUrl=@{/worker/center/reservas}" th:href="${linkUrl + '#enlace'}">dónde ponerlo</a></span>
+            </div>
+        </template>
+        <ol class="first-steps-list">
+            <li class="first-step first-step--link" th:unless="${steps.hasTreatments()}">
+                <span class="first-step-art" th:insert="~{:: art('carta')}"></span>
+                <div class="first-step-text">
+                    <h3 class="first-step-title">Crea tu carta</h3>
+                    <p class="first-step-help">Tratamientos con precio y duración: es lo que eligen tus clientas al reservar.</p>
+                    <div class="first-step-actions">
+                        <a class="btn btn-secondary btn-sm first-step-main" th:href="@{/worker/treatments}">Añadir tratamientos <i class="lucide-arrow-right" aria-hidden="true"></i></a>
+                    </div>
+                </div>
+            </li>
+            <li class="first-step first-step--link" th:unless="${steps.hasPhoto()}">
+                <span class="first-step-art" th:insert="~{:: art('foto')}"></span>
+                <div class="first-step-text">
+                    <h3 class="first-step-title">Pon una foto del centro</h3>
+                    <p class="first-step-help">Sale en el buscador, en el mapa y en tu enlace de reservas.</p>
+                    <div class="first-step-actions">
+                        <a class="btn btn-secondary btn-sm first-step-main" th:with="photoUrl=@{/worker/center/centro}" th:href="${photoUrl + '#foto'}">Subir foto <i class="lucide-arrow-right" aria-hidden="true"></i></a>
+                    </div>
+                </div>
+            </li>
+            <li class="first-step" th:unless="${steps.hasTeam()}">
+                <span class="first-step-art" th:insert="~{:: art('equipo')}"></span>
+                <div class="first-step-text">
+                    <h3 class="first-step-title">Invita a tu equipo</h3>
+                    <p class="first-step-help">Cada persona entra con su cuenta y tiene su propia agenda.</p>
+                    <div class="first-step-actions">
+                        <a class="btn btn-secondary btn-sm" th:href="@{/worker/center/equipo}">Invitar <i class="lucide-arrow-right" aria-hidden="true"></i></a>
+                        <form th:action="@{/worker/center/first-steps/alone}" method="post">
+                            <button type="submit" class="btn btn-ghost btn-sm">No tengo equipo</button>
+                        </form>
+                    </div>
+                </div>
+            </li>
+            <li class="first-step" data-step="link" th:unless="${steps.linkShared()}" th:classappend="${!steps.canShare()} ? 'is-waiting'">
+                <span class="first-step-art" th:insert="~{:: art('enlace')}"></span>
+                <div class="first-step-text">
+                    <h3 class="first-step-title">Comparte tu enlace</h3>
+                    <p class="first-step-help">Ponlo en Google, Instagram y WhatsApp para que te pidan cita desde ahí.</p>
+                    <th:block th:if="${steps.canShare()}">
+                        <div class="short-link first-step-link">
+                            <label class="visually-hidden" for="firstStepsLink">Enlace para reservar</label>
+                            <input type="text" class="form-control" id="firstStepsLink" readonly th:value="${shortLink}"
+                                   value="https://cuquora.com/c/estudio-lirio">
+                            <button type="button" class="btn btn-secondary btn-sm" data-copy="firstStepsLink"
+                                    th:attr="data-copy-notify=@{/worker/center/link/shared}">
+                                <i class="lucide-copy" aria-hidden="true"></i> <span>Copiar</span>
+                            </button>
+                        </div>
+                        <a class="first-step-go" th:with="linkUrl=@{/worker/center/reservas}" th:href="${linkUrl + '#enlace'}">Dónde ponerlo <i class="lucide-arrow-right" aria-hidden="true"></i></a>
+                    </th:block>
+                    <th:block th:replace="~{:: waiting(${steps})}"></th:block>
+                </div>
+            </li>
+            <li class="first-step" data-step="test" th:unless="${steps.testBooked()}" th:classappend="${!steps.canShare()} ? 'is-waiting'">
+                <span class="first-step-art" th:insert="~{:: art('reservas')}"></span>
+                <div class="first-step-text">
+                    <h3 class="first-step-title">Haz una reserva de prueba</h3>
+                    <p class="first-step-help first-step-help--key">
+                        Pide una cita como clienta, con un correo distinto del tuyo.
+                        <th:block th:unless="${steps.autoAccept()}">Después recházala en «Por aprobar».</th:block>
+                        <th:block th:if="${steps.autoAccept()}">Se confirmará sola: anúlala después en la agenda para que no cuente como visita.</th:block>
+                    </p>
+                    <th:block th:if="${steps.canShare()}">
+                        <!--/* En el ordenador, el QR para abrir el enlace en el móvil; en el móvil, el enlace para una ventana privada
+                             (con la sesión del dueño abierta, la ficha no deja reservar) */-->
+                        <div class="first-step-qr">
+                            <img th:src="@{/worker/center/qr.svg}" src="" width="96" height="96" alt="Código QR de tu enlace para reservar">
+                            <p>Escanéalo con el móvil y pide la cita desde ahí.</p>
+                        </div>
+                        <div class="first-step-copy">
+                            <div class="short-link first-step-link">
+                                <label class="visually-hidden" for="firstStepsTestLink">Enlace para la reserva de prueba</label>
+                                <input type="text" class="form-control" id="firstStepsTestLink" readonly th:value="${shortLink}"
+                                       value="https://cuquora.com/c/estudio-lirio">
+                                <button type="button" class="btn btn-secondary btn-sm" data-copy="firstStepsTestLink">
+                                    <i class="lucide-copy" aria-hidden="true"></i> <span>Copiar</span>
+                                </button>
+                            </div>
+                            <p>Ábrelo en una ventana privada del navegador: aquí tienes la sesión del centro abierta.</p>
+                        </div>
+                    </th:block>
+                    <th:block th:replace="~{:: waiting(${steps})}"></th:block>
+                </div>
+            </li>
+        </ol>
+        <div class="first-steps-footer">
+            <p class="first-steps-tip" th:unless="${steps.autoAccept()}">
+                <i class="lucide-zap" aria-hidden="true"></i>
+                <span>¿Quieres que las citas se confirmen solas, sin esperar a que las apruebes?
+                    <a th:with="bookingsUrl=@{/worker/center/reservas}" th:href="${bookingsUrl + '#reservas'}">Actívalo en Ajustes</a></span>
+            </p>
+            <form class="first-steps-hide" th:action="@{/worker/center/first-steps/hide}" method="post"
+                  data-confirm="Puedes hacerlo cuando quieras desde el menú, pero esta tarjeta no volverá a salir."
+                  data-confirm-title="¿Ocultar los primeros pasos?" data-confirm-button="Ocultar" data-confirm-tone="default">
+                <button type="submit" class="btn btn-ghost btn-sm">Ocultar</button>
+            </form>
+        </div>
+    </th:block>
+
+    <!--/* Resto del equipo: solo si el centro ya sale en el buscador */-->
+    <th:block th:unless="${owner}">
+        <header class="first-steps-header">
+            <h2 id="firstStepsTeamTitle">Tu centro</h2>
+        </header>
+        <ol class="first-steps-list first-steps-list--single">
+            <li class="first-step">
+                <span class="first-step-art" th:insert="~{:: art('reservas')}"></span>
+                <div class="first-step-text">
+                    <h3 class="first-step-title">Tus clientas reservan</h3>
+                    <p class="first-step-review"><i class="lucide-hourglass" aria-hidden="true"></i> En revisión: te avisamos por correo</p>
+                </div>
+            </li>
+        </ol>
+    </th:block>
 </section>
+
+<!--/* Lo que espera el enlace o la reserva de prueba */-->
+<th:block th:fragment="waiting(steps)">
+    <p class="first-step-waiting" th:if="${steps.waitsForPublishing()}">
+        <i class="lucide-hourglass" aria-hidden="true"></i> Cuando publiquemos tu centro
+    </p>
+    <p class="first-step-waiting" th:if="${steps.waitsForMenu()}">
+        <i class="lucide-list" aria-hidden="true"></i> Primero crea tu carta
+    </p>
+</th:block>
 
 </body>
 </html>

@@ -7,6 +7,7 @@
     <link rel="stylesheet" th:href="@{/css/illustrations.css}" th:if="${firstSteps != null}">
     <script th:src="@{/js/worker-today.js}" defer></script>
     <script th:src="@{/js/worker-requests.js}" defer></script>
+    <script th:src="@{/js/pages/first-steps.js}" th:if="${firstSteps != null}" defer></script>
 </head>
 <body>
     <div th:replace="~{fragments/navbar :: worker(${notifications})}"></div>
@@ -36,11 +37,6 @@
                     </form>
                 </div>
             </div>
-
-            <!-- Centro recién dado de alta: qué falta, con dibujos. Se va solo al publicarlo con algo en la carta -->
-            <th:block th:if="${firstSteps != null}">
-                <section th:replace="~{worker/fragments/first-steps :: card(${firstSteps}, ${isCenterOwner})}"></section>
-            </th:block>
 
             <!-- «Por aprobar»: solicitudes de clientes que esperan respuesta; se aceptan o rechazan sin ir a la agenda -->
             <section class="today-panel requests-panel glass-panel" id="porAprobar" aria-labelledby="requestsTitle"
@@ -91,6 +87,11 @@
                     </li>
                 </ol>
             </section>
+
+            <!-- Centro recién dado de alta (debajo de las solicitudes, que no pueden esperar): lo que le falta, con dibujos. Cada paso hecho sale y la tarjeta se va al terminar -->
+            <th:block th:if="${firstSteps != null}">
+                <section th:replace="~{worker/fragments/first-steps :: card(${firstSteps}, ${isCenterOwner}, ${shortLink})}"></section>
+            </th:block>
 
             <!-- «Hoy»: las citas del día por hora, lo primero que se mira al abrir el panel -->
             <section class="today-panel glass-panel" id="hoy" aria-labelledby="todayTitle"

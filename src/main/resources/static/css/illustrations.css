@@ -38,15 +38,28 @@
 .fs-glass { fill: rgba(255, 255, 255, 0.55); stroke: #2b2825; stroke-width: 4; }
 .fs-ok { fill: var(--success-strong); }
 .fs-ok-check { fill: none; stroke: #ffffff; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.fs-chain { fill: none; stroke: var(--primary-text); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------- Tarjeta «Primeros pasos» ---------- */
+/* Solo salen los pasos que faltan: no hay números ni marcas de «hecho», el progreso va en la cabecera */
 
 .first-steps {
+    scroll-margin-top: 100px;
     padding: 22px 24px;
 }
 
 .first-steps-header {
+    display: grid;
+    gap: 10px;
     margin-bottom: 16px;
+}
+
+.first-steps-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 16px;
 }
 
 .first-steps-header h2 {
@@ -54,10 +67,15 @@
     letter-spacing: -0.3px;
 }
 
-.first-steps-header p {
-    margin-top: 2px;
+.first-steps-heading p {
     color: var(--text-muted);
     font-size: 14px;
+    font-weight: 600;
+}
+
+.first-steps-progress {
+    max-width: none;
+    height: 8px;
 }
 
 .first-steps-list {
@@ -68,24 +86,28 @@
     gap: 12px;
 }
 
-.first-step-link {
+.first-step {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 14px;
-    height: 100%;
-    padding: 10px 14px 10px 10px;
+    padding: 12px 14px 12px 10px;
     border-radius: var(--border-radius-md);
     background: var(--surface);
     border: 1px solid var(--border-soft);
-    color: var(--text-main);
-    text-decoration: none;
-    transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+    transition: var(--transition);
 }
 
-a.first-step-link:hover,
-a.first-step-link:focus-visible {
-    border-color: var(--primary);
-    box-shadow: var(--shadow-gold);
+/* Pasos con una sola acción: toda la tarjeta lleva a ella */
+.first-step-main::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+}
+
+.first-step--link:hover {
+    border-color: var(--primary-text);
 }
 
 .first-step-art {
@@ -100,46 +122,146 @@ a.first-step-link:focus-visible {
 }
 
 .first-step-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    margin: 0;
     font-size: 16px;
     font-weight: 700;
 }
 
-.first-step-num {
-    display: inline-grid;
-    place-items: center;
-    flex: 0 0 24px;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background: var(--brand-solid);
-    color: var(--on-primary);
-    font-size: 13px;
-    font-weight: 700;
+.first-step-help {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 14px;
+    line-height: 1.45;
 }
 
-.first-step-go,
-.first-step-state,
-.first-step-review {
+.first-step-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin-top: 2px;
+}
+
+.first-step-actions form {
+    margin: 0;
+}
+
+.first-step-go {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    color: var(--primary-text);
     font-size: 14px;
     font-weight: 600;
+    text-decoration: none;
 }
 
-.first-step-go { color: var(--primary-text); }
-.first-step-state { color: var(--success-strong); }
-.first-step-review { color: var(--warning-text); font-weight: 500; }
+.first-step-go:hover,
+.first-step-go:focus-visible {
+    text-decoration: underline;
+}
+
+/* Enlace para copiar dentro de un paso (mismo componente que en «Mi Centro» > Reservas) */
+.first-step-link {
+    width: 100%;
+    max-width: 440px;
+}
+
+/* Reserva de prueba: QR en el ordenador, enlace en el móvil */
+.first-step-qr,
+.first-step-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.first-step-qr {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+}
+
+.first-step-qr img {
+    flex: none;
+    width: 96px;
+    height: 96px;
+    padding: 4px;
+    border: 1px solid var(--border-soft);
+    border-radius: var(--border-radius-sm);
+    background: var(--surface);
+}
+
+.first-step-qr p,
+.first-step-copy p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 13.5px;
+    line-height: 1.45;
+}
+
+@media (min-width: 900px) {
+    .first-step-copy { display: none; }
+}
+
+@media (max-width: 899px) {
+    .first-step-qr { display: none; }
+}
+
+/* Aviso tras copiar el enlace (lo pone js/pages/first-steps.js) */
+.first-steps-status:empty {
+    display: none;
+}
+
+.first-steps-status {
+    margin-bottom: 12px;
+}
+
+.first-steps-status:focus {
+    outline: none;
+}
+
+.first-steps-status .alert {
+    margin: 0;
+}
+
+.first-steps-status a {
+    color: inherit;
+    font-weight: 700;
+}
+
+.first-step-review,
+.first-step-waiting {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.45;
+}
+
+.first-step-review { color: var(--warning-text); }
+.first-step-waiting { color: var(--text-muted); font-weight: 600; }
+.first-step-review i,
+.first-step-waiting i { margin-top: 2px; }
+
+/* El enlace y la reserva de prueba esperan a que se publique el centro */
+.first-step.is-waiting .first-step-art { opacity: 0.6; }
+
+.first-steps-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    margin-top: 14px;
+}
 
 /* Sugerencia bajo los pasos: aceptar las citas automáticamente */
 .first-steps-tip {
     display: flex;
     align-items: flex-start;
     gap: 8px;
-    margin: 14px 0 0;
+    margin: 0;
     color: var(--text-muted);
     font-size: 14px;
     line-height: 1.45;
@@ -148,41 +270,46 @@ a.first-step-link:focus-visible {
 .first-steps-tip i { margin-top: 2px; color: var(--primary-text); }
 .first-steps-tip a { color: var(--primary-text); font-weight: 600; }
 
-/* Hecho: el número pasa a verde y el dibujo se apaga un poco, para que salte a la vista lo que falta */
-.first-step.is-done .first-step-num { background: var(--success-strong); }
-.first-step.is-done .first-step-art { opacity: 0.6; }
+.first-steps-hide {
+    margin: 0 0 0 auto;
+}
 
+/* Escritorio: dos columnas de filas, como los accesos del panel; si queda uno suelto, ocupa el ancho entero */
 @media (min-width: 900px) {
     .first-steps-list {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .first-step:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
     }
 
     .first-steps-list--single {
         grid-template-columns: minmax(0, 420px);
     }
 
-    .first-step-link {
-        flex-direction: column;
-        align-items: stretch;
-        text-align: center;
-        padding: 14px 16px 18px;
-    }
-
     .first-step-art {
-        flex: none;
-        width: 100%;
-        max-width: 200px;
-        margin: 0 auto;
-    }
-
-    .first-step-text {
-        align-items: center;
+        flex-basis: 84px;
     }
 }
 
+/* Móvil: sin dibujos, y la explicación solo en el primer paso y donde hace falta para hacerlo bien */
 @media (max-width: 600px) {
     .first-steps {
         padding: 18px 16px;
+        scroll-margin-top: 76px;
+    }
+
+    .first-step {
+        padding: 12px 14px;
+    }
+
+    .first-step-art {
+        display: none;
+    }
+
+    .first-step:not(:first-child) .first-step-help:not(.first-step-help--key) {
+        display: none;
     }
 }
 

@@ -123,6 +123,10 @@ public class DatabaseSeeder implements CommandLineRunner {
                 .longitude(-70.5667)
                 .timeZone("America/Santiago")
                 .build();
+        // Centros que ya funcionan: no enseñan la tarjeta «Primeros pasos» de un centro recién dado de alta
+        for (Center demo : List.of(c1, c2, c3, c4)) {
+            demo.setFirstStepsDoneAt(LocalDateTime.now());
+        }
         centerRepository.saveAll(Arrays.asList(c1, c2, c3, c4));
 
         // 2. Seed Users with Encrypted Passwords (default demo password: DEMO_PASSWORD)

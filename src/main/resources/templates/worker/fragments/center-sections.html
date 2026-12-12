@@ -154,11 +154,12 @@
     </div>
 </th:block>
 
-<!--/* ---------- Reservas: ajustes de reservas y tarjeta de puntos (dueño); enlace y cartel (todos) ---------- */-->
+<!--/* ---------- Reservas: ajustes de reservas y tarjeta de puntos (dueño); enlace, cartel y dónde ponerlo (todos) ---------- */-->
 <th:block th:fragment="reservas">
     <div class="settings-columns">
         <div class="settings-main">
-            <section class="settings-card" id="reservas">
+            <!--/* Solo el dueño: el resto del equipo no tiene nada que cambiar aquí */-->
+            <section class="settings-card" id="reservas" th:if="${isOwner}">
                 <h2 class="settings-section-title"><i class="lucide-calendar-plus" aria-hidden="true"></i> Reservas de clientes</h2>
                 <div class="alert alert-success" role="status" th:if="${bookingsMessage != null}">
                     <i class="lucide-check-circle-2" aria-hidden="true"></i>
@@ -221,30 +222,75 @@
                         </form>
                     </div>
                 </th:block>
+            </section>
 
-                <!-- Enlace corto (/c/nombre-del-centro) para la bio de Instagram, Google Maps o WhatsApp -->
-                <div class="sync-setting sync-setting--stacked">
-                    <div class="sync-setting-text">
-                        <p class="sync-setting-title" id="shortLinkLabel">Enlace para reservar</p>
-                        <p class="sync-setting-help" th:if="${center.published}">
-                            Ponlo en la bio de Instagram, en vuestra ficha de Google Maps o en WhatsApp: abre directamente
-                            vuestro centro para pedir cita. No cambia aunque cambiéis el nombre del centro.
-                        </p>
-                        <p class="sync-setting-help" th:unless="${center.published}">
-                            Funcionará en cuanto se publique el centro.
-                        </p>
-                    </div>
-                    <div class="short-link">
-                        <input type="text" class="form-control" id="shortLink" readonly th:value="${shortLink}"
-                               aria-labelledby="shortLinkLabel" value="https://cuquora.com/c/centro-historico">
-                        <button type="button" class="btn btn-secondary btn-sm" data-copy="shortLink">
-                            <i class="lucide-copy" aria-hidden="true"></i> <span>Copiar</span>
-                        </button>
-                    </div>
-                    <a class="btn btn-secondary btn-sm short-link-poster" th:href="@{/worker/center/cartel}">
-                        <i class="lucide-qr-code" aria-hidden="true"></i> <span>Cartel con QR para el mostrador</span>
-                    </a>
+            <!--/* Enlace corto (/c/nombre-del-centro) y dónde ponerlo: Google, Instagram y WhatsApp. Lo ve todo el equipo.
+                 Si lo copia el dueño con el centro publicado, cuenta como «Comparte tu enlace» de los primeros pasos */-->
+            <section class="settings-card" id="enlace">
+                <h2 class="settings-section-title"><i class="lucide-link-2" aria-hidden="true"></i> Tu enlace para reservar</h2>
+                <p class="form-help settings-intro" th:if="${center.published}">
+                    Abre la ficha de vuestro centro con la carta y el botón para pedir cita. No cambia aunque cambiéis el nombre del centro.
+                </p>
+                <p class="form-help settings-intro" th:unless="${center.published}">
+                    Funcionará en cuanto se publique el centro. Mientras, puedes ir mirando dónde ponerlo.
+                </p>
+                <div class="short-link">
+                    <label class="visually-hidden" for="shortLink">Enlace para reservar</label>
+                    <input type="text" class="form-control" id="shortLink" readonly th:value="${shortLink}"
+                           value="https://cuquora.com/c/centro-historico">
+                    <button type="button" class="btn btn-secondary btn-sm" data-copy="shortLink"
+                            th:attr="data-copy-notify=${isOwner and center.published and center.linkSharedAt == null} ? @{/worker/center/link/shared}">
+                        <i class="lucide-copy" aria-hidden="true"></i> <span>Copiar</span>
+                    </button>
                 </div>
+                <a class="btn btn-secondary btn-sm short-link-poster" th:href="@{/worker/center/cartel}">
+                    <i class="lucide-qr-code" aria-hidden="true"></i> <span>Cartel con QR para el mostrador</span>
+                </a>
+
+                <h3 class="share-guide-title">Dónde ponerlo</h3>
+                <div class="share-guide">
+                    <details class="share-guide-item">
+                        <summary>
+                            <i class="lucide-map-pin" aria-hidden="true"></i> <span>Google y Google Maps</span>
+                            <i class="lucide-chevron-down share-guide-chevron" aria-hidden="true"></i>
+                        </summary>
+                        <ol>
+                            <li>Busca tu centro en Google con la cuenta que gestiona su ficha y pulsa «Editar perfil».</li>
+                            <li>En «Información», busca «Enlaces de citas» (en algunas fichas sale como «Reservas»).</li>
+                            <li>Pega el enlace y guarda. Google puede tardar un par de días en enseñarlo.</li>
+                        </ol>
+                    </details>
+                    <details class="share-guide-item">
+                        <summary>
+                            <i class="lucide-instagram" aria-hidden="true"></i> <span>Instagram</span>
+                            <i class="lucide-chevron-down share-guide-chevron" aria-hidden="true"></i>
+                        </summary>
+                        <ol>
+                            <li>En tu perfil, pulsa «Editar perfil» y después «Enlaces».</li>
+                            <li>Pulsa «Añadir enlace externo», pega el enlace y ponle de título «Pide cita».</li>
+                            <li>Añade a tu biografía «Reserva en el enlace» para que se vea.</li>
+                        </ol>
+                    </details>
+                    <details class="share-guide-item">
+                        <summary>
+                            <i class="lucide-message-circle" aria-hidden="true"></i> <span>WhatsApp Business</span>
+                            <i class="lucide-chevron-down share-guide-chevron" aria-hidden="true"></i>
+                        </summary>
+                        <ol>
+                            <li>En «Ajustes» &gt; «Herramientas para la empresa» &gt; «Perfil de empresa», pega el enlace en «Sitio web».</li>
+                            <li>En «Herramientas para la empresa», abre «Mensaje de bienvenida» y «Mensaje de ausencia» y pega este mensaje:</li>
+                        </ol>
+                        <div class="short-link">
+                            <label class="visually-hidden" for="whatsAppMessage">Mensaje para WhatsApp</label>
+                            <input type="text" class="form-control" id="whatsAppMessage" readonly
+                                   th:value="${'Pide tu cita aquí: ' + shortLink}" value="Pide tu cita aquí: https://cuquora.com/c/centro-historico">
+                            <button type="button" class="btn btn-secondary btn-sm" data-copy="whatsAppMessage">
+                                <i class="lucide-copy" aria-hidden="true"></i> <span>Copiar mensaje</span>
+                            </button>
+                        </div>
+                    </details>
+                </div>
+                <p class="form-help">Estas aplicaciones cambian sus menús a menudo. Si no encuentras un apartado, busca «enlace» en sus ajustes.</p>
             </section>
 
             <!--/* Normas del centro: las escribe el dueño; salen en la ficha pública y antes de pedir cita.

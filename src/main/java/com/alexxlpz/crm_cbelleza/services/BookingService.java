@@ -183,6 +183,10 @@ public class BookingService {
         if (confirmed) {
             releaseTakenProposals(center, saved);
         }
+        // «Haz una reserva de prueba» de los primeros pasos: cuenta la primera cita pedida desde la web
+        if (center.getFirstClientBookingAt() == null) {
+            center.setFirstClientBookingAt(LocalDateTime.now(clock));
+        }
         return saved;
     }
 
