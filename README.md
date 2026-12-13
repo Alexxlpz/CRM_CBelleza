@@ -27,7 +27,10 @@ La aplicación está en español y en beta (0.10.0). La 1.0 llegará cuando se a
 - análisis de ingresos, visitas y clientes que han dejado de venir, exportable a CSV
 - gestión del equipo con invitaciones por correo y permisos de dueño o trabajador
 - reseñas con respuesta del centro
-- enlace corto y cartel con QR para el mostrador
+- enlace corto y cartel con QR para el mostrador, con los pasos para ponerlo en Google, Instagram y WhatsApp Business
+- normas del centro que la clienta lee antes de reservar
+- WhatsApp con el mensaje ya escrito desde la ficha, la agenda y el panel
+- «Primeros pasos» que guían a un centro nuevo hasta su primera reserva
 
 ## Para los clientes
 
@@ -35,7 +38,7 @@ La aplicación está en español y en beta (0.10.0). La 1.0 llegará cuando se a
 
 El buscador tiene listado y mapa, con filtros para centros abiertos ahora, con ofertas o con buena nota. Solo se ofrecen las horas en las que el tratamiento cabe entero.
 
-Desde «Mis citas» se ve lo reservado, se responde a una propuesta del centro y se consultan los puntos. Las reseñas solo se pueden escribir tras una cita completada, así que todas vienen de alguien que ha ido. Un día antes de la cita llega un recordatorio por correo.
+Desde «Mis citas» se ve lo reservado, se responde a una propuesta del centro y se consultan los puntos. Las reseñas solo se pueden escribir tras una cita completada, así que todas vienen de alguien que ha ido. Un día antes de la cita llega un recordatorio por correo con «Confirmo» y «No puedo ir», que funcionan sin iniciar sesión, y cada cita confirmada se puede añadir a Google Calendar, Apple u Outlook.
 
 ## Cómo va una cita
 
@@ -70,7 +73,7 @@ La aplicación queda en <http://localhost:8080>. El perfil `dev` usa H2 en memor
 Sin SMTP configurado, los correos se escriben en la consola. Es la forma de ver los enlaces de invitación y de alta de centro mientras se desarrolla.
 
 ```bash
-mvn test
+mvn test   # con Docker abierto: los tests usan PostgreSQL 16 (Testcontainers)
 ```
 
 Para levantar todo en Docker (app, API de productos y PostgreSQL) con el perfil `dev`, en IntelliJ basta con el botón «Cuquora en Docker» (carpeta `.run/`); por consola:

@@ -95,11 +95,11 @@
                 <div class="hero-meta-row">
                     <div class="hero-meta-item">
                         <span>Periodo de Desarrollo:</span>
-                        <strong>Julio 2026 – Noviembre 2026</strong>
+                        <strong>Julio 2026 – Diciembre 2026</strong>
                     </div>
                     <div class="hero-meta-item">
                         <span>Commits Registrados:</span>
-                        <strong>105 commits (hasta el 30 nov 2026; 0.10.0-beta + cambios sin publicar)</strong>
+                        <strong>117 commits (hasta el 12 dic 2026; 0.10.0-beta + cambios sin publicar)</strong>
                     </div>
                     <div class="hero-meta-item">
                         <span>Metodología:</span>
@@ -116,17 +116,17 @@
                         <div class="section-icon">🧭</div>
                         <div>
                             <h2>El proyecto de un vistazo</h2>
-                            <p style="margin: 0; font-size: 0.95rem;">Diez fases en cuatro meses; pulsa una para ir a sus commits</p>
+                            <p style="margin: 0; font-size: 0.95rem;">Diez fases en cinco meses; pulsa una para ir a sus commits</p>
                         </div>
                     </div>
                 </div>
 
                 <div class="stats">
-                    <div><b>105</b><span>commits</span></div>
+                    <div><b>117</b><span>commits</span></div>
                     <div><b>10</b><span>fases</span></div>
-                    <div><b>36</b><span>migraciones de base de datos</span></div>
-                    <div><b>515</b><span>tests (30 nov)</span></div>
-                    <div><b>0.9.0</b><span>beta, en cuquora.com</span></div>
+                    <div><b>40</b><span>migraciones de base de datos</span></div>
+                    <div><b>604</b><span>tests (12 dic)</span></div>
+                    <div><b>0.10.0</b><span>beta, en cuquora.com</span></div>
                 </div>
 
                 <figure class="diagram">
@@ -1508,6 +1508,96 @@
                         </div>
                     </div>
 
+                    <!-- 1-6 dic: teléfono y documentación -->
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-content">
+                            <div class="timeline-header">
+                                <span class="commit-hash">e132be4 · b6eef8e · 3266294 · 5248ef3 · 8173748 · 2fb43ce</span>
+                                <span class="commit-date">📅 1 al 6 de Diciembre, 2026</span>
+                                <span class="commit-author">👤 alejandro</span>
+                            </div>
+                            <h4>Campo de teléfono y guía para desarrolladores ampliada</h4>
+                            <ul class="text-secondary" style="margin-left: 1.5rem; font-size: 0.88rem;">
+                                <li>El selector de prefijo del teléfono del registro (<code>phone-input.js</code>) se ajusta para que el prefijo y el número se lean y se escriban mejor.</li>
+                                <li>Revisión de <code>SecurityConfig</code> y <code>PasswordChangeInterceptor</code>.</li>
+                                <li>La guía para desarrolladores explica el inicio de sesión con contraseña y con Google, las defensas (CSRF, recordar sesión, rol equivocado) y el campo de teléfono.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- 7-8 dic: calendario, WhatsApp y auditoría -->
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-content">
+                            <div class="timeline-header">
+                                <span class="commit-hash">e2bbf9e · b3690fc</span>
+                                <span class="commit-date">📅 7 y 8 de Diciembre, 2026</span>
+                                <span class="commit-author">👤 alejandro</span>
+                            </div>
+                            <h4>«Añadir al calendario», WhatsApp con mensaje escrito y auditoría de fallos</h4>
+                            <ul class="text-secondary" style="margin-left: 1.5rem; font-size: 0.88rem;">
+                                <li>«Añadir al calendario» en «Mis citas» (Google y <code>.ics</code>) y el <code>.ics</code> adjunto en los correos de cita confirmada o cambiada.</li>
+                                <li>Enlaces <code>wa.me</code> con el mensaje ya escrito en la ficha, la agenda, «Hoy» y «Por aprobar»; la agenda dice si la clienta recibió correo tras cada cambio.</li>
+                                <li>Sesión de una hora que no caduca mientras se usa la web, denunciar reseñas y ocultarlas desde administración (<code>V37</code>), anular un canje de puntos, reseñas y cartera por páginas, reservas como mucho a 6 meses.</li>
+                                <li>Cambios de cita y puntos con el centro bloqueado (sin carreras), errores de negocio sin 500, recordatorios que se reintentan y copias de seguridad cifradas. 571 tests.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- 9 dic: confirmar asistencia -->
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-content">
+                            <div class="timeline-header">
+                                <span class="commit-hash">753523b</span>
+                                <span class="commit-date">📅 9 de Diciembre, 2026</span>
+                                <span class="commit-author">👤 alejandro</span>
+                            </div>
+                            <h4>«Confirmo» y «No puedo ir» en el recordatorio</h4>
+                            <ul class="text-secondary" style="margin-left: 1.5rem; font-size: 0.88rem;">
+                                <li>El recordatorio de 24 h lleva dos botones que abren <code>/cita/{token}</code>, una página pública donde se confirma o se anula sin iniciar sesión (<code>V38</code>).</li>
+                                <li>La agenda y «Hoy» enseñan quién ha confirmado y quién no ha contestado. El enlace sobrevive a un cambio de hora y, pasada la cita, ya no enseña los detalles.</li>
+                                <li>«Denunciar» una reseña abre un modal y la barra del equipo se mantiene en las páginas públicas. 589 tests.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- 10-11 dic: normas del centro -->
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-content">
+                            <div class="timeline-header">
+                                <span class="commit-hash">321a5a7 · fa4e3b0</span>
+                                <span class="commit-date">📅 10 y 11 de Diciembre, 2026</span>
+                                <span class="commit-author">👤 alejandro</span>
+                            </div>
+                            <h4>Normas del centro</h4>
+                            <ul class="text-secondary" style="margin-left: 1.5rem; font-size: 0.88rem;">
+                                <li>El dueño escribe hasta 500 caracteres en Ajustes → Reservas (<code>V39</code>); salen en la ficha pública y encima del botón de reservar, plegadas en el móvil si pasan de 4 líneas.</li>
+                                <li>Arreglados dos tests que dependían de la fecha (<code>AgendaTests</code>, <code>HoursChangeTests</code>). 594 tests.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- 12 dic: primeros pasos -->
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-content">
+                            <div class="timeline-header">
+                                <span class="commit-hash">d030d4c</span>
+                                <span class="commit-date">📅 12 de Diciembre, 2026</span>
+                                <span class="commit-author">👤 alejandro</span>
+                            </div>
+                            <h4>«Primeros pasos» con cinco pasos y «Dónde poner tu enlace»</h4>
+                            <ul class="text-secondary" style="margin-left: 1.5rem; font-size: 0.88rem;">
+                                <li>Tarjeta en el panel con lo que le falta a un centro nuevo: carta, foto, equipo, compartir el enlace y una reserva de prueba (QR en el ordenador). Cada paso se va al hacerlo (<code>V40</code>).</li>
+                                <li>«Dónde poner tu enlace» con los pasos para Google, Instagram y WhatsApp Business en Ajustes → Reservas.</li>
+                                <li>Los apartados de Ajustes a los que se llega por un enlace ya no quedan bajo la barra de arriba. 604 tests.</li>
+                            </ul>
+                        </div>
+                    </div>
+
                 </div>
             </section>
 
@@ -1641,15 +1731,15 @@
                         <div class="step-num">1</div>
                         <div class="step-body">
                             <h4>Pasarela de Pagos Online (Stripe / Redsys)</h4>
-                            <p>Cobro de señal o pago íntegro por adelantado al momento de reservar online, reduciendo las tasas de inasistencia (no-show) prácticamente a cero.</p>
+                            <p>Cobro de señal o pago íntegro por adelantado al momento de reservar online, reduciendo las tasas de inasistencia (no-show) prácticamente a cero. Si se cobra o se emiten tickets o facturas, hará falta cumplir Verifactu (obligatorio en 2027: registro encadenado con huella, QR verificable y envío a Hacienda).</p>
                         </div>
                     </div>
 
                     <div class="step-card">
                         <div class="step-num">2</div>
                         <div class="step-body">
-                            <h4>Recordatorios por WhatsApp</h4>
-                            <p>El recordatorio por correo 24 horas antes ya existe. Falta enviarlo también por WhatsApp Business (plantillas aprobadas por Meta y consentimiento del cliente).</p>
+                            <h4>WhatsApp automático</h4>
+                            <p>El recordatorio por correo 24 horas antes ya trae «Confirmo» y «No puedo ir», y el equipo abre WhatsApp con el mensaje escrito (<code>wa.me</code>, 8 dic). Falta que el aviso salga solo por WhatsApp Business o SMS (plantillas aprobadas por Meta y consentimiento del cliente).</p>
                         </div>
                     </div>
 
@@ -1680,8 +1770,8 @@
                     <div class="step-card">
                         <div class="step-num">6</div>
                         <div class="step-body">
-                            <h4>Lista de Espera, Bonos y Varios Tratamientos por Cita</h4>
-                            <p>Vender escaneando el código ya está (13 nov). Lo siguiente de la comparativa con la competencia: avisar al cliente si se libera un hueco, varios tratamientos en una misma cita y bonos o tarjetas regalo.</p>
+                            <h4>Varios Tratamientos por Cita</h4>
+                            <p>Vender escaneando el código ya está (13 nov). De la comparativa con la competencia queda reservar varios tratamientos en una misma cita (por ejemplo, manicura y pedicura seguidas). La lista de espera y los bonos se descartaron.</p>
                         </div>
                     </div>
                 </div>
