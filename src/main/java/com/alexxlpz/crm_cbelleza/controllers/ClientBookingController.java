@@ -167,6 +167,12 @@ public class ClientBookingController {
                 .map(Appointment::getId)
                 .collect(Collectors.toSet());
         model.addAttribute("changeableIds", changeable);
+        // Las que puede anular ella misma: una confirmada, solo dentro del plazo del centro
+        Set<Long> cancellable = appointments.upcoming().stream()
+                .filter(app -> bookingService.clientCancelProblem(app).isEmpty())
+                .map(Appointment::getId)
+                .collect(Collectors.toSet());
+        model.addAttribute("cancellableIds", cancellable);
         // «Añadir al calendario»: solo las confirmadas, y no las que ya están en su Google Calendar conectado
         GoogleCalendarService.CalendarSyncStatus calendarSync = googleCalendar.status(client.getId());
         model.addAttribute("calendarSync", calendarSync);

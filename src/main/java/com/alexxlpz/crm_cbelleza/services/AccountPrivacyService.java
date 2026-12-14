@@ -151,7 +151,7 @@ public class AccountPrivacyService {
         List<Appointment> clientAppointments = appointments.findByClientIdOrderByDateTimeDesc(clientId);
         for (Appointment appointment : clientAppointments) {
             if (isCancellable(appointment)) {
-                booking.cancelByClient(clientId, appointment.getId());
+                booking.cancelForDeletedAccount(clientId, appointment.getId());
             }
         }
         googleCalendar.disconnect(clientId);

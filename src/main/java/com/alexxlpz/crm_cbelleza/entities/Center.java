@@ -78,6 +78,14 @@ public class Center {
     @Builder.Default
     private int clientRescheduleHours = 24;
 
+    /**
+     * Hasta cuántas horas antes de una cita confirmada puede el cliente anularla desde la web («Mis citas» o «No puedo
+     * ir» del recordatorio); después tiene que llamar al centro. 0 = hasta que empieza.
+     */
+    @Column(name = "client_cancel_hours", nullable = false)
+    @Builder.Default
+    private int clientCancelHours = 0;
+
     /** Normas del centro para las clientas (avisar si no puede venir, llegar antes...); nulo = sin normas. */
     @Column(name = "booking_rules", length = 1000)
     private String bookingRules;

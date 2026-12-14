@@ -221,6 +221,29 @@
                             <button type="submit" class="btn btn-secondary btn-sm">Guardar</button>
                         </form>
                     </div>
+
+                    <!-- Hasta cuándo puede el cliente anular él mismo una cita confirmada (después, por teléfono) -->
+                    <div class="sync-setting sync-setting--stacked">
+                        <div class="sync-setting-text">
+                            <p class="sync-setting-title">Anulaciones por el cliente</p>
+                            <p class="sync-setting-help" th:if="${center.clientCancelHours > 0}"
+                               th:text="${'Tus clientes pueden anular su cita desde la web hasta ' + center.clientCancelHours + ' h antes. Después tienen que llamaros.'}">
+                                Tus clientes pueden anular su cita desde la web hasta 24 h antes. Después tienen que llamaros.
+                            </p>
+                            <p class="sync-setting-help" th:unless="${center.clientCancelHours > 0}">Tus clientes pueden anular su cita desde la web hasta que empieza.</p>
+                        </div>
+                        <form th:action="@{/worker/center/cancel-hours}" method="post" class="reschedule-setting">
+                            <label class="visually-hidden" for="cancelHours">Plazo para anular</label>
+                            <select id="cancelHours" name="hours" class="form-control">
+                                <option value="0" th:selected="${center.clientCancelHours == 0}">Hasta que empiece</option>
+                                <option value="2" th:selected="${center.clientCancelHours == 2}">Hasta 2 h antes</option>
+                                <option value="12" th:selected="${center.clientCancelHours == 12}">Hasta 12 h antes</option>
+                                <option value="24" th:selected="${center.clientCancelHours == 24}">Hasta 24 h antes</option>
+                                <option value="48" th:selected="${center.clientCancelHours == 48}">Hasta 48 h antes</option>
+                            </select>
+                            <button type="submit" class="btn btn-secondary btn-sm">Guardar</button>
+                        </form>
+                    </div>
                 </th:block>
             </section>
 
@@ -239,7 +262,8 @@
                     <input type="text" class="form-control" id="shortLink" readonly th:value="${shortLink}"
                            value="https://cuquora.com/c/centro-historico">
                     <button type="button" class="btn btn-secondary btn-sm" data-copy="shortLink"
-                            th:attr="data-copy-notify=${isOwner and center.published and center.linkSharedAt == null} ? @{/worker/center/link/shared}">
+                            th:with="notifyUrl=@{/worker/center/link/shared}"
+                            th:attr="data-copy-notify=${isOwner and center.published and center.linkSharedAt == null ? notifyUrl : null}">
                         <i class="lucide-copy" aria-hidden="true"></i> <span>Copiar</span>
                     </button>
                 </div>

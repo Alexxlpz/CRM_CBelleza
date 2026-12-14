@@ -97,6 +97,11 @@
                     <p class="booking-mode" th:unless="${center.autoAcceptBookings}">
                         <i class="lucide-hourglass" aria-hidden="true"></i> El centro revisará tu solicitud y te avisaremos cuando la confirme.
                     </p>
+                    <!--/* Plazo del centro para anular desde la web (Ajustes > Reservas): mejor saberlo antes de reservar */-->
+                    <p class="booking-mode" th:if="${center.clientCancelHours > 0}">
+                        <i class="lucide-calendar-x" aria-hidden="true"></i>
+                        <span th:text="${'Podrás anularla desde «Mis citas» hasta ' + center.clientCancelHours + ' h antes. Después, llama al centro.'}">Podrás anularla desde «Mis citas» hasta 24 h antes. Después, llama al centro.</span>
+                    </p>
                     <div th:replace="~{client/fragments/center-rules :: beforeBooking(${center})}"></div>
                     <!--/* Consentimiento para la ficha técnica (art. 9 RGPD): opcional, una sola vez por centro. Si lo marca,
                          el equipo ya no tiene que pedírselo. Para retirarlo o borrar datos, habla con el centro. */-->

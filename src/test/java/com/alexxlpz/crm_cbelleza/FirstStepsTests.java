@@ -173,9 +173,16 @@ class FirstStepsTests {
         Center center = reload(c);
         center.setAutoAcceptBookings(true);
         centers.saveAndFlush(center);
-        page = dashboardOf(c.owner());
-        assertFalse(page.contains("recházala"));
-        assertTrue(page.contains("anúlala después en la agenda"));
+        try {
+            page = dashboardOf(c.owner());
+            assertFalse(page.contains("recházala"));
+            assertTrue(page.contains("anúlala después en la agenda"));
+        } finally {
+            // Esta clase no deshace sus cambios (no es @Transactional): otros tests comprueban que ningún centro
+            // empieza con las citas automáticas
+            center.setAutoAcceptBookings(false);
+            centers.saveAndFlush(center);
+        }
     }
 
     @Test

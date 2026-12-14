@@ -216,6 +216,19 @@ public class CenterService {
         return centerRepository.save(center);
     }
 
+    /** Plazos que puede elegir el dueño para que el cliente anule él mismo una cita confirmada (0 = hasta que empiece). */
+    public static final List<Integer> CLIENT_CANCEL_OPTIONS = List.of(0, 2, 12, 24, 48);
+
+    /** Hasta cuántas horas antes de una cita confirmada puede el cliente anularla desde la web. */
+    public Center setClientCancelHours(Long centerId, int hours) {
+        if (!CLIENT_CANCEL_OPTIONS.contains(hours)) {
+            throw new BusinessRuleException("Elige uno de los plazos de la lista.");
+        }
+        Center center = getCenterById(centerId);
+        center.setClientCancelHours(hours);
+        return centerRepository.save(center);
+    }
+
     /** Largo máximo de las normas del centro: unas 6-8 líneas, para que se lean antes de reservar (la columna admite 1000). */
     public static final int BOOKING_RULES_MAX_LENGTH = 500;
 

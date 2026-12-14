@@ -79,18 +79,21 @@
             </div>
         </div>
 
-        <!-- Cambiar la hora (dentro del plazo del centro) y anular: solicitudes y citas confirmadas que aún no han empezado -->
-        <div class="appointment-card-footer" th:if="${(app.status.name() == 'PENDING' or app.status.name() == 'CONFIRMED') and app.upcoming}">
-            <a class="btn btn-secondary btn-sm" th:if="${changeableIds != null and changeableIds.contains(app.id)}"
+        <!-- Cambiar la hora y anular, cada uno dentro de su plazo del centro: solicitudes y citas confirmadas que aún no han
+             empezado. Lo que ya no puede hacer ella misma, por teléfono -->
+        <div class="appointment-card-footer" th:if="${(app.status.name() == 'PENDING' or app.status.name() == 'CONFIRMED') and app.upcoming}"
+             th:with="canChange=${changeableIds != null and changeableIds.contains(app.id)},
+                      canCancel=${cancellableIds == null or cancellableIds.contains(app.id)}">
+            <a class="btn btn-secondary btn-sm" th:if="${canChange}"
                th:href="@{/client/appointments/{id}/cambiar(id=${app.id})}">
                 <i class="lucide-calendar-clock" aria-hidden="true"></i> Cambiar hora
             </a>
-            <p class="appointment-change-hint" th:unless="${changeableIds != null and changeableIds.contains(app.id)}">
+            <p class="appointment-change-hint" th:unless="${canChange and canCancel}">
                 <i class="lucide-phone" aria-hidden="true"></i>
-                <span>Para cambiar la hora, llama a <th:block th:text="${app.center.name}">Centro Histórico</th:block><th:block th:unless="${#strings.isEmpty(app.center.phone)}">: <th:block th:replace="~{fragments/tel :: link(${app.center.phone})}"></th:block></th:block>.</span>
+                <span><th:block th:text="${!canChange and !canCancel} ? 'Para cambiar la hora o anular, llama a' : (${canChange} ? 'Para anular, llama a' : 'Para cambiar la hora, llama a')">Para cambiar la hora, llama a</th:block> <th:block th:text="${app.center.name}">Centro Histórico</th:block><th:block th:unless="${#strings.isEmpty(app.center.phone)}">: <th:block th:replace="~{fragments/tel :: link(${app.center.phone})}"></th:block></th:block>.</span>
             </p>
             <div class="appointment-card-actions">
-                <form th:action="@{/client/appointments/{id}/cancel(id=${app.id})}" method="post"
+                <form th:action="@{/client/appointments/{id}/cancel(id=${app.id})}" method="post" th:if="${canCancel}"
                       th:attr="data-confirm=${app.status.name() == 'PENDING'} ? 'Se retirará tu solicitud y avisaremos al centro.' : 'Avisaremos al centro de que no vas a ir y el hueco quedará libre para otra persona.'"
                       th:data-confirm-title="${app.status.name() == 'PENDING'} ? '¿Retirar la solicitud?' : '¿Anular la cita?'"
                       data-confirm-button="Anular">

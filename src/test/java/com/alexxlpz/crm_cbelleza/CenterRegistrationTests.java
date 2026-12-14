@@ -136,7 +136,10 @@ class CenterRegistrationTests {
             assertNull(worker.getPassword());
             assertFalse(AppUserDetails.from(worker).isEnabled(), "Sin contraseña no puede entrar todavía");
         }
-        assertEquals(2, invitations.count());
+        // Una invitación para cada una (contar todas fallaría con las que dejan otras clases de test)
+        for (User worker : List.of(owner, nerea)) {
+            assertEquals(1, invitations.findByUserId(worker.getId()).size());
+        }
     }
 
     @Test

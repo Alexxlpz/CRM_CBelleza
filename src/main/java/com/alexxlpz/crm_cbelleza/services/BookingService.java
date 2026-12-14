@@ -236,11 +236,26 @@ public class BookingService {
         save(appointment, AppointmentChange.PROPOSAL_DECLINED);
     }
 
-    /** El cliente anula una solicitud, una propuesta o una cita confirmada que aún no ha empezado. */
+    /**
+     * El cliente anula una solicitud, una propuesta o una cita confirmada que aún no ha empezado; una confirmada, solo
+     * dentro del plazo del centro ({@link Center#getClientCancelHours()}).
+     */
     @Transactional
     public void cancelByClient(Long clientId, Long appointmentId) {
         Center center = lockCenterOfClientAppointment(clientId, appointmentId);
         cancelForClient(findForClient(clientId, appointmentId), center);
+    }
+
+    /**
+     * El cliente borra su cuenta: sus citas por venir se anulan aunque estén dentro del plazo del centro para anular
+     * desde la web (la cuenta deja de existir, no puede llamar desde ella). El centro recibe el aviso de siempre.
+     */
+    @Transactional
+    public void cancelForDeletedAccount(Long clientId, Long appointmentId) {
+        Center center = lockCenterOfClientAppointment(clientId, appointmentId);
+        Appointment appointment = findForClient(clientId, appointmentId);
+        ensureStillCancellable(appointment, CenterClock.now(clock, center));
+        cancelAsClient(appointment);
     }
 
     /**
@@ -271,15 +286,47 @@ public class BookingService {
     }
 
     private void cancelForClient(Appointment appointment, Center center) {
-        LocalDateTime now = CenterClock.now(clock, center);
-        AppointmentStatus status = appointment.statusAt(now);
-        if (!(status.isOpen() || status == AppointmentStatus.CONFIRMED) || !appointment.getDateTime().isAfter(now)) {
-            throw new BusinessRuleException("Esta cita ya no se puede anular.");
-        }
+        ensureClientCanCancel(appointment, center, CenterClock.now(clock, center));
+        cancelAsClient(appointment);
+    }
+
+    private void cancelAsClient(Appointment appointment) {
         appointment.setStatus(AppointmentStatus.CANCELLED);
         clearProposal(appointment);
         appointment.recordChange(AppointmentChange.CANCELLED_BY_CLIENT, LocalDateTime.now(clock));
         save(appointment, AppointmentChange.CANCELLED_BY_CLIENT);
+    }
+
+    /** Por qué el cliente no puede anular él mismo esta cita (estado o plazo del centro); vacío si puede. */
+    public Optional<String> clientCancelProblem(Appointment appointment) {
+        try {
+            ensureClientCanCancel(appointment, appointment.getCenter(), CenterClock.now(clock, appointment.getCenter()));
+            return Optional.empty();
+        } catch (BusinessRuleException e) {
+            return Optional.of(e.getMessage());
+        }
+    }
+
+    /**
+     * Una solicitud o una propuesta se puede retirar mientras no haya empezado; una cita confirmada, hasta
+     * {@link Center#getClientCancelHours()} horas antes (0 = hasta que empieza). Después hay que llamar al centro.
+     */
+    private static void ensureClientCanCancel(Appointment appointment, Center center, LocalDateTime now) {
+        ensureStillCancellable(appointment, now);
+        int hours = center.getClientCancelHours();
+        if (hours > 0 && appointment.statusAt(now) == AppointmentStatus.CONFIRMED
+                && appointment.getDateTime().isBefore(now.plusHours(hours))) {
+            throw new BusinessRuleException("Solo se puede anular desde la web hasta " + hours + " h antes de la cita. Llama a "
+                    + center.getName() + " para anularla.");
+        }
+    }
+
+    /** Solicitud, propuesta o cita confirmada que aún no ha empezado. */
+    private static void ensureStillCancellable(Appointment appointment, LocalDateTime now) {
+        AppointmentStatus status = appointment.statusAt(now);
+        if (!(status.isOpen() || status == AppointmentStatus.CONFIRMED) || !appointment.getDateTime().isAfter(now)) {
+            throw new BusinessRuleException("Esta cita ya no se puede anular.");
+        }
     }
 
     /**

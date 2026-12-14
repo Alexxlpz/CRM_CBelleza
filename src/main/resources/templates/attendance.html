@@ -30,7 +30,7 @@
             <div class="form-card" th:if="${attendance != null}" th:with="state=${attendance.state().name()}">
                 <div class="form-card-header form-card-header--divided">
                     <h1 class="approval-title" th:switch="${state}">
-                        <th:block th:case="'OPEN'" th:text="${wantsToCancel} ? '¿Anulamos tu cita?' : '¿Vienes a tu cita?'">¿Vienes a tu cita?</th:block>
+                        <th:block th:case="'OPEN'" th:text="${!wantsToCancel} ? '¿Vienes a tu cita?' : (${attendance.canCancel()} ? '¿Anulamos tu cita?' : '¿No puedes venir?')">¿Vienes a tu cita?</th:block>
                         <th:block th:case="'CONFIRMED'">Cita confirmada</th:block>
                         <th:block th:case="'CANCELLED'">Cita anulada</th:block>
                         <th:block th:case="*">Esta cita ya ha pasado</th:block>
@@ -38,10 +38,11 @@
                     <p>
                         <th:block th:if="${attendance.clientName() != null}" th:text="${'Hola, ' + attendance.clientName() + '.'}">Hola, Sofía.</th:block>
                         <th:block th:switch="${state}">
-                            <th:block th:case="'OPEN'" th:text="${wantsToCancel}
-                                    ? 'Si no puedes venir, anúlala y el hueco quedará libre para otra persona.'
-                                    : 'Confírmalo y el centro sabrá que te espera.'">Confírmalo y el centro sabrá que te espera.</th:block>
-                            <th:block th:case="'CONFIRMED'">El centro ya sabe que vienes. Si al final no puedes, anúlala aquí.</th:block>
+                            <th:block th:case="'OPEN'" th:text="${!wantsToCancel} ? 'Confírmalo y el centro sabrá que te espera.'
+                                    : (${attendance.canCancel()} ? 'Si no puedes venir, anúlala y el hueco quedará libre para otra persona.'
+                                    : 'Faltan menos de ' + ${attendance.callToCancelHours()} + ' h para tu cita, así que ya no se puede anular desde aquí. Llama a ' + ${attendance.centerName()} + ' para avisar.')">Confírmalo y el centro sabrá que te espera.</th:block>
+                            <th:block th:case="'CONFIRMED'" th:text="${attendance.canCancel()} ? 'El centro ya sabe que vienes. Si al final no puedes, anúlala aquí.'
+                                    : 'El centro ya sabe que vienes. Si al final no puedes, llama al centro.'">El centro ya sabe que vienes. Si al final no puedes, anúlala aquí.</th:block>
                             <th:block th:case="'CANCELLED'">Si quieres otra cita, pídela en Cuquora o llama al centro.</th:block>
                             <th:block th:case="*">Si necesitas algo, llama al centro.</th:block>
                         </th:block>
@@ -91,21 +92,35 @@
                             <i class="lucide-calendar-check" aria-hidden="true"></i> Confirmo que voy
                         </button>
                     </form>
-                    <form th:action="@{/cita/{token}/anular(token=${token})}" method="post"
+                    <form th:action="@{/cita/{token}/anular(token=${token})}" method="post" th:if="${attendance.canCancel()}"
                           data-confirm="El hueco quedará libre para otra persona y avisaremos al centro."
                           data-confirm-title="¿Anular tu cita?" data-confirm-button="Anular cita">
                         <button type="submit" class="btn btn-secondary btn-lg">
                             <i class="lucide-calendar-x" aria-hidden="true"></i> No puedo ir
                         </button>
                     </form>
+                    <!--/* Pasado el plazo del centro para anular desde la web: llamar en lugar de «No puedo ir» */-->
+                    <a class="btn btn-secondary btn-lg" th:if="${!attendance.canCancel() and attendance.centerPhone() != null}"
+                       th:href="${'tel:' + #strings.replace(attendance.centerPhone(), ' ', '')}">
+                        <i class="lucide-phone" aria-hidden="true"></i> Llamar al centro
+                    </a>
                 </div>
+                <p class="attendance-call-hint" th:if="${state == 'OPEN' and !wantsToCancel and !attendance.canCancel()}"
+                   th:text="${'Si no puedes venir, llama al centro: faltan menos de ' + attendance.callToCancelHours() + ' h y ya no se puede anular desde aquí.'}">
+                    Si no puedes venir, llama al centro: faltan menos de 24 h y ya no se puede anular desde aquí.
+                </p>
 
                 <div class="approval-actions attendance-actions" th:if="${state == 'OPEN' and wantsToCancel}">
-                    <form th:action="@{/cita/{token}/anular(token=${token})}" method="post">
+                    <form th:action="@{/cita/{token}/anular(token=${token})}" method="post" th:if="${attendance.canCancel()}">
                         <button type="submit" class="btn btn-danger btn-lg">
                             <i class="lucide-calendar-x" aria-hidden="true"></i> Anular mi cita
                         </button>
                     </form>
+                    <!--/* Pasado el plazo del centro para anular desde la web: llamar en lugar de «No puedo ir» */-->
+                    <a class="btn btn-primary btn-lg" th:if="${!attendance.canCancel() and attendance.centerPhone() != null}"
+                       th:href="${'tel:' + #strings.replace(attendance.centerPhone(), ' ', '')}">
+                        <i class="lucide-phone" aria-hidden="true"></i> Llamar al centro
+                    </a>
                     <form th:action="@{/cita/{token}/confirmar(token=${token})}" method="post">
                         <button type="submit" class="btn btn-secondary btn-lg">
                             <i class="lucide-calendar-check" aria-hidden="true"></i> Sí que voy
@@ -114,13 +129,18 @@
                 </div>
 
                 <div class="approval-actions attendance-actions" th:if="${state == 'CONFIRMED'}">
-                    <form th:action="@{/cita/{token}/anular(token=${token})}" method="post"
+                    <form th:action="@{/cita/{token}/anular(token=${token})}" method="post" th:if="${attendance.canCancel()}"
                           data-confirm="El hueco quedará libre para otra persona y avisaremos al centro."
                           data-confirm-title="¿Anular tu cita?" data-confirm-button="Anular cita">
                         <button type="submit" class="btn btn-secondary btn-lg">
                             <i class="lucide-calendar-x" aria-hidden="true"></i> No puedo ir
                         </button>
                     </form>
+                    <!--/* Pasado el plazo del centro para anular desde la web: llamar en lugar de «No puedo ir» */-->
+                    <a class="btn btn-secondary btn-lg" th:if="${!attendance.canCancel() and attendance.centerPhone() != null}"
+                       th:href="${'tel:' + #strings.replace(attendance.centerPhone(), ' ', '')}">
+                        <i class="lucide-phone" aria-hidden="true"></i> Llamar al centro
+                    </a>
                 </div>
 
                 <p class="attendance-account" th:if="${attendance.hasAccount()}">

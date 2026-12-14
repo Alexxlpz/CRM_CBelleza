@@ -56,14 +56,20 @@ public class AttendanceService {
      * Lo que enseña la página del enlace. Tratamiento, hora y profesional solo mientras la cita está por venir (nulos
      * después: un correo reenviado o un registro de accesos no los descubre). {@code when}: «martes 10 de diciembre a
      * las 11:00» (hora del centro); {@code previousWhen}: la hora de antes si el centro o ella la han movido;
-     * {@code hasAccount}: puede entrar en «Mis citas».
+     * {@code hasAccount}: puede entrar en «Mis citas»; {@code callToCancelHours}: el plazo del centro para anular desde
+     * la web si ya ha pasado (entonces solo puede llamar), 0 si aún puede anularla desde el enlace.
      */
     public record AttendanceView(State state, String clientName, String treatmentName, String when, String previousWhen,
                                  String workerName, String centerName, String centerAddress, String centerPhone,
-                                 String directionsUrl, boolean hasAccount) {
+                                 String directionsUrl, boolean hasAccount, int callToCancelHours) {
 
         public boolean isAnswerable() {
             return state == State.OPEN || state == State.CONFIRMED;
+        }
+
+        /** «No puedo ir» anula la cita; si no, la página enseña «Llamar al centro». */
+        public boolean canCancel() {
+            return callToCancelHours == 0;
         }
     }
 
@@ -79,6 +85,9 @@ public class AttendanceService {
         String firstName = client != null && client.getName() != null ? client.getName().trim().split("\\s+")[0] : null;
         // La hora de antes solo mientras puede contestar: en una cita anulada no aporta nada
         boolean moved = appointment.getPreviousDateTime() != null && (state == State.OPEN || state == State.CONFIRMED);
+        // Pasado el plazo del centro para anular desde la web, «No puedo ir» ya no anula: tiene que llamar
+        boolean callToCancel = (state == State.OPEN || state == State.CONFIRMED)
+                && booking.clientCancelProblem(appointment).isPresent();
         return new AttendanceView(
                 state,
                 firstName,
@@ -90,7 +99,8 @@ public class AttendanceService {
                 blankToNull(center.getAddress()),
                 blankToNull(center.getPhone()),
                 center.getDirectionsUrl(),
-                client != null && client.hasAccount() && !client.isDeleted());
+                client != null && client.hasAccount() && !client.isDeleted(),
+                callToCancel ? center.getClientCancelHours() : 0);
     }
 
     /** «Confirmo»: la agenda y «Hoy» lo marcan. Pulsarlo otra vez no cambia nada. */

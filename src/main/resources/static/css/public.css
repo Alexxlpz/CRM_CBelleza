@@ -907,3 +907,10 @@
 .approval-photo {
     max-width: 360px;
 }
+
+/* Pasado el plazo del centro para anular desde la web: por qué no está «No puedo ir» */
+.attendance-call-hint {
+    margin: 14px 0 0;
+    color: var(--text-muted);
+    font-size: 14px;
+}

@@ -454,6 +454,19 @@ public class WorkerCenterController {
         return "redirect:/worker/center/reservas";
     }
 
+    /** Hasta cuántas horas antes puede el cliente anular él mismo una cita confirmada (0 = hasta que empiece). */
+    @PostMapping("/worker/center/cancel-hours")
+    public String updateClientCancel(@AuthenticationPrincipal AppUserDetails worker,
+                                     @RequestParam int hours,
+                                     RedirectAttributes redirect) {
+        centerService.setClientCancelHours(worker.getCenterId(), hours);
+        redirect.addFlashAttribute("bookingsMessage", hours == 0
+                ? "Guardado: tus clientes podrán anular sus citas desde la web hasta que empiecen."
+                : "Guardado: tus clientes podrán anular sus citas desde la web hasta " + hours
+                        + " h antes. Después tendrán que llamaros.");
+        return "redirect:/worker/center/reservas";
+    }
+
     @PostMapping("/worker/center/rules")
     public String updateBookingRules(@AuthenticationPrincipal AppUserDetails worker,
                                      @RequestParam(required = false) String rules,
