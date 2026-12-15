@@ -82,7 +82,8 @@ class CenterPosterTests {
                 .andExpect(header().string("Content-Disposition",
                         containsString("qr-" + centerService.shortSlug(center()) + ".png")))
                 .andReturn().getResponse().getContentAsByteArray();
-        assertEquals(shortLink(), decode(png));
+        // Con la etiqueta del cartel: «Análisis» cuenta las reservas que llegan por él
+        assertEquals(shortLink() + "?desde=qr", decode(png));
     }
 
     @Test
@@ -99,8 +100,8 @@ class CenterPosterTests {
         Center other = users.findByEmailIgnoreCase(TestUsers.WORKER_CENTER_2).orElseThrow().getCenter();
         byte[] png = mvc.perform(get("/worker/center/qr.png").with(TestUsers.as(users, TestUsers.WORKER_CENTER_2)))
                 .andReturn().getResponse().getContentAsByteArray();
-        assertEquals("http://localhost/c/" + centerService.shortSlug(other), decode(png));
-        assertNotEquals(shortLink(), decode(png));
+        assertEquals("http://localhost/c/" + centerService.shortSlug(other) + "?desde=qr", decode(png));
+        assertNotEquals(shortLink() + "?desde=qr", decode(png));
     }
 
     @Test

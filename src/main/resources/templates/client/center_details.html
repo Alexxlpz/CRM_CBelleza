@@ -15,6 +15,8 @@
     <main class="main-container booking-page">
         <!-- Error Modal Component -->
         <div th:replace="~{fragments/modals :: bookingError(${bookingError})}"></div>
+        <!--/* «Correo confirmado», «Te hemos enviado otro correo»… */-->
+        <div th:replace="~{fragments/alerts :: flash}"></div>
 
         <!-- Center Hero Header Component -->
         <div th:replace="~{client/fragments/center-hero :: hero(${center})}"></div>
@@ -24,6 +26,10 @@
                 <i class="lucide-calendar-plus" aria-hidden="true"></i>
                 Solicitar Cita de Estética
             </h2>
+            <!--/* Sin confirmar el correo no se pide cita: el aviso va antes de elegir, para no llegar al final y no poder */-->
+            <th:block th:if="${emailToConfirm != null}">
+                <div th:replace="~{client/fragments/confirm-email :: box(${emailToConfirm}, ${bookingPath})}"></div>
+            </th:block>
 
             <form th:action="@{/client/booking}" method="post" id="bookingForm" novalidate
                   th:classappend="${not #lists.isEmpty(treatments)} ? 'booking-form--split'"
@@ -112,9 +118,14 @@
                         </label>
                         <p class="consent-help">Es opcional y solo te lo preguntamos una vez en cada centro. Si cambias de idea, díselo al centro.</p>
                     </div>
-                    <button type="submit" class="btn btn-primary btn-lg btn-block">
+                    <button type="submit" class="btn btn-primary btn-lg btn-block" th:if="${emailToConfirm == null}">
                         <i class="lucide-check-circle" aria-hidden="true"></i> <span th:text="${center.autoAcceptBookings} ? 'Reservar cita' : 'Solicitar cita'">Solicitar cita</span>
                     </button>
+                    <!--/* En lugar de «Solicitar cita»: confirmar el correo y volver aquí */-->
+                    <a class="btn btn-primary btn-lg btn-block booking-needs-email" th:if="${emailToConfirm != null}"
+                       th:href="${'/client/verificar-correo?volver=' + bookingPath}">
+                        <i class="lucide-mail-check" aria-hidden="true"></i> <span>Confirma tu correo para pedir cita</span>
+                    </a>
                 </div>
             </form>
         </section>

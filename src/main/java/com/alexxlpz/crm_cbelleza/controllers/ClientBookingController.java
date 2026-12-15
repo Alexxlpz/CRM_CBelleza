@@ -1,9 +1,11 @@
 package com.alexxlpz.crm_cbelleza.controllers;
 
+import com.alexxlpz.crm_cbelleza.booking.BookingSourceTracker;
 import com.alexxlpz.crm_cbelleza.entities.Appointment;
 import com.alexxlpz.crm_cbelleza.entities.AppointmentStatus;
 import com.alexxlpz.crm_cbelleza.entities.Center;
 import com.alexxlpz.crm_cbelleza.entities.Treatment;
+import com.alexxlpz.crm_cbelleza.entities.User;
 import com.alexxlpz.crm_cbelleza.exceptions.BusinessRuleException;
 import com.alexxlpz.crm_cbelleza.googlecalendar.GoogleCalendarService;
 import com.alexxlpz.crm_cbelleza.security.AppUserDetails;
@@ -16,6 +18,7 @@ import com.alexxlpz.crm_cbelleza.services.LoyaltyService;
 import com.alexxlpz.crm_cbelleza.services.OpeningHoursService;
 import com.alexxlpz.crm_cbelleza.services.ReviewService;
 import com.alexxlpz.crm_cbelleza.services.UserService;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -57,6 +60,7 @@ public class ClientBookingController {
     private final CenterPageModel centerPage;
     private final ClientCardService clientCards;
     private final GoogleCalendarService googleCalendar;
+    private final BookingSourceTracker bookingSources;
 
     public ClientBookingController(CenterService centerService,
                                    UserService userService,
@@ -67,8 +71,10 @@ public class ClientBookingController {
                                    ReviewService reviewService,
                                    CenterPageModel centerPage,
                                    ClientCardService clientCards,
-                                   GoogleCalendarService googleCalendar) {
+                                   GoogleCalendarService googleCalendar,
+                                   BookingSourceTracker bookingSources) {
         this.googleCalendar = googleCalendar;
+        this.bookingSources = bookingSources;
         this.centerPage = centerPage;
         this.clientCards = clientCards;
         this.reviewService = reviewService;
@@ -88,14 +94,18 @@ public class ClientBookingController {
 
     /**
      * Ficha del centro con la reserva, por su nombre en la dirección ({@code /client/centers/centro-historico}: nunca
-     * el id). {@code tratamiento}: «Volver a reservar» lo deja ya elegido (si sigue en la carta).
+     * el id). {@code tratamiento}: «Volver a reservar» lo deja ya elegido (si sigue en la carta). {@code desde}: por
+     * dónde llegó la clienta (Instagram, el cartel QR…), que se apunta en la cita que pida (BookingSourceTracker).
      */
     @GetMapping("/client/centers/{slug}")
     public String centerDetails(@AuthenticationPrincipal AppUserDetails user,
                                 @PathVariable String slug,
                                 @RequestParam(name = "tratamiento", required = false) Long treatmentId,
+                                @RequestParam(name = "desde", required = false) String source,
+                                HttpServletRequest request,
                                 Model model) {
         Center center = centerService.getPublishedBySlug(slug);
+        bookingSources.remember(request, center.getId(), source);
         List<Treatment> treatments = centerPage.addCenter(model, center, false);
         model.addAttribute("selectedTreatmentId", treatments.stream()
                 .map(Treatment::getId)
@@ -106,6 +116,9 @@ public class ClientBookingController {
         model.addAttribute("selectedWorkerId", null);
         // Casilla del consentimiento para la ficha técnica: solo la primera vez en cada centro
         model.addAttribute("askHealthConsent", user != null && !clientCards.hasHealthConsent(center.getId(), user.getId()));
+        // Sin confirmar el correo no se pide cita: el aviso con «Reenviar el correo», que vuelve a esta reserva
+        addEmailToConfirm(model, user);
+        model.addAttribute("bookingPath", "/client/centers/" + centerService.shortSlug(center));
         return "client/center_details";
     }
 
@@ -128,9 +141,11 @@ public class ClientBookingController {
                        @RequestParam(required = false) Long workerId,
                        @RequestParam("dateTime") String dateTime,
                        @RequestParam(defaultValue = "false") boolean healthConsent,
+                       HttpServletRequest request,
                        RedirectAttributes redirect) {
         try {
-            Appointment appointment = bookingService.requestBooking(client.getId(), centerId, treatmentId, workerId, parse(dateTime));
+            Appointment appointment = bookingService.requestBooking(client.getId(), centerId, treatmentId, workerId,
+                    parse(dateTime), bookingSources.sourceFor(request, centerId));
             if (healthConsent) {
                 clientCards.recordConsentFromClient(centerId, client.getId());
             }
@@ -186,6 +201,7 @@ public class ClientBookingController {
         model.addAttribute("loyaltyCards", loyaltyService.cardsOfClient(client.getId()));
         model.addAttribute("centerSlugs", centerService.shortSlugs());
         model.addAttribute("activePage", "appointments");
+        addEmailToConfirm(model, client);
         return "client/appointments";
     }
 
@@ -308,5 +324,14 @@ public class ClientBookingController {
         } catch (DateTimeParseException | NullPointerException e) {
             throw new BusinessRuleException("Selecciona un día y una hora válidos.");
         }
+    }
+
+    /**
+     * {@code emailToConfirm}: el correo de la clienta si aún no lo ha confirmado (client/fragments/confirm-email.html).
+     * Se lee de la base de datos y no de la sesión: lo puede haber confirmado en otra pestaña o en el móvil.
+     */
+    private void addEmailToConfirm(Model model, AppUserDetails user) {
+        User account = user == null ? null : userService.getUser(user.getId());
+        model.addAttribute("emailToConfirm", account != null && !account.isEmailVerified() ? account.getEmail() : null);
     }
 }

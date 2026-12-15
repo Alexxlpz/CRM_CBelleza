@@ -1,5 +1,6 @@
 package com.alexxlpz.crm_cbelleza.entities;
 
+import com.alexxlpz.crm_cbelleza.booking.BookingSource;
 import com.alexxlpz.crm_cbelleza.booking.CenterTimeZones;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
@@ -87,6 +88,11 @@ public class Appointment {
 
     @Column(name = "created_at")
     private LocalDateTime createdAt;
+
+    /** Por dónde llegó la clienta que la pidió desde la web; nulo en las que crea el centro y en las anteriores a V43. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "booking_source", length = 20)
+    private BookingSource bookingSource;
 
     /** Último cambio y cuándo: alimenta las campanas de avisos y los correos. */
     @Enumerated(EnumType.STRING)

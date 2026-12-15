@@ -7,6 +7,7 @@ import com.alexxlpz.crm_cbelleza.forms.TaxIds;
 import com.alexxlpz.crm_cbelleza.services.CenterRegistrationService;
 import com.alexxlpz.crm_cbelleza.services.CenterRegistrationService.Invitee;
 import com.alexxlpz.crm_cbelleza.services.CenterRegistrationService.Registration;
+import com.alexxlpz.crm_cbelleza.services.EmailConfirmationService;
 import com.alexxlpz.crm_cbelleza.services.InvitationService;
 import com.alexxlpz.crm_cbelleza.services.PasswordResetService;
 import org.slf4j.Logger;
@@ -131,6 +132,21 @@ public class CenterOnboardingMailService {
                         "name", name,
                         "invitationUrl", invitationUrl(siteUrl, token),
                         "validityDays", InvitationService.VALIDITY_DAYS))));
+    }
+
+    /**
+     * Código para confirmar el correo, al registrarse, al pulsar «Reenviar código» o al corregir el correo
+     * (EmailConfirmationService). El código va también en el asunto: se lee en la notificación sin abrir el correo.
+     */
+    @Async
+    public void sendEmailConfirmation(String name, String email, EmailConfirmationService.Sent sent, String siteUrl) {
+        sendSafely(new EmailMessage(email, null, null,
+                sent.code() + " es tu código de Cuquora",
+                render("email/email-confirmation", Map.of(
+                        "name", name,
+                        "code", sent.code(),
+                        "confirmUrl", siteUrl + "/confirmar-correo/" + sent.token(),
+                        "validityMinutes", EmailConfirmationService.VALIDITY.toMinutes()))));
     }
 
     /** Enlace de «¿Olvidaste tu contraseña?» (PasswordResetService). */

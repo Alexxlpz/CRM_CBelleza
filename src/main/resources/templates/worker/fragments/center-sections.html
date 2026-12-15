@@ -248,7 +248,9 @@
             </section>
 
             <!--/* Enlace corto (/c/nombre-del-centro) y dónde ponerlo: Google, Instagram y WhatsApp. Lo ve todo el equipo.
-                 Si lo copia el dueño con el centro publicado, cuenta como «Comparte tu enlace» de los primeros pasos */-->
+                 Si lo copia el dueño con el centro publicado, cuenta como «Comparte tu enlace» de los primeros pasos.
+                 Un solo enlace: Instagram, Google… se reconocen por la web de la que viene la clienta (BookingSource). WhatsApp
+                 no lo dice, así que el mensaje de bienvenida lleva ?desde=whatsapp para «De dónde vienen tus reservas» */-->
             <section class="settings-card" id="enlace">
                 <h2 class="settings-section-title"><i class="lucide-link-2" aria-hidden="true"></i> Tu enlace para reservar</h2>
                 <p class="form-help settings-intro" th:if="${center.published}">
@@ -307,7 +309,7 @@
                         <div class="short-link">
                             <label class="visually-hidden" for="whatsAppMessage">Mensaje para WhatsApp</label>
                             <input type="text" class="form-control" id="whatsAppMessage" readonly
-                                   th:value="${'Pide tu cita aquí: ' + shortLink}" value="Pide tu cita aquí: https://cuquora.com/c/centro-historico">
+                                   th:value="${'Pide tu cita aquí: ' + shortLink + '?desde=whatsapp'}" value="Pide tu cita aquí: https://cuquora.com/c/centro-historico?desde=whatsapp">
                             <button type="button" class="btn btn-secondary btn-sm" data-copy="whatsAppMessage">
                                 <i class="lucide-copy" aria-hidden="true"></i> <span>Copiar mensaje</span>
                             </button>

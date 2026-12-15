@@ -1,5 +1,6 @@
 package com.alexxlpz.crm_cbelleza.controllers;
 
+import com.alexxlpz.crm_cbelleza.booking.BookingSourceTracker;
 import com.alexxlpz.crm_cbelleza.config.GoogleLoginSettings;
 import com.alexxlpz.crm_cbelleza.config.SiteModelAdvice;
 import com.alexxlpz.crm_cbelleza.entities.User;
@@ -12,17 +13,24 @@ import com.alexxlpz.crm_cbelleza.security.AuthenticationSessionService;
 import com.alexxlpz.crm_cbelleza.security.LoginFailureHandler;
 import com.alexxlpz.crm_cbelleza.security.PublicFormLimiter;
 import com.alexxlpz.crm_cbelleza.security.RoleHomes;
+import com.alexxlpz.crm_cbelleza.services.CenterService;
+import com.alexxlpz.crm_cbelleza.services.EmailConfirmationService;
 import com.alexxlpz.crm_cbelleza.services.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
+import org.springframework.security.web.savedrequest.RequestCache;
+import org.springframework.security.web.savedrequest.SavedRequest;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.net.URI;
 
 /**
  * Acceso a la cuenta: pantalla de login (el POST lo procesa Spring Security), registro de clientes
@@ -37,9 +45,19 @@ public class AuthController {
     private final PublicFormLimiter limiter;
     private final CenterOnboardingMailService mailService;
     private final SiteModelAdvice site;
+    private final EmailConfirmationService confirmations;
+    private final CenterService centers;
+    private final BookingSourceTracker bookingSources;
+    /** La página que pidió antes de entrar (Spring Security la guarda al mandarla al login), p. ej. reservar en un centro. */
+    private final RequestCache requestCache = new HttpSessionRequestCache();
 
     public AuthController(UserService userService, AuthenticationSessionService authSession, GoogleLoginSettings google,
-                          PublicFormLimiter limiter, CenterOnboardingMailService mailService, SiteModelAdvice site) {
+                          PublicFormLimiter limiter, CenterOnboardingMailService mailService, SiteModelAdvice site,
+                          EmailConfirmationService confirmations, CenterService centers,
+                          BookingSourceTracker bookingSources) {
+        this.confirmations = confirmations;
+        this.centers = centers;
+        this.bookingSources = bookingSources;
         this.userService = userService;
         this.authSession = authSession;
         this.google = google;
@@ -100,8 +118,13 @@ public class AuthController {
                         + " para activar tu cuenta. Abre el enlace y pon ahí tu contraseña.");
                 return "redirect:/login";
             }
+            // Si venía de pedir cita en un centro, vuelve a esa reserva (y el enlace del correo también)
+            String bookingPage = EmailConfirmationService.safeReturnPath(savedPath(request, response));
+            confirmations.start(client, bookingPage).ifPresent(sent ->
+                    mailService.sendEmailConfirmation(client.getName(), client.getEmail(), sent, site.siteUrl()));
             authSession.login(client, request, response);
-            return "redirect:" + RoleHomes.CLIENT_HOME;
+            // «Revisa tu correo»: el código de 6 cifras que le acabamos de mandar
+            return "redirect:" + EmailConfirmationController.screen(bookingPage);
         } catch (BusinessRuleException e) {
             redirect.addFlashAttribute("errorMessage", e.getMessage());
             redirect.addFlashAttribute("name", form.name());
@@ -110,6 +133,32 @@ public class AuthController {
             redirect.addFlashAttribute("phoneCountry", form.phoneCountryOrDefault());
             return "redirect:/register";
         }
+    }
+
+    /**
+     * Ruta (sin dominio) de la página guardada antes de mandarla al login, que se olvida aquí; nula si no hay. Si era la
+     * reserva de un centro con etiqueta de origen ({@code ?desde=instagram}), se apunta ya en la sesión: la vuelta
+     * tras confirmar el correo no la lleva.
+     */
+    private String savedPath(HttpServletRequest request, HttpServletResponse response) {
+        SavedRequest saved = requestCache.getRequest(request, response);
+        if (saved == null) {
+            return null;
+        }
+        requestCache.removeRequest(request, response);
+        String path;
+        try {
+            path = URI.create(saved.getRedirectUrl()).getPath();
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+        String bookingPage = EmailConfirmationService.safeReturnPath(path);
+        String[] source = saved.getParameterValues("desde");
+        if (bookingPage != null && source != null && source.length > 0) {
+            centers.findPublishedBySlug(bookingPage.substring(bookingPage.lastIndexOf('/') + 1))
+                    .ifPresent(center -> bookingSources.remember(request, center.getId(), source[0]));
+        }
+        return path;
     }
 
     @GetMapping("/profile")

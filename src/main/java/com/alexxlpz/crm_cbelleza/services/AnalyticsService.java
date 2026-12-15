@@ -1,5 +1,6 @@
 package com.alexxlpz.crm_cbelleza.services;
 
+import com.alexxlpz.crm_cbelleza.booking.BookingSource;
 import com.alexxlpz.crm_cbelleza.booking.CenterClock;
 import com.alexxlpz.crm_cbelleza.booking.OpeningHours;
 import com.alexxlpz.crm_cbelleza.entities.AgendaBlock;
@@ -51,6 +52,9 @@ import java.util.stream.Stream;
  * <p>
  * Dos vistas: los últimos meses (el mes en curso frente al anterior) y un año entero frente al anterior.
  * Nunca se compara con meses en los que el centro aún no usaba Cuquora: saldrían a cero y parecería que crece.
+ * <p>
+ * «De dónde vienen tus reservas» cuenta las citas pedidas desde la web por el día en que se pidieron, con el origen que
+ * apuntó la reserva (V43: las de antes y las que crea el centro no lo tienen).
  */
 @Service
 @Transactional(readOnly = true)
@@ -212,6 +216,12 @@ public class AnalyticsService {
 
         ChangeBreakdown changes = view.changeWindow() == null || before == null ? null
                 : changes(shown, before, comparedVisits, previousVisits);
+        LocalDateTime sourcesSince = data.all().stream()
+                .filter(a -> a.getBookingSource() != null)
+                .map(AnalyticsService::requestedAt)
+                .min(Comparator.naturalOrder())
+                .orElse(null);
+        List<SourceRow> sources = sources(data, period, view.current(), view.previous(), sourcesSince);
 
         return new AnalyticsReport(
                 view.months(), view.year() != null, view.year(), view.previousYear(), view.nextYear(),
@@ -234,6 +244,10 @@ public class AnalyticsService {
                 weekdays(periodVisits),
                 busiestHour(periodVisits),
                 periodOccupancy.share(),
+                sources,
+                sources.stream().mapToInt(SourceRow::count).sum(),
+                sourcesSince == null ? null : dayLabel(sourcesSince.toLocalDate()),
+                sourcesSince != null && period.from().isBefore(sourcesSince),
                 !data.visits().isEmpty() || !data.sales().isEmpty());
     }
 
@@ -605,6 +619,42 @@ public class AnalyticsService {
                 .toList();
     }
 
+    /**
+     * Reservas pedidas desde la web en el periodo, por origen y de más a menos. La diferencia compara los tramos
+     * comparables, pero solo si el anterior ya es de cuando se apuntaba el origen: si no, saldría a cero y parecería
+     * que crece.
+     */
+    private static List<SourceRow> sources(CenterData data, Window period, Window compared, Window previous,
+                                           LocalDateTime since) {
+        Map<BookingSource, Integer> counts = sourceCounts(data, period);
+        int total = counts.values().stream().mapToInt(Integer::intValue).sum();
+        int top = counts.values().stream().mapToInt(Integer::intValue).max().orElse(0);
+        boolean compare = previous != null && since != null && !previous.from().isBefore(since);
+        Map<BookingSource, Integer> comparedCounts = compare ? sourceCounts(data, compared) : Map.of();
+        Map<BookingSource, Integer> previousCounts = compare ? sourceCounts(data, previous) : Map.of();
+        return counts.entrySet().stream()
+                .sorted(Map.Entry.<BookingSource, Integer>comparingByValue().reversed()
+                        .thenComparing(Map.Entry.comparingByKey()))
+                .map(e -> new SourceRow(e.getKey(), e.getValue(), percent(e.getValue(), total), percent(e.getValue(), top),
+                        compare ? comparedCounts.getOrDefault(e.getKey(), 0) - previousCounts.getOrDefault(e.getKey(), 0) : null))
+                .toList();
+    }
+
+    private static Map<BookingSource, Integer> sourceCounts(CenterData data, Window window) {
+        Map<BookingSource, Integer> counts = new EnumMap<>(BookingSource.class);
+        for (Appointment appointment : data.all()) {
+            if (appointment.getBookingSource() != null && window.contains(requestedAt(appointment))) {
+                counts.merge(appointment.getBookingSource(), 1, Integer::sum);
+            }
+        }
+        return counts;
+    }
+
+    /** Cuándo se pidió la cita (las muy antiguas no lo tienen: su fecha). */
+    private static LocalDateTime requestedAt(Appointment appointment) {
+        return appointment.getCreatedAt() != null ? appointment.getCreatedAt() : appointment.getDateTime();
+    }
+
     private List<TeamRow> team(CenterData data, Window period, List<Appointment> periodVisits, List<Appointment> compared,
                                List<Appointment> previous, Occupancy occupancy) {
         Map<Long, Integer> visitsByWorker = visitsByWorker(periodVisits);
@@ -713,6 +763,11 @@ public class AnalyticsService {
 
     private static LocalDateTime min(LocalDateTime a, LocalDateTime b) {
         return b == null || a.isBefore(b) ? a : b;
+    }
+
+    /** «15 dic de 2026». */
+    private static String dayLabel(LocalDate day) {
+        return day.getDayOfMonth() + " " + shortMonthName(YearMonth.from(day)) + " de " + day.getYear();
     }
 
     /** «1-18 sept», o «1 sept» el primer día del mes. */
@@ -930,6 +985,25 @@ public class AnalyticsService {
     }
 
     /**
+     * Reservas pedidas desde la web que llegaron por un sitio. {@code percent}: % del total de reservas con origen;
+     * {@code share}: % frente al primero, para el largo de la barra; {@code diff}: frente al tramo anterior (null si no
+     * se compara).
+     */
+    public record SourceRow(BookingSource source, int count, int percent, int share, Integer diff) {
+        public String label() {
+            return source.label();
+        }
+
+        public String icon() {
+            return source.icon();
+        }
+
+        public String diffLabel() {
+            return diff == null ? null : signed(diff);
+        }
+    }
+
+    /**
      * Rendimiento de un profesional en el periodo. {@code occupancy}: % de su tiempo de trabajo con cita (null si no
      * trabajó ninguna franja); {@code rating}: nota media de las reseñas de sus citas (null si no tiene).
      */
@@ -1017,6 +1091,10 @@ public class AnalyticsService {
             List<WeekdayRow> weekdays,
             Integer busiestHour,
             Integer occupancy,
+            List<SourceRow> sources,
+            int sourcedBookings,
+            String sourcesSinceLabel,
+            boolean sourcesPartial,
             boolean hasData) {
 
         /** Alto de cada barra del gráfico mensual, en % del mes más alto (de los dos años si se comparan). */
@@ -1046,6 +1124,16 @@ public class AnalyticsService {
 
         public double periodAverageTicket() {
             return periodVisits == 0 ? 0 : periodRevenue / periodVisits;
+        }
+
+        /** Los orígenes llevan diferencia frente al tramo anterior: el subtítulo explica el paréntesis. */
+        public boolean sourcesCompared() {
+            return !sources.isEmpty() && sources.getFirst().diff() != null;
+        }
+
+        /** Hay reservas sin etiqueta ni pista: se explica qué es «Enlace directo». */
+        public boolean sourcesIncludeDirect() {
+            return sources.stream().anyMatch(row -> row.source() == BookingSource.DIRECT);
         }
 
         /** Algún mes visible es el primero con Cuquora: se explica la bolita en la leyenda. */

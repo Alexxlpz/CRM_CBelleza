@@ -564,7 +564,7 @@
                             <tr>
                                 <td><code>/worker/analytics?meses=3|6|12</code> · <code>?anio=2025</code></td>
                                 <td><span class="http-get">GET</span></td>
-                                <td>Análisis del centro: 8 cifras (con ocupación de la agenda y clientes atendidos), fieles y a recuperar, rendimiento por profesional; por año, frente al año anterior</td>
+                                <td>Análisis del centro: 8 cifras (con ocupación de la agenda y clientes atendidos), fieles y a recuperar, rendimiento por profesional y de dónde vienen las reservas (Instagram, Google, WhatsApp, cartel QR, buscador…); por año, frente al año anterior</td>
                                 <td>❌ Login</td>
                                 <td>❌ Bloqueado</td>
                                 <td>👑 Solo el dueño</td>
@@ -572,7 +572,7 @@
                             <tr>
                                 <td><code>/worker/analytics/export</code></td>
                                 <td><span class="http-get">GET</span></td>
-                                <td>Descargar el análisis del periodo en CSV</td>
+                                <td>Descargar el análisis del periodo en CSV (con el origen de las reservas)</td>
                                 <td>❌ Login</td>
                                 <td>❌ Bloqueado</td>
                                 <td>👑 Solo el dueño</td>
@@ -914,12 +914,31 @@
                         <strong>/register</strong>
                         <span class="card-badge badge-guest">Público</span>
                     </div>
-                    <p>Crea una cuenta de cliente. La cuenta nueva entra al momento, con el correo sin comprobar.</p>
+                    <p>Crea una cuenta de cliente. La cuenta nueva entra al momento, con el correo sin comprobar, y va a «Revisa tu correo» (<code>/client/verificar-correo</code>) con un código de 6 cifras en su correo.</p>
                     <ul class="text-secondary" style="margin-left: 1.5rem; font-size: 0.9rem;">
                         <li><strong>Datos:</strong> nombre, correo, teléfono con prefijo de país (ver <a href="#formato-datos">Formato de los datos</a>), contraseña y confirmación.</li>
                         <li><strong>Contraseña:</strong> de 8 a 32 caracteres, solo letras, números y símbolos del teclado, y ninguna de las más usadas (<code>PasswordPolicy</code>).</li>
                         <li><strong>Correo ya conocido:</strong> si es de un cliente dado de alta a mano, no pone la contraseña: manda a ese correo un enlace de activación. Si es de una cuenta solo de Google, avisa y propone «Continuar con Google». No se aceptan correos internos <code>@cbelleza.local</code>.</li>
                         <li><strong>Límite:</strong> 10 registros por conexión y hora.</li>
+                        <li><strong>Vuelta a la reserva:</strong> si venía de pedir cita en un centro (Spring guardó esa página al mandarla a entrar), «Revisa tu correo» lleva <code>?volver=/client/centers/{nombre}</code> y al confirmar vuelve allí.</li>
+                    </ul>
+                </div>
+
+                <div class="card-feature" style="margin-bottom: 1.5rem;">
+                    <div class="card-feature-header">
+                        <span class="http-get">GET</span>
+                        <strong>/client/verificar-correo</strong>
+                        <span class="card-badge badge-client">Cliente</span>
+                    </div>
+                    <p>«Revisa tu correo»: confirmar que el correo es suyo con el código de 6 cifras (<code>EmailConfirmationService</code>, <code>EmailConfirmationController</code>, tabla <code>email_confirmations</code>, V42). Hasta confirmarlo puede mirar centros, pero no pedir cita: <code>BookingService.requestBooking</code> lanza <code>EmailNotConfirmedException</code>, la reserva cambia «Solicitar cita» por «Confirma tu correo para pedir cita» y «Mis citas» enseña el aviso.</p>
+                    <ul class="text-secondary" style="margin-left: 1.5rem; font-size: 0.9rem;">
+                        <li><strong>El código:</strong> 6 cifras al azar, en el asunto («482913 es tu código de Cuquora») y en grande en el correo. Vale 10 minutos; solo vale el último; se guarda con BCrypt. Con 5 fallos deja de valer.</li>
+                        <li><strong>La pantalla:</strong> un solo campo (<code>autocomplete="one-time-code"</code>, teclado numérico, se puede pegar) que <code>verify-email.js</code> pinta como 6 casillas y envía al escribir la sexta cifra. Sin código vivo enseña «Enviarme el código».</li>
+                        <li><strong><code>POST /client/verificar-correo</code>:</strong> comprueba <code>code</code> (quita espacios y guiones). Bien: vuelve a <code>volver</code> (solo rutas <code>/client/centers/…</code>) o a centros con «Correo confirmado». Mal: «Código incorrecto. Te quedan N intentos».</li>
+                        <li><strong><code>POST /client/verificar-correo/reenviar</code>:</strong> código nuevo; espera 60 segundos desde el anterior (la pantalla lleva la cuenta atrás) y como mucho 3 por hora.</li>
+                        <li><strong><code>POST /client/verificar-correo/cambiar-correo</code>:</strong> «¿No es tu correo? Cámbialo», solo con el correo sin confirmar. No acepta el de otra cuenta; cuenta para los 3 por hora; actualiza la sesión y olvida «Recordar mi sesión».</li>
+                        <li><strong><code>GET /confirmar-correo/{enlace}</code></strong> (público): el botón «Confirmar mi correo» del mismo correo, por si lo abre en el mismo dispositivo. Mismo plazo que el código.</li>
+                        <li>Google, las invitaciones y «¿Olvidaste tu contraseña?» ya dejan el correo confirmado; las cuentas de antes siguen como estaban.</li>
                     </ul>
                 </div>
 

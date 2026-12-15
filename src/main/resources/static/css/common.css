@@ -2060,6 +2060,11 @@ body.modal-open .info-modal-overlay.is-open .info-modal-card {
     font-weight: 500;
 }
 
+/* «Confirma tu correo para pedir cita» (client/fragments/confirm-email.html): el botón debajo del texto */
+.confirm-email-actions {
+    margin-top: 8px;
+}
+
 /* ---------- Campos de formulario (páginas públicas) ---------- */
 .form-field {
     display: flex;

@@ -468,6 +468,38 @@
                     </div>
                 </div>
             </section>
+
+            <!-- De dónde vienen tus reservas: el origen que apuntó cada reserva por internet (Instagram, cartel QR…) -->
+            <section class="analytics-panel" aria-labelledby="sourcesTitle">
+                <header class="analytics-panel-head">
+                    <h2 id="sourcesTitle"><i class="lucide-signpost" aria-hidden="true"></i> De dónde vienen tus reservas</h2>
+                    <p th:text="${!report.sourcesCompared()} ? 'Reservas pedidas por internet, según por dónde llegó la clienta' : (${paired} ? 'Reservas pedidas por internet; entre paréntesis, frente a ' + ${report.previousSeriesLabel} : 'Reservas pedidas por internet; entre paréntesis, este mes frente al mismo tramo del anterior')">Reservas pedidas por internet, según por dónde llegó la clienta</p>
+                </header>
+                <p class="analytics-panel-empty" th:if="${report.sources.isEmpty() and report.sourcesSinceLabel == null}">
+                    Aún no hay reservas con origen. Desde ahora, cada cita que te pidan por internet dirá si llegó por
+                    Instagram, Google, WhatsApp, tu cartel QR o el buscador de Cuquora.
+                </p>
+                <p class="analytics-panel-empty" th:if="${report.sources.isEmpty() and report.sourcesSinceLabel != null}">
+                    Ninguna reserva por internet en el periodo.
+                </p>
+                <ul class="rank-bars" th:unless="${report.sources.isEmpty()}">
+                    <li th:each="row : ${report.sources}">
+                        <span class="rank-bars-name source-name"><i th:class="${row.icon}" aria-hidden="true"></i> <span th:text="${row.label}">Instagram</span></span>
+                        <span class="rank-bars-value">
+                            <span th:text="${row.count} + (${row.count == 1} ? ' reserva · ' : ' reservas · ') + ${row.percent} + ' %'">12 reservas · 40 %</span>
+                            <span class="rank-diff" th:if="${row.diff != null}" th:classappend="${row.diff > 0} ? 'is-better' : (${row.diff < 0} ? 'is-worse')"
+                                  th:text="'(' + ${row.diffLabel()} + ')'">(+3)</span>
+                        </span>
+                        <span class="rank-bars-track" aria-hidden="true"><span class="rank-bars-fill" th:classappend="${'pct-' + row.share}"></span></span>
+                    </li>
+                </ul>
+                <p class="sources-note" th:if="${report.sourcesPartial}"
+                   th:text="'Se apunta desde el ' + ${report.sourcesSinceLabel} + ': las reservas de antes no tienen origen.'">Se apunta desde el 15 dic de 2026.</p>
+                <p class="sources-note" th:if="${report.sourcesIncludeDirect()}">
+                    «Enlace directo»: no se sabe de dónde viene, por ejemplo la dirección escrita a mano, un cartel antiguo o
+                    una aplicación que no lo dice.
+                </p>
+            </section>
         </div>
         </th:block>
     </main>

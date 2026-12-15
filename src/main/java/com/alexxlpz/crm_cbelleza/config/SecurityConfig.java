@@ -64,6 +64,8 @@ public class SecurityConfig {
             "/invitation/*", "/invitation/*/renew", "/invitation/*/join",
             // «¿Olvidaste tu contraseña?» (PasswordResetController)
             "/forgot-password", "/reset-password/*",
+            // Enlace de «Confirma tu correo» del registro (EmailConfirmationController): el secreto va en la ruta
+            "/confirmar-correo/*",
             // «Confirmo» y «No puedo ir» del recordatorio de cita (AttendanceController): el secreto va en la ruta
             "/cita/*", "/cita/*/confirmar", "/cita/*/anular",
             // Fotos de presentación de los centros (las de un centro sin publicar solo las sirve a su equipo)

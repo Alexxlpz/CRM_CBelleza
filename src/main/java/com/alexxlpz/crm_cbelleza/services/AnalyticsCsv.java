@@ -3,6 +3,7 @@ package com.alexxlpz.crm_cbelleza.services;
 import com.alexxlpz.crm_cbelleza.services.AnalyticsService.AnalyticsReport;
 import com.alexxlpz.crm_cbelleza.services.AnalyticsService.Kpi;
 import com.alexxlpz.crm_cbelleza.services.AnalyticsService.MonthPoint;
+import com.alexxlpz.crm_cbelleza.services.AnalyticsService.SourceRow;
 import com.alexxlpz.crm_cbelleza.services.AnalyticsService.TeamRow;
 
 import java.text.Normalizer;
@@ -12,8 +13,8 @@ import java.util.stream.Stream;
 
 /**
  * La pantalla «Análisis» en CSV para abrirla con Excel o Google Sheets en español: punto y coma entre columnas,
- * coma decimal y marca UTF-8 al principio (sin ella Excel rompe las tildes). Tres bloques: cifras del periodo,
- * mes a mes y rendimiento por profesional.
+ * coma decimal y marca UTF-8 al principio (sin ella Excel rompe las tildes). Cuatro bloques: cifras del periodo,
+ * mes a mes, rendimiento por profesional y de dónde vienen las reservas.
  */
 public final class AnalyticsCsv {
 
@@ -57,6 +58,17 @@ public final class AnalyticsCsv {
                     String.valueOf(member.noShows()),
                     member.rating() == null ? "" : number(member.rating(), 1),
                     String.valueOf(member.reviewCount()));
+        }
+        csv.append(LINE);
+
+        row(csv, "Origen de las reservas" + (report.sourcesSinceLabel() != null ? " (desde el " + report.sourcesSinceLabel() + ")" : ""),
+                "Reservas pedidas", "% del total", "Cambio");
+        if (report.sources().isEmpty()) {
+            row(csv, "Ninguna reserva por internet con origen en el periodo");
+        }
+        for (SourceRow source : report.sources()) {
+            row(csv, source.label(), String.valueOf(source.count()), String.valueOf(source.percent()),
+                    source.diff() == null ? "" : (source.diff() > 0 ? "+" : "") + source.diff());
         }
         return csv.toString();
     }

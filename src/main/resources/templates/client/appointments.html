@@ -15,6 +15,9 @@
         </div>
 
         <div th:replace="~{fragments/alerts :: flash}"></div>
+        <th:block th:if="${emailToConfirm != null}">
+            <div th:replace="~{client/fragments/confirm-email :: box(${emailToConfirm}, null)}"></div>
+        </th:block>
 
         <div class="appointments-layout" th:classappend="${!loyaltyCards.isEmpty()} ? 'has-points'">
             <div class="appointments-list">

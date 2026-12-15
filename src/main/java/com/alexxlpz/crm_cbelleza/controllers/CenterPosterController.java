@@ -1,5 +1,6 @@
 package com.alexxlpz.crm_cbelleza.controllers;
 
+import com.alexxlpz.crm_cbelleza.booking.BookingSource;
 import com.alexxlpz.crm_cbelleza.config.SiteModelAdvice;
 import com.alexxlpz.crm_cbelleza.entities.Center;
 import com.alexxlpz.crm_cbelleza.security.AppUserDetails;
@@ -20,7 +21,9 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * Cartel con QR para el mostrador («Mi Centro» > Enlace para reservar > Cartel con QR).
- * El QR lleva al enlace corto del centro ({@code /c/nombre}), que abre su ficha pública sin iniciar sesión.
+ * El QR lleva al enlace corto del centro ({@code /c/nombre}), que abre su ficha pública sin iniciar sesión. Lleva la
+ * etiqueta {@code ?desde=qr} para que «Análisis» cuente las reservas que llegan por el cartel; el texto impreso va sin
+ * ella, que se lee y se escribe mejor (escrito a mano cuenta como «Enlace directo»).
  * Lo puede imprimir o descargar cualquier trabajador del centro: no cambia nada, solo enseña datos públicos.
  */
 @Controller
@@ -47,7 +50,7 @@ public class CenterPosterController {
         model.addAttribute("shortLink", link);
         // Sin «https://» se lee mejor en papel y la cámara no lo necesita
         model.addAttribute("shortLinkText", link.replaceFirst("^https?://", ""));
-        model.addAttribute("qrSvg", qr.svg(link, "Código QR para reservar en " + center.getName()));
+        model.addAttribute("qrSvg", qr.svg(qrLink(center), "Código QR para reservar en " + center.getName()));
         model.addAttribute("openingHoursLines", openingHours.forCenter(center.getId()).describe());
         model.addAttribute("slug", centerService.shortSlug(center));
         model.addAttribute("activePage", "center");
@@ -57,7 +60,7 @@ public class CenterPosterController {
     @GetMapping("/worker/center/qr.svg")
     public ResponseEntity<byte[]> svg(@AuthenticationPrincipal AppUserDetails worker) {
         Center center = centerService.getCenterById(worker.getCenterId());
-        byte[] body = qr.svg(shortLink(center), "Código QR para reservar en " + center.getName())
+        byte[] body = qr.svg(qrLink(center), "Código QR para reservar en " + center.getName())
                 .getBytes(StandardCharsets.UTF_8);
         return download(center, "svg", MediaType.valueOf("image/svg+xml"), body);
     }
@@ -65,11 +68,15 @@ public class CenterPosterController {
     @GetMapping("/worker/center/qr.png")
     public ResponseEntity<byte[]> png(@AuthenticationPrincipal AppUserDetails worker) {
         Center center = centerService.getCenterById(worker.getCenterId());
-        return download(center, "png", MediaType.IMAGE_PNG, qr.png(shortLink(center)));
+        return download(center, "png", MediaType.IMAGE_PNG, qr.png(qrLink(center)));
     }
 
     private String shortLink(Center center) {
         return site.siteUrl() + "/c/" + centerService.shortSlug(center);
+    }
+
+    private String qrLink(Center center) {
+        return shortLink(center) + "?desde=" + BookingSource.QR.code();
     }
 
     private ResponseEntity<byte[]> download(Center center, String extension, MediaType type, byte[] body) {

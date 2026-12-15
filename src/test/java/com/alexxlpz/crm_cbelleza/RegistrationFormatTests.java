@@ -235,7 +235,7 @@ class RegistrationFormatTests {
                         .param("name", "  Laura   Gómez ").param("email", " Laura@Gmail.com ")
                         .param("phoneCountry", "34").param("phone", "699 99 99 99")
                         .param("password", "secreto12").param("confirmPassword", "secreto12"))
-                .andExpect(redirectedUrl("/centers"));
+                .andExpect(redirectedUrl("/client/verificar-correo"));
         var laura = users.findByEmailIgnoreCase("laura@gmail.com").orElseThrow();
         assertEquals("+34 699 999 999", laura.getPhone());
         assertEquals("Laura Gómez", laura.getName());
@@ -245,7 +245,7 @@ class RegistrationFormatTests {
                         .param("name", "Ana Sin Teléfono").param("email", "ana@gmail.com")
                         .param("phoneCountry", "34").param("phone", "")
                         .param("password", "secreto12").param("confirmPassword", "secreto12"))
-                .andExpect(redirectedUrl("/centers"));
+                .andExpect(redirectedUrl("/client/verificar-correo"));
         assertNull(users.findByEmailIgnoreCase("ana@gmail.com").orElseThrow().getPhone(), "el teléfono sigue siendo opcional");
     }
 

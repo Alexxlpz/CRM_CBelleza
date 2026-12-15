@@ -21,6 +21,7 @@ import com.alexxlpz.crm_cbelleza.repositories.AppointmentRepository;
 import com.alexxlpz.crm_cbelleza.repositories.ClientCardRepository;
 import com.alexxlpz.crm_cbelleza.repositories.LoyaltyMovementRepository;
 import com.alexxlpz.crm_cbelleza.repositories.NotificationDismissalRepository;
+import com.alexxlpz.crm_cbelleza.repositories.EmailConfirmationRepository;
 import com.alexxlpz.crm_cbelleza.repositories.PasswordResetRepository;
 import com.alexxlpz.crm_cbelleza.repositories.ProductSaleRepository;
 import com.alexxlpz.crm_cbelleza.repositories.ReviewRepository;
@@ -75,6 +76,7 @@ public class AccountPrivacyService {
     private final ProductSaleRepository sales;
     private final LoyaltyMovementRepository loyalty;
     private final PasswordResetRepository passwordResets;
+    private final EmailConfirmationRepository emailConfirmations;
     private final AccountInvitationRepository invitations;
     private final NotificationDismissalRepository dismissals;
     private final UserPhotoRepository photos;
@@ -90,6 +92,7 @@ public class AccountPrivacyService {
                                  ClientCardRepository cards, ClientCardTemplateService cardTemplates,
                                  ClientCardJson cardJson, ReviewRepository reviews, ProductSaleRepository sales,
                                  LoyaltyMovementRepository loyalty, PasswordResetRepository passwordResets,
+                                 EmailConfirmationRepository emailConfirmations,
                                  AccountInvitationRepository invitations, NotificationDismissalRepository dismissals,
                                  UserPhotoRepository photos, BookingService booking, GoogleCalendarService googleCalendar,
                                  PasswordEncoder passwordEncoder, PersistentTokenRepository rememberMeTokens,
@@ -105,6 +108,7 @@ public class AccountPrivacyService {
         this.sales = sales;
         this.loyalty = loyalty;
         this.passwordResets = passwordResets;
+        this.emailConfirmations = emailConfirmations;
         this.invitations = invitations;
         this.dismissals = dismissals;
         this.photos = photos;
@@ -171,6 +175,7 @@ public class AccountPrivacyService {
         cards.deleteAll(cards.findByClientId(clientId));
         loyalty.deleteAll(loyalty.findByClientId(clientId));
         passwordResets.deleteAll(passwordResets.findByUserId(clientId));
+        emailConfirmations.deleteAll(emailConfirmations.findByUserId(clientId));
         invitations.deleteAll(invitations.findByUserId(clientId));
         dismissals.deleteByUserId(clientId);
         photos.findById(clientId).ifPresent(photos::delete);

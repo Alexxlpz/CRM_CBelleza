@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* Aviso a la clienta que aún no ha confirmado su correo (EmailConfirmationService): sin confirmarlo no puede pedir
+     cita. «Introducir el código» lleva a «Revisa tu correo» (client/verify-email.html), que vuelve aquí al confirmar
+     (back: la reserva del centro, o nulo para ir al inicio). */-->
+<div class="alert alert-info alert--titled confirm-email" role="status" th:fragment="box(email, back)">
+    <i class="lucide-mail-check" aria-hidden="true"></i>
+    <div class="alert-body">
+        <strong class="alert-title">Confirma tu correo para pedir cita</strong>
+        <span>Te enviamos un código de 6 cifras a <b th:text="${email}">sofia@gmail.com</b>. Es para que nadie pueda pedir citas con tu correo.</span>
+        <div class="confirm-email-actions">
+            <a class="btn btn-primary btn-sm"
+               th:href="${back != null ? '/client/verificar-correo?volver=' + back : '/client/verificar-correo'}">
+                <i class="lucide-key-round" aria-hidden="true"></i> Introducir el código
+            </a>
+        </div>
+    </div>
+</div>
+</body>
+</html>

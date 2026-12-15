@@ -373,3 +373,238 @@
     color: var(--text-muted);
     line-height: 1.55;
 }
+
+/* ==========================================================================
+   «Revisa tu correo» (client/verify-email.html): código de 6 cifras
+   Un solo <input> (pegar, autocompletar desde el correo o el SMS, lectores de pantalla) que verify-email.js pinta
+   como casillas: con .is-enhanced el texto del campo se oculta y cada cifra va en su .code-slot. Sin JavaScript se
+   ve el campo normal, con las cifras separadas.
+   ========================================================================== */
+.verify-card {
+    text-align: left;
+}
+
+.verify-icon {
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 16px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: rgba(var(--primary-rgb), 0.16);
+    color: var(--primary-text);
+    font-size: 30px;
+    position: relative;
+    z-index: 1;
+}
+
+.verify-email {
+    color: var(--text-main);
+    overflow-wrap: anywhere;
+}
+
+.verify-form,
+.verify-options,
+.verify-later {
+    position: relative;
+    z-index: 1;
+}
+
+.code-field {
+    position: relative;
+    margin: 4px 0 12px;
+}
+
+.code-input {
+    width: 100%;
+    height: 60px;
+    padding: 0 12px;
+    border: 1px solid rgba(var(--primary-rgb), 0.45);
+    border-radius: var(--border-radius-md);
+    background: var(--surface);
+    color: var(--text-main);
+    font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: 0.5em;
+    text-align: center;
+}
+
+.code-input:focus {
+    outline: none;
+    border-color: var(--primary-dark);
+    box-shadow: 0 0 0 4px rgba(var(--primary-rgb), 0.22);
+}
+
+.code-slots {
+    display: none;
+}
+
+/* Con JavaScript: el campo queda encima, transparente (recibe el toque, el teclado y el pegado), y se ven las casillas */
+.code-field.is-enhanced .code-input {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    color: transparent;
+    caret-color: transparent;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    z-index: 2;
+    /* Que el móvil no amplíe la página al tocarlo (iPhone amplía con menos de 16 px) */
+    font-size: 16px;
+    letter-spacing: 0;
+}
+
+.code-field.is-enhanced .code-input::selection {
+    background: transparent;
+}
+
+.code-field.is-enhanced .code-slots {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+}
+
+.code-slot {
+    height: 60px;
+    display: grid;
+    place-items: center;
+    border: 1px solid rgba(var(--primary-rgb), 0.45);
+    border-radius: 14px;
+    background: var(--surface);
+    font-family: 'SFMono-Regular', Menlo, Consolas, monospace;
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--text-main);
+    transition: border-color var(--dur-base, 0.2s) ease, box-shadow var(--dur-base, 0.2s) ease;
+}
+
+/* La casilla donde va la siguiente cifra, con su cursor parpadeando */
+.code-field.is-focused .code-slot.is-active {
+    border-color: var(--primary-dark);
+    box-shadow: 0 0 0 4px rgba(var(--primary-rgb), 0.22);
+}
+
+.code-field.is-focused .code-slot.is-active:empty::after {
+    content: '';
+    width: 2px;
+    height: 26px;
+    background: var(--text-main);
+    animation: codeCaret 1s steps(1) infinite;
+}
+
+@keyframes codeCaret {
+    50% { opacity: 0; }
+}
+
+.code-field.is-wrong .code-slot,
+.code-field.is-wrong:not(.is-enhanced) .code-input {
+    border-color: var(--error);
+}
+
+.code-field.is-shaking .code-slots {
+    animation: codeShake 0.35s ease-in-out;
+}
+
+@keyframes codeShake {
+    20%, 60% { transform: translateX(-6px); }
+    40%, 80% { transform: translateX(6px); }
+}
+
+.code-field.is-checking .code-slot {
+    opacity: 0.6;
+}
+
+.code-error {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 12px;
+    color: var(--error);
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.code-help {
+    margin: 12px 0 0;
+    font-size: 13px;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.verify-options {
+    margin-top: 18px;
+    display: grid;
+    gap: 6px;
+    justify-items: center;
+    font-size: 14px;
+    color: var(--text-muted);
+}
+
+.verify-resend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 2px 6px;
+}
+
+.verify-resend .btn[disabled] {
+    opacity: 0.7;
+    cursor: default;
+}
+
+.verify-change {
+    width: 100%;
+    text-align: center;
+}
+
+.verify-change summary {
+    display: inline-block;
+    padding: 8px 10px;
+    cursor: pointer;
+    color: var(--primary-text);
+    font-weight: 600;
+    list-style: none;
+}
+
+.verify-change summary::-webkit-details-marker {
+    display: none;
+}
+
+.verify-change[open] summary {
+    margin-bottom: 8px;
+}
+
+.verify-change form {
+    text-align: left;
+}
+
+.verify-later {
+    text-align: center;
+}
+
+.verify-later p {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+@media (max-width: 400px) {
+    .code-field.is-enhanced .code-slots {
+        gap: 6px;
+    }
+
+    .code-slot {
+        height: 54px;
+        font-size: 24px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .code-field.is-shaking .code-slots,
+    .code-field.is-focused .code-slot.is-active:empty::after {
+        animation: none;
+    }
+}

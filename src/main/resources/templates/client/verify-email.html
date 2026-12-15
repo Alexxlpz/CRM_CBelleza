@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/head :: meta('Confirma tu correo - Cuquora')}"></th:block>
+    <link rel="stylesheet" th:href="@{/css/auth.css}">
+    <script th:src="@{/js/pages/verify-email.js}" defer></script>
+</head>
+<!--/* «Revisa tu correo»: justo después de registrarse y desde los avisos de la reserva y de «Mis citas»
+     (EmailConfirmationController). Un solo campo para el código (se puede pegar y el móvil lo ofrece desde el correo
+     o el SMS) que verify-email.js pinta como 6 casillas y envía solo al escribir la sexta cifra. */-->
+<body class="auth-page">
+    <div th:replace="~{fragments/navbar :: brand(true)}"></div>
+
+    <main class="auth-container">
+        <div class="auth-card verify-card">
+            <div class="verify-icon" aria-hidden="true"><i class="lucide-mail-open"></i></div>
+            <div class="auth-header">
+                <h1>Revisa tu correo</h1>
+                <p th:if="${status.codePending()}">
+                    Hemos enviado un código de <span th:text="${codeLength}">6</span> cifras a
+                    <strong class="verify-email" th:text="${status.email()}">paula@gmail.com</strong>.
+                    Escríbelo aquí para confirmar que el correo es tuyo.
+                </p>
+                <p th:unless="${status.codePending()}">
+                    Para pedir cita, confirma que <strong class="verify-email" th:text="${status.email()}">paula@gmail.com</strong>
+                    es tu correo. Te enviaremos un código de <span th:text="${codeLength}">6</span> cifras.
+                </p>
+            </div>
+
+            <div th:replace="~{fragments/alerts :: flash}"></div>
+
+            <!--/* 1. Escribir el código */-->
+            <form th:if="${status.codePending()} or ${codeError != null}" th:action="@{/client/verificar-correo}" method="post"
+                  id="codeForm" class="verify-form" novalidate>
+                <input type="hidden" name="volver" th:value="${back}" th:if="${back != null}">
+                <label for="codeInput" class="visually-hidden">Código de 6 cifras</label>
+                <div class="code-field" th:classappend="${codeError != null} ? 'is-wrong'" th:attr="data-length=${codeLength}">
+                    <input type="text" id="codeInput" name="code" class="code-input"
+                           inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*"
+                           th:maxlength="${codeLength}" required autofocus spellcheck="false"
+                           aria-describedby="codeHelp" th:attrappend="aria-describedby=${codeError != null ? ' codeError' : ''}">
+                    <div class="code-slots" aria-hidden="true">
+                        <span class="code-slot" th:each="i : ${#numbers.sequence(1, codeLength)}"></span>
+                    </div>
+                </div>
+                <p class="code-error" id="codeError" role="alert" th:if="${codeError != null}">
+                    <i class="lucide-alert-circle" aria-hidden="true"></i> <span th:text="${codeError}">Código incorrecto. Te quedan 4 intentos.</span>
+                </p>
+                <button type="submit" class="btn btn-primary btn-block btn-lg" id="codeSubmit">
+                    <i class="lucide-check-circle" aria-hidden="true"></i> <span>Confirmar</span>
+                </button>
+                <p class="code-help" id="codeHelp">
+                    Caduca en <span th:text="${validityMinutes}">10</span> minutos. ¿No lo ves? Mira en spam o en Promociones.
+                </p>
+            </form>
+
+            <!--/* Sin código vivo (caducó o nunca se mandó): primero hay que pedirlo */-->
+            <form th:unless="${status.codePending()} or ${codeError != null}" th:action="@{/client/verificar-correo/reenviar}"
+                  method="post" class="verify-form">
+                <input type="hidden" name="volver" th:value="${back}" th:if="${back != null}">
+                <button type="submit" class="btn btn-primary btn-block btn-lg">
+                    <i class="lucide-send" aria-hidden="true"></i> <span>Enviarme el código</span>
+                </button>
+            </form>
+
+            <!--/* 2. ¿No llega? Reenviar (con cuenta atrás) o corregir el correo */-->
+            <div class="verify-options">
+                <form th:if="${status.codePending()} or ${codeError != null}" th:action="@{/client/verificar-correo/reenviar}"
+                      method="post" class="verify-resend">
+                    <input type="hidden" name="volver" th:value="${back}" th:if="${back != null}">
+                    <span>¿No te ha llegado?</span>
+                    <button type="submit" class="btn btn-ghost btn-sm" id="resendButton" tabindex="-1"
+                            th:attr="data-resend-in=${status.resendInSeconds()}">
+                        <i class="lucide-rotate-ccw" aria-hidden="true"></i> <span data-resend-label>Reenviar código</span>
+                    </button>
+                </form>
+
+                <details class="verify-change" th:open="${emailError != null}">
+                    <summary tabindex="-1">¿No es tu correo? Cámbialo</summary>
+                    <form th:action="@{/client/verificar-correo/cambiar-correo}" method="post" novalidate>
+                        <input type="hidden" name="volver" th:value="${back}" th:if="${back != null}">
+                        <div class="form-group">
+                            <label for="newEmailInput" class="form-label">Tu correo correcto</label>
+                            <input type="email" id="newEmailInput" name="email" class="form-control" autocomplete="email"
+                                   maxlength="254" spellcheck="false" placeholder="ejemplo@gmail.com"
+                                   th:value="${typedEmail}" th:classappend="${emailError != null} ? 'is-invalid'"
+                                   th:attr="aria-describedby=${emailError != null ? 'newEmailError' : null}">
+                            <p class="code-error" id="newEmailError" role="alert" th:if="${emailError != null}" th:text="${emailError}">
+                                Ya hay una cuenta con ese correo.
+                            </p>
+                        </div>
+                        <button type="submit" class="btn btn-secondary btn-block">
+                            <i class="lucide-send" aria-hidden="true"></i> <span>Guardar y enviarme el código</span>
+                        </button>
+                    </form>
+                </details>
+            </div>
+
+            <div class="auth-divider"><span>o</span></div>
+
+            <div class="verify-later">
+                <a th:href="${laterUrl}" class="btn btn-ghost btn-sm" tabindex="-1">Hacerlo más tarde</a>
+                <p>Podrás mirar centros, pero para pedir cita tendrás que confirmar tu correo.</p>
+            </div>
+        </div>
+    </main>
+
+    <div th:replace="~{fragments/footer :: footer('© 2026 Cuquora CRM. Software de gestión para centros de estética.')}"></div>
+</body>
+</html>

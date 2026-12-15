@@ -1,6 +1,7 @@
 package com.alexxlpz.crm_cbelleza.services;
 
 import com.alexxlpz.crm_cbelleza.booking.AgendaSnapshot;
+import com.alexxlpz.crm_cbelleza.booking.BookingSource;
 import com.alexxlpz.crm_cbelleza.booking.CenterClock;
 import com.alexxlpz.crm_cbelleza.booking.CenterTimeZones;
 import com.alexxlpz.crm_cbelleza.booking.OpeningHours;
@@ -13,6 +14,7 @@ import com.alexxlpz.crm_cbelleza.entities.Role;
 import com.alexxlpz.crm_cbelleza.entities.Treatment;
 import com.alexxlpz.crm_cbelleza.entities.User;
 import com.alexxlpz.crm_cbelleza.exceptions.BusinessRuleException;
+import com.alexxlpz.crm_cbelleza.exceptions.EmailNotConfirmedException;
 import com.alexxlpz.crm_cbelleza.exceptions.ResourceNotFoundException;
 import com.alexxlpz.crm_cbelleza.forms.FormText;
 import com.alexxlpz.crm_cbelleza.forms.NewClientForm;
@@ -127,6 +129,13 @@ public class BookingService {
      */
     @Transactional
     public Appointment requestBooking(Long clientId, Long centerId, Long treatmentId, Long workerId, LocalDateTime start) {
+        return requestBooking(clientId, centerId, treatmentId, workerId, start, null);
+    }
+
+    /** Igual, apuntando por dónde llegó la clienta ({@code source}: Instagram, el cartel QR…; para «Análisis»). */
+    @Transactional
+    public Appointment requestBooking(Long clientId, Long centerId, Long treatmentId, Long workerId, LocalDateTime start,
+                                      BookingSource source) {
         Center center = lockCenter(centerId);
         if (!center.isPublished()) {
             throw new ResourceNotFoundException("Centro no encontrado.");
@@ -151,6 +160,10 @@ public class BookingService {
 
         User client = userRepository.findById(clientId)
                 .orElseThrow(() -> new BusinessRuleException("Cliente no encontrado en el sistema."));
+        // Quien se registró con correo y contraseña confirma antes que el correo es suyo (EmailConfirmationService)
+        if (!client.isEmailVerified()) {
+            throw new EmailNotConfirmedException(client.getEmail());
+        }
         ensureClientIsFree(clientId, center, start, treatment.getDuration(), null);
         boolean confirmed = center.isAutoAcceptBookings() && free != null;
         if (appointmentRepository.countByCenterIdAndClientIdAndStatusInAndDateTimeAfter(centerId, clientId,
@@ -177,6 +190,7 @@ public class BookingService {
                 .status(confirmed ? AppointmentStatus.CONFIRMED : AppointmentStatus.PENDING)
                 .workerMessage("")
                 .createdAt(LocalDateTime.now(clock))
+                .bookingSource(source)
                 .build();
         appointment.recordChange(change, LocalDateTime.now(clock));
         Appointment saved = save(appointment, change);

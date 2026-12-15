@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{email/layout :: layout('Hola, ' + ${name}, 'Tu código de Cuquora', ~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <p style="font-size:15px; color:#5c5550; line-height:1.6; margin:0 0 18px;">
+        Escribe este código en Cuquora para confirmar que este correo es tuyo:
+    </p>
+    <!--/* El código grande, centrado y en monoespaciada, con fondo para que se vea a la primera (y se copie fácil) */-->
+    <p style="margin:0 0 18px; text-align:center;">
+        <span th:text="${code}" style="display:inline-block; padding:14px 22px; background:#f4ede6; border-radius:12px; font-family:'SFMono-Regular', Menlo, Consolas, monospace; font-size:32px; font-weight:700; letter-spacing:8px; color:#3d3530;">123456</span>
+    </p>
+    <p style="font-size:13px; color:#857b74; text-align:center; margin:0 0 22px;">
+        Caduca en <span th:text="${validityMinutes}">10</span> minutos.
+    </p>
+    <p style="font-size:14px; color:#5c5550; line-height:1.6; margin:0 0 12px;">
+        ¿Lo estás leyendo en el mismo dispositivo? También puedes confirmarlo con un clic:
+    </p>
+    <p style="margin:0 0 20px;">
+        <a th:href="${confirmUrl}" style="display:inline-block; padding:12px 22px; background:#8a6a45; color:#ffffff; text-decoration:none; border-radius:10px; font-weight:700; font-size:14px;">Confirmar mi correo</a>
+    </p>
+    <p style="font-size:13px; color:#857b74; margin:0;">
+        Si no has creado tú una cuenta en Cuquora, ignora este correo: sin este código nadie puede pedir citas con tu correo.
+        Nunca te pediremos este código por teléfono.
+    </p>
+</th:block>
+</body>
+</html>

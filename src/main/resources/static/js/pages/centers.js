@@ -41,7 +41,9 @@ document.addEventListener('DOMContentLoaded', () => {
      *    «Solicitar cita» allí se pide iniciar sesión y después vuelve al centro con el tratamiento elegido.
      *  - Cliente: su ficha /client/centers/{nombre}, con el calendario para reservar.
      */
-    const centerUrl = center => (currentSessionRole ? '/client/centers/' : '/c/') + encodeURIComponent(center.slug);
+    // ?desde=cuquora: la reserva que salga de aquí cuenta en «Análisis» del centro como «Buscador de Cuquora»
+    const centerUrl = center => (currentSessionRole ? '/client/centers/' : '/c/') + encodeURIComponent(center.slug)
+        + '?desde=cuquora';
 
     async function showWorkerRestriction() {
         const goToPanel = await Cuquora.confirm(
