@@ -2728,6 +2728,254 @@ body.modal-open .info-modal-overlay.is-open .info-modal-card {
     margin-top: 24px;
 }
 
+/* «Ajustes → Centro → Días con horario especial» (special-hours.js) */
+.special-days {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0 0 8px;
+    padding: 0;
+    list-style: none;
+}
+
+.special-day {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 6px 14px;
+    padding: 10px 8px 10px 14px;
+    border-radius: 12px;
+    background: var(--surface-muted);
+}
+
+.special-day-text {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    min-width: 0;
+}
+
+.special-day-text strong {
+    font-size: 14.5px;
+}
+
+.special-day-label {
+    font-size: 13.5px;
+    color: var(--text-muted);
+}
+
+.special-day-hours {
+    font-size: 14px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--primary-text);
+}
+
+.special-day.is-closed .special-day-hours {
+    color: var(--danger-text);
+}
+
+.special-day-remove {
+    color: var(--text-muted);
+}
+
+.special-day-remove:hover {
+    color: var(--danger-text);
+}
+
+.special-days-empty {
+    margin: 0 0 8px;
+    font-size: 14px;
+    color: var(--text-muted);
+}
+
+/* Ventana «Ese día ya tiene horario especial» (Aceptar / Cancelar).
+   Un rango puede pisar muchos días: la ventana crece hasta un tope y a partir de ahí solo se desplaza la lista,
+   con el título, la regla y los botones siempre a la vista (también en el móvil). */
+.ui-modal.special-overlap-modal {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.special-overlap-modal > * {
+    flex-shrink: 0;
+}
+
+.special-overlap-modal > .special-overlap-scroll {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 auto;
+    min-height: 0;
+    margin: 0 0 14px;
+}
+
+.special-overlap-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: 320px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    outline: none;
+    scrollbar-width: none;
+}
+
+.special-overlap-list::-webkit-scrollbar {
+    display: none;
+}
+
+/* Barrita de desplazamiento propia: solo sale si la lista no cabe; se puede arrastrar o pulsar en el carril */
+.special-overlap-scroll.is-scrollable .special-overlap-list {
+    padding-right: 16px;
+}
+
+.special-overlap-bar {
+    display: none;
+    position: absolute;
+    top: 0;
+    right: -4px;
+    bottom: 0;
+    width: 14px;
+    cursor: pointer;
+    touch-action: none;
+}
+
+.special-overlap-scroll.is-scrollable .special-overlap-bar {
+    display: block;
+}
+
+.special-overlap-bar::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 4px;
+    width: 6px;
+    border-radius: 999px;
+    background: rgba(var(--primary-rgb), 0.18);
+}
+
+.special-overlap-thumb {
+    position: absolute;
+    top: 0;
+    left: 4px;
+    width: 6px;
+    min-height: 28px;
+    border-radius: 999px;
+    background: var(--primary-dark);
+    transition: background var(--dur-base);
+}
+
+.special-overlap-bar:hover .special-overlap-thumb,
+.special-overlap-bar.is-dragging .special-overlap-thumb {
+    background: var(--primary-text);
+}
+
+/* Difuminado abajo mientras quede algo por ver (encima de la lista, sin tapar la barrita) */
+.special-overlap-scroll::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 16px;
+    bottom: 0;
+    height: 48px;
+    background: linear-gradient(to bottom, transparent, var(--surface));
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--dur-base);
+}
+
+.special-overlap-scroll.has-more::after {
+    opacity: 1;
+}
+
+.special-overlap-list li {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: var(--surface-muted);
+    font-size: 14px;
+}
+
+.special-overlap-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px 8px;
+    font-variant-numeric: tabular-nums;
+}
+
+.special-overlap-before {
+    color: var(--text-muted);
+    text-decoration: line-through;
+}
+
+.special-overlap-after {
+    font-weight: 700;
+    color: var(--primary-text);
+}
+
+.special-overlap-rule {
+    margin: -6px 0 12px;
+    font-size: 13px;
+    color: var(--text-muted);
+}
+
+.special-grid {
+    margin-bottom: 18px;
+}
+
+.special-choice {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 24px;
+    margin: 0 0 14px;
+    padding: 0;
+    border: 0;
+}
+
+.special-choice legend {
+    width: 100%;
+    margin-bottom: 8px;
+}
+
+.special-times .hours-periods {
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: var(--surface-muted);
+}
+
+.special-times[hidden] {
+    display: none;
+}
+
+@media (max-width: 600px) {
+    .special-day {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .special-day-hours {
+        grid-row: 2;
+    }
+
+    .special-day form {
+        grid-row: 1 / span 2;
+        grid-column: 2;
+    }
+}
+
 /* Ajuste con interruptor (p. ej. Google Calendar en «Mi Centro»): texto a la izquierda, interruptor a la derecha */
 .sync-setting {
     display: flex;

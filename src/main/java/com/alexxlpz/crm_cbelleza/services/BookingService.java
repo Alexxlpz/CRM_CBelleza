@@ -792,6 +792,16 @@ public class BookingService {
 
     @Transactional(readOnly = true)
     public HoursImpact hoursImpact(Long centerId, Long workerId, OpeningHours hours) {
+        return hoursImpact(centerId, workerId, hours, date -> true);
+    }
+
+    /**
+     * Como {@link #hoursImpact(Long, Long, OpeningHours)}, pero solo con las citas (y horas propuestas) de los días que
+     * cumplen {@code onDates}: al poner o quitar un horario especial solo cambian esas fechas, y una cita que ya
+     * estaba fuera de horario otro día no tiene nada que ver.
+     */
+    @Transactional(readOnly = true)
+    public HoursImpact hoursImpact(Long centerId, Long workerId, OpeningHours hours, Predicate<LocalDate> onDates) {
         Center center = centerRepository.findById(centerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Centro no encontrado."));
         LocalDateTime now = CenterClock.now(clock, center);
@@ -811,7 +821,7 @@ public class BookingService {
             if (status == AppointmentStatus.PROPOSED) {
                 List<LocalDateTime> outside = app.getProposals().stream()
                         .map(AppointmentProposal::getDateTime)
-                        .filter(at -> at.isAfter(now) && !fitsHours(hours, at, app.getDurationMinutes()))
+                        .filter(at -> at.isAfter(now) && onDates.test(at.toLocalDate()) && !fitsHours(hours, at, app.getDurationMinutes()))
                         .sorted()
                         .toList();
                 if (outside.isEmpty()) {
@@ -821,7 +831,8 @@ public class BookingService {
                 (none ? rejected : trimmed).add(app);
                 lines.add(line(app, outside.getFirst(), now, none ? "Propuesta: no le queda ninguna hora, se rechaza y se le avisa"
                         : "Propuesta: se quitan las horas que quedan fuera", false));
-            } else if (app.getDateTime().isAfter(now) && !fitsHours(hours, app.getDateTime(), app.getDurationMinutes())) {
+            } else if (app.getDateTime().isAfter(now) && onDates.test(app.getDateTime().toLocalDate())
+                    && !fitsHours(hours, app.getDateTime(), app.getDurationMinutes())) {
                 if (status == AppointmentStatus.CONFIRMED) {
                     confirmed.add(app);
                     lines.add(line(app, app.getDateTime(), now, "Confirmada: sigue en la agenda, muévela o llama a la clienta", true));
@@ -841,7 +852,13 @@ public class BookingService {
      */
     @Transactional
     public void releaseForHours(Long centerId, Long workerId, OpeningHours hours, String message) {
-        HoursImpact impact = hoursImpact(centerId, workerId, hours);
+        releaseForHours(centerId, workerId, hours, message, date -> true);
+    }
+
+    /** Como {@link #releaseForHours(Long, Long, OpeningHours, String)}, solo en los días que cumplen {@code onDates}. */
+    @Transactional
+    public void releaseForHours(Long centerId, Long workerId, OpeningHours hours, String message, Predicate<LocalDate> onDates) {
+        HoursImpact impact = hoursImpact(centerId, workerId, hours, onDates);
         for (Appointment app : impact.rejected()) {
             app.setStatus(AppointmentStatus.REJECTED);
             app.setWorkerMessage(note(message));
@@ -850,7 +867,8 @@ public class BookingService {
             save(app, AppointmentChange.REJECTED);
         }
         for (Appointment app : impact.trimmed()) {
-            app.getProposals().removeIf(p -> !fitsHours(hours, p.getDateTime(), app.getDurationMinutes()));
+            app.getProposals().removeIf(p -> onDates.test(p.getDateTime().toLocalDate())
+                    && !fitsHours(hours, p.getDateTime(), app.getDurationMinutes()));
             appointmentRepository.save(app);
         }
     }

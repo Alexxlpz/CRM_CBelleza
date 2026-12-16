@@ -334,7 +334,7 @@ public class AnalyticsService {
         long capacity = 0;
         Map<Long, Long> onDuty = new HashMap<>();
         for (LocalDate day = window.from().toLocalDate(); !day.isAfter(window.to().toLocalDate()); day = day.plusDays(1)) {
-            for (OpeningHours.Period period : hours.periods(day.getDayOfWeek())) {
+            for (OpeningHours.Period period : hours.periodsOn(day)) {
                 for (int minute = period.opensMinute(); minute + slot <= period.closesMinute(); minute += slot) {
                     LocalDateTime start = day.atStartOfDay().plusMinutes(minute);
                     LocalDateTime end = start.plusMinutes(slot);

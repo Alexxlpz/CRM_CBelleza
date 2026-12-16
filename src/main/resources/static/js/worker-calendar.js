@@ -38,6 +38,16 @@ document.addEventListener('DOMContentLoaded', function () {
     const WORKING_DAYS = Array.isArray(hours.workingDays) ? hours.workingDays : [1, 2, 3, 4, 5];
     // Tramos de apertura de cada día (1 = lunes) en minutos; dos tramos = jornada partida
     const DAY_PERIODS = hours.days || {};
+    // Días con horario especial por fecha («AAAA-MM-DD»): {label, hours, periods}; sin tramos = cerrado ese día
+    const SPECIAL = hours.special || {};
+    const isoDayOf = date => ((date.getDay() + 6) % 7) + 1;
+    /** ¿Cierra el centro ese día? El horario especial manda sobre el semanal. */
+    const closedOn = (key, date) => (SPECIAL[key] ? SPECIAL[key].periods.length === 0 : !WORKING_DAYS.includes(isoDayOf(date)));
+    /** Tramos de apertura de ese día en minutos (el horario especial manda sobre el semanal). */
+    const periodsOn = (key, date) => (SPECIAL[key] ? SPECIAL[key].periods
+        : DAY_PERIODS[isoDayOf(date)] || [[OPEN_HOUR * 60, CLOSE_HOUR * 60]]);
+    /** «Horario especial · Nochebuena · 09:00 - 14:00» */
+    const specialText = special => ['Horario especial', special.label, special.hours].filter(Boolean).join(' · ');
     const WORKERS = Array.isArray(staff.workers) ? staff.workers : [];
     const ME = staff.currentWorkerId;
     const WEEKDAYS_SHORT = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -59,6 +69,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const dayTitle = document.getElementById('selectedDateTitle');
     const dayCount = document.getElementById('selectedDateCount');
     const dayShifts = document.getElementById('selectedDateShifts');
+    const daySpecial = document.getElementById('selectedDateSpecial');
     // Profesionales con horario propio: por día (1 = lunes) sus horas en texto; sin entrada, no trabaja ese día
     const SHIFTS = Array.isArray(staff.shifts) ? staff.shifts : [];
     const list = document.getElementById('agendaList');
@@ -239,15 +250,21 @@ document.addEventListener('DOMContentLoaded', function () {
             cell.className = 'calendar-day-cell';
             cell.textContent = day;
             const label = new Date(currentYear, currentMonth, day).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+            const special = SPECIAL[key];
             cell.setAttribute('aria-label', label + (dayApps.length ? `, ${dayApps.length} citas` : '')
-                + (hasPending ? ', con solicitudes pendientes' : '') + (dayBlocks.length ? ', con horario bloqueado' : ''));
+                + (hasPending ? ', con solicitudes pendientes' : '') + (dayBlocks.length ? ', con horario bloqueado' : '')
+                + (special ? `, ${specialText(special).toLowerCase()}` : ''));
 
             if (day === today.getDate() && currentMonth === today.getMonth() && currentYear === today.getFullYear()) {
                 cell.classList.add('today-day');
                 cell.setAttribute('aria-current', 'date');
             }
-            const isoDay = ((new Date(currentYear, currentMonth, day).getDay() + 6) % 7) + 1;
-            if (!WORKING_DAYS.includes(isoDay)) cell.classList.add('closed-day');
+            if (closedOn(key, new Date(currentYear, currentMonth, day))) cell.classList.add('closed-day');
+            if (special) {
+                cell.classList.add('special-day');
+                cell.title = specialText(special);
+                cell.insertAdjacentHTML('beforeend', '<i class="lucide-sparkles special-mark" aria-hidden="true"></i>');
+            }
             if (dayBlocks.some(part => part.allDay && !part.block.workerId)) cell.classList.add('blocked-day');
             if (hasAttended || hasPending || dayBlocks.length) {
                 const dots = document.createElement('div');
@@ -582,6 +599,19 @@ document.addEventListener('DOMContentLoaded', function () {
             : '';
     }
 
+    /** Aviso del día elegido si tiene horario especial: «Horario especial · Nochebuena · 09:00 - 14:00». */
+    function renderSpecial(key) {
+        if (!daySpecial) return;
+        const special = SPECIAL[key];
+        daySpecial.hidden = !special;
+        daySpecial.classList.toggle('is-closed', !!special && special.periods.length === 0);
+        daySpecial.innerHTML = special
+            ? `<i class="lucide-sparkles" aria-hidden="true"></i> <span>${esc(specialText(special))}</span>`
+            : '';
+        // Un día que cierra por horario especial no tiene turnos que enseñar
+        if (special && special.periods.length === 0 && dayShifts) dayShifts.hidden = true;
+    }
+
     function selectDay(day, month, year, isUserClick) {
         if (isUserClick) clearNotice();
         selectedDayKey = dateKey(day, month, year);
@@ -605,6 +635,7 @@ document.addEventListener('DOMContentLoaded', function () {
             // Con solo citas anuladas o rechazadas la lista no está vacía: «Sin citas este día» se contradecía con ella
             || (apps.length > 0 ? 'Sin citas activas' : 'Sin citas este día');
         renderShifts(new Date(year, month, day));
+        renderSpecial(selectedDayKey);
 
         list.innerHTML = '';
         if (apps.length === 0 && dayBlocks.length === 0) {
@@ -738,8 +769,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // Los días cerrados sin citas ocupan menos ancho
         perDay.forEach(day => {
-            const isoDay = ((day.date.getDay() + 6) % 7) + 1;
-            day.closed = !WORKING_DAYS.includes(isoDay) || day.blocks.some(part => part.allDay && !part.block.workerId);
+            day.special = SPECIAL[day.key] || null;
+            day.closed = closedOn(day.key, day.date) || day.blocks.some(part => part.allDay && !part.block.workerId);
             day.narrow = day.closed && day.apps.length === 0;
         });
 
@@ -775,8 +806,7 @@ document.addEventListener('DOMContentLoaded', function () {
             // Horas en las que ese día el centro no abre: antes de abrir, el cierre de mediodía y después de cerrar
             // (no en días cerrados ni con un bloqueo de todo el día, que ya van rayados enteros)
             if (!day.closed && !day.blocks.some(part => part.allDay)) {
-                const isoDay = ((day.date.getDay() + 6) % 7) + 1;
-                const periods = DAY_PERIODS[isoDay] || [[OPEN_HOUR * 60, CLOSE_HOUR * 60]];
+                const periods = periodsOn(day.key, day.date);
                 const gaps = [];
                 let cursor = firstMinute;
                 periods.forEach(([from, to]) => {
@@ -903,12 +933,14 @@ document.addEventListener('DOMContentLoaded', function () {
             <span class="week-day-name">${WEEKDAYS_SHORT[index]}</span>
             <span class="week-day-number">${day.date.getDate()}</span>
             <span class="week-day-count">${detail}</span>
-            ${pending ? `<span class="week-day-pending">${plural(pending, 'solicitud', 'solicitudes')}</span>` : ''}`;
+            ${pending ? `<span class="week-day-pending">${plural(pending, 'solicitud', 'solicitudes')}</span>` : ''}
+            ${day.special ? `<span class="week-day-special${day.special.periods.length ? '' : ' is-closed'}"><i class="lucide-sparkles" aria-hidden="true"></i> ${esc(day.special.label || (day.special.periods.length ? day.special.hours : 'Especial'))}</span>` : ''}`;
         const fullDate = day.date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
         head.setAttribute('aria-label', `Ver ${fullDate} en la vista mensual: ${detail}`
-            + (pending ? `, ${plural(pending, 'solicitud pendiente', 'solicitudes pendientes')}` : ''));
+            + (pending ? `, ${plural(pending, 'solicitud pendiente', 'solicitudes pendientes')}` : '')
+            + (day.special ? `, ${specialText(day.special).toLowerCase()}` : ''));
         if (isToday) head.setAttribute('aria-current', 'date');
-        head.title = 'Ver este día en la vista mensual';
+        head.title = (day.special ? specialText(day.special) + '. ' : '') + 'Ver este día en la vista mensual';
         head.addEventListener('click', () => openDayInMonth(day.date));
         return head;
     }
@@ -1045,7 +1077,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 <h3 class="week-list-title">
                     <span>${esc(title)}${day.key === todayKey ? ' <span class="week-list-today">Hoy</span>' : ''}</span>
                     <span class="week-list-count">${detail}</span>
-                </h3>`;
+                </h3>
+                ${day.special ? `<p class="week-list-special${day.special.periods.length ? '' : ' is-closed'}"><i class="lucide-sparkles" aria-hidden="true"></i> ${esc(specialText(day.special))}</p>` : ''}`;
             day.blocks.forEach(part => {
                 const row = document.createElement('button');
                 row.type = 'button';

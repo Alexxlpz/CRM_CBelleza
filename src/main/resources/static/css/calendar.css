@@ -1812,3 +1812,79 @@ button.calendar-day-cell {
     font-size: 12.5px;
     color: var(--text-muted);
 }
+
+/* =============================================================
+   HORARIO ESPECIAL POR DÍA (Nochebuena, Navidad...): marca en el mes, aviso del día y cabecera de la semana
+   ============================================================= */
+.calendar-day-cell.special-day {
+    box-shadow: inset 0 0 0 2px var(--warning);
+}
+
+.calendar-day-cell .special-mark {
+    position: absolute;
+    top: 4px;
+    right: 5px;
+    font-size: 14px;
+    line-height: 1;
+    color: var(--warning-text);
+    pointer-events: none;
+}
+
+.legend-special {
+    width: 16px;
+    font-size: 15px;
+    color: var(--warning-text);
+    text-align: center;
+}
+
+.agenda-special,
+.week-list-special {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 8px 0 0;
+    padding: 5px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--warning-bg);
+    color: var(--warning-text);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.agenda-special[hidden] {
+    display: none;
+}
+
+.agenda-special.is-closed,
+.week-list-special.is-closed {
+    background: var(--error-bg);
+    color: var(--danger-text);
+}
+
+.week-list-special {
+    margin: 0 0 8px;
+}
+
+.week-day-special {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    max-width: 100%;
+    margin-top: 2px;
+    padding: 1px 6px;
+    border-radius: var(--radius-pill);
+    background: var(--warning-bg);
+    color: var(--warning-text);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.4;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.week-day-special.is-closed {
+    background: var(--error-bg);
+    color: var(--danger-text);
+}

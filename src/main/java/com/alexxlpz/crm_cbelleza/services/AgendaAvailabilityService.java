@@ -114,7 +114,7 @@ public class AgendaAvailabilityService {
         List<String> full = new ArrayList<>();
         List<String> closedDates = new ArrayList<>();
         for (LocalDate day = today; !day.isAfter(last); day = day.plusDays(1)) {
-            List<OpeningHours.Period> periods = hours.periods(day.getDayOfWeek());
+            List<OpeningHours.Period> periods = hours.periodsOn(day);
             if (periods.isEmpty()) {
                 continue;
             }
@@ -147,7 +147,7 @@ public class AgendaAvailabilityService {
         AgendaSnapshot agenda = snapshot(center, today.atStartOfDay(), last.plusDays(1).atStartOfDay());
         int slot = hours.slotMinutes();
         for (LocalDate day = today; !day.isAfter(last); day = day.plusDays(1)) {
-            for (OpeningHours.Period period : hours.periods(day.getDayOfWeek())) {
+            for (OpeningHours.Period period : hours.periodsOn(day)) {
                 LocalDateTime close = day.atTime(period.closes());
                 for (LocalDateTime start = day.atTime(period.opens()); start.isBefore(close); start = start.plusMinutes(slot)) {
                     if (!start.isBefore(now) && agenda.fits(new AgendaSnapshot.Request(start, slot, null, null, true))) {

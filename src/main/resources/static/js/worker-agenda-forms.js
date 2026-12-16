@@ -20,6 +20,8 @@
     const WORKING_DAYS = Array.isArray(hours.workingDays) ? hours.workingDays : [1, 2, 3, 4, 5];
     // Tramos de cada día (1 = lunes) en minutos: [[540, 840], [960, 1200]] es jornada partida
     const DAYS = hours.days || {};
+    // Días con horario especial por fecha («AAAA-MM-DD»): {label, hours, periods}
+    const SPECIAL = hours.special || {};
     // El trabajador puede poner citas algo antes o después del horario de reservas (con confirmación)
     const FIRST_MINUTE = Math.min(OPEN, 7) * 60;
     const LAST_MINUTE = Math.max(CLOSE, 22) * 60;
@@ -49,7 +51,8 @@
 
     function isOpenAt(dateKey, minute, duration) {
         const iso = ((new Date(dateKey + 'T00:00:00').getDay() + 6) % 7) + 1;
-        const periods = DAYS[iso];
+        // Un día con horario especial (Nochebuena...) manda sobre el semanal
+        const periods = SPECIAL[dateKey] ? SPECIAL[dateKey].periods : DAYS[iso];
         if (!periods) return WORKING_DAYS.includes(iso) && minute >= OPEN * 60 && minute + duration <= CLOSE * 60;
         return periods.some(([from, to]) => minute >= from && minute + duration <= to);
     }

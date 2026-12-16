@@ -2,6 +2,7 @@ package com.alexxlpz.crm_cbelleza.controllers;
 
 import com.alexxlpz.crm_cbelleza.config.SiteModelAdvice;
 import com.alexxlpz.crm_cbelleza.mail.CenterOnboardingMailService;
+import com.alexxlpz.crm_cbelleza.booking.CenterClock;
 import com.alexxlpz.crm_cbelleza.booking.CenterTimeZones;
 import com.alexxlpz.crm_cbelleza.booking.OpeningHours;
 import com.alexxlpz.crm_cbelleza.entities.Center;
@@ -15,7 +16,11 @@ import com.alexxlpz.crm_cbelleza.services.TeamService;
 import com.alexxlpz.crm_cbelleza.services.TeamService.Invitee;
 import com.alexxlpz.crm_cbelleza.services.LoyaltyService;
 import com.alexxlpz.crm_cbelleza.exceptions.BusinessRuleException;
+import com.alexxlpz.crm_cbelleza.services.FriendlyDates;
+import com.alexxlpz.crm_cbelleza.booking.OpeningHours.SpecialDay;
+import com.alexxlpz.crm_cbelleza.forms.SpecialDayForm;
 import com.alexxlpz.crm_cbelleza.exceptions.OutsideHoursException;
+import com.alexxlpz.crm_cbelleza.exceptions.SpecialOverlapException;
 import com.alexxlpz.crm_cbelleza.exceptions.ResourceNotFoundException;
 import com.alexxlpz.crm_cbelleza.forms.PhoneNumbers;
 import com.alexxlpz.crm_cbelleza.forms.CenterSocialForm;
@@ -42,6 +47,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -69,6 +76,7 @@ public class WorkerCenterController {
     private final SiteModelAdvice site;
     private final WorkerHoursService workerHours;
     private final HoursChangeService hoursChange;
+    private final Clock clock;
 
     public WorkerCenterController(CenterService centerService,
                                   UserService userService,
@@ -83,7 +91,9 @@ public class WorkerCenterController {
                                   CenterOnboardingMailService onboardingMail,
                                   SiteModelAdvice site,
                                   WorkerHoursService workerHours,
-                                  HoursChangeService hoursChange) {
+                                  HoursChangeService hoursChange,
+                                  Clock clock) {
+        this.clock = clock;
         this.workerHours = workerHours;
         this.hoursChange = hoursChange;
         this.team = team;
@@ -154,9 +164,20 @@ public class WorkerCenterController {
                 model.addAttribute("phoneCountries", PhoneNumbers.countriesWith(centerPhone.country()));
                 model.addAttribute("callingCodes", PhoneNumbers.callingCodesText());
                 model.addAttribute("timeZones", CenterTimeZones.OPTIONS);
+                OpeningHours hours = openingHours.forCenter(centerId);
                 if (!model.containsAttribute("hourRows")) {
-                    model.addAttribute("hourRows", openingHours.rows(openingHours.forCenter(centerId)));
+                    model.addAttribute("hourRows", openingHours.rows(hours));
                 }
+                // Días con horario especial de hoy en adelante y el formulario para añadir otro
+                LocalDate today = CenterClock.now(clock, center).toLocalDate();
+                model.addAttribute("specialDays", hours.specialDaysBetween(today, today.plusDays(OpeningHoursService.MAX_SPECIAL_DAYS_AHEAD))
+                        .stream().map(day -> new SpecialDayRow(day.date().toString(), capitalize(FriendlyDates.longDate(day.date())),
+                                day.label(), day.hoursText(), day.isClosed())).toList());
+                if (!model.containsAttribute("specialForm")) {
+                    model.addAttribute("specialForm", new SpecialDayForm("", "", "", false, "09:00", "14:00", false, "16:00", "20:00", false));
+                }
+                model.addAttribute("today", today.toString());
+                model.addAttribute("lastSpecialDate", today.plusDays(OpeningHoursService.MAX_SPECIAL_DAYS_AHEAD).toString());
                 model.addAttribute("hourOptions", openingHours.timeOptions());
                 model.addAttribute("maxPhotoMb", CenterPhotoService.MAX_UPLOAD_MB);
             }
@@ -315,6 +336,63 @@ public class WorkerCenterController {
             redirect.addFlashAttribute("hourRows", openingHours.rows(form));
         }
         return "redirect:/worker/center/centro#horario";
+    }
+
+    /** Un día especial en la lista de «Ajustes»: «Jueves 24 de diciembre · Nochebuena · 09:00 - 14:00». */
+    public record SpecialDayRow(String date, String dateText, String label, String hours, boolean closed) {
+    }
+
+    private static String capitalize(String text) {
+        return text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
+    }
+
+    /**
+     * Día o días seguidos con horario especial (solo el dueño: no está en TeamRoutes). Como el horario semanal, si deja
+     * fuera citas avisa con la lista y se guarda con «Guardar igualmente».
+     */
+    @PostMapping("/worker/center/special-hours")
+    public String addSpecialHours(@AuthenticationPrincipal AppUserDetails worker,
+                                  @RequestParam(name = "confirmed", defaultValue = "false") boolean confirmed,
+                                  @ModelAttribute SpecialDayForm form,
+                                  RedirectAttributes redirect) {
+        try {
+            List<SpecialDay> days = hoursChange.addSpecialDays(worker.getCenterId(), form, confirmed);
+            redirect.addFlashAttribute("specialMessage", days.size() == 1
+                    ? "Horario especial guardado para el " + FriendlyDates.longDate(days.getFirst().date()) + "."
+                    : "Horario especial guardado para " + days.size() + " días.");
+        } catch (SpecialOverlapException e) {
+            // Sin guardar: la ventana «Aceptar / Cancelar» con los días que ya tenían horario especial
+            redirect.addFlashAttribute("specialOverlap", e.getLines());
+            redirect.addFlashAttribute("specialOverlapMessage", e.getMessage());
+            redirect.addFlashAttribute("specialForm", form);
+        } catch (OutsideHoursException e) {
+            redirect.addFlashAttribute("specialOutside", e.getLines());
+            redirect.addFlashAttribute("specialOutsideMessage", e.getMessage());
+            redirect.addFlashAttribute("specialForm", form);
+        } catch (BusinessRuleException e) {
+            redirect.addFlashAttribute("specialError", e.getMessage());
+            redirect.addFlashAttribute("specialForm", form);
+        }
+        return "redirect:/worker/center/centro#horario-especial";
+    }
+
+    /** Quita el horario especial de un día: vuelve el semanal (solo el dueño). */
+    @PostMapping("/worker/center/special-hours/delete")
+    public String removeSpecialHours(@AuthenticationPrincipal AppUserDetails worker,
+                                     @RequestParam LocalDate date,
+                                     @RequestParam(name = "confirmed", defaultValue = "false") boolean confirmed,
+                                     RedirectAttributes redirect) {
+        try {
+            hoursChange.removeSpecialDay(worker.getCenterId(), date, confirmed);
+            redirect.addFlashAttribute("specialMessage", "El " + FriendlyDates.longDate(date) + " vuelve al horario de siempre.");
+        } catch (OutsideHoursException e) {
+            redirect.addFlashAttribute("specialOutside", e.getLines());
+            redirect.addFlashAttribute("specialOutsideMessage", e.getMessage());
+            redirect.addFlashAttribute("specialRemoving", date.toString());
+        } catch (BusinessRuleException | ResourceNotFoundException e) {
+            redirect.addFlashAttribute("specialError", e.getMessage());
+        }
+        return "redirect:/worker/center/centro#horario-especial";
     }
 
     /** El dueño acepta el contrato de encargo del tratamiento desde el aviso del panel (solo el dueño: TeamRoutes). */

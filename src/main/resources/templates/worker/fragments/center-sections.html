@@ -139,7 +139,7 @@
                     <span th:text="${hoursError}">Revisa el horario.</span>
                 </div>
                 <p class="form-help settings-intro">Tus clientes solo pueden pedir cita dentro de este horario, y la agenda lo marca.
-                    Si el horario nuevo deja fuera alguna cita, te la enseñamos antes de guardar. Para un festivo o unas vacaciones, mejor bloquea esos días en la agenda.</p>
+                    Si el horario nuevo deja fuera alguna cita, te la enseñamos antes de guardar. Para Nochebuena, un festivo o unas vacaciones, usa «Días con horario especial», aquí debajo.</p>
                 <form th:action="@{/worker/center/hours}" method="post" id="hoursForm">
                     <th:block th:if="${hoursOutside != null}">
                         <div th:replace="~{worker/fragments/hours-outside :: warning(${hoursOutside}, ${hoursOutsideMessage})}"></div>
@@ -149,6 +149,161 @@
                         <button type="submit" class="btn btn-primary"><i class="lucide-save" aria-hidden="true"></i> Guardar horario</button>
                     </div>
                 </form>
+            </section>
+
+            <!--/* Días con horario especial (Nochebuena, Navidad, un puente...): mandan sobre el horario semanal. Solo el
+                 dueño llega a este apartado. Si deja fuera citas, avisa como el horario de arriba (hours-outside). */-->
+            <section class="settings-card" id="horario-especial">
+                <h2 class="settings-section-title"><i class="lucide-sparkles" aria-hidden="true"></i> Días con horario especial</h2>
+                <div class="alert alert-success" role="status" th:if="${specialMessage != null}">
+                    <i class="lucide-check-circle-2" aria-hidden="true"></i>
+                    <span th:text="${specialMessage}">Horario especial guardado.</span>
+                </div>
+                <div class="alert alert-error" role="alert" th:if="${specialError != null}">
+                    <i class="lucide-alert-circle" aria-hidden="true"></i>
+                    <span th:text="${specialError}">Revisa el horario especial.</span>
+                </div>
+                <p class="form-help settings-intro">Para días sueltos con otro horario, como Nochebuena o Nochevieja, o para cerrar un festivo
+                    o unas vacaciones. Ese día manda sobre el horario de arriba: tus clientes solo podrán reservar dentro de él y la agenda
+                    lo marca para todo el equipo.</p>
+
+                <!--/* Quitar un día que deja citas fuera: el aviso con «Guardar igualmente» vuelve a enviar el borrado */-->
+                <form th:if="${specialOutside != null and specialRemoving != null}" th:action="@{/worker/center/special-hours/delete}" method="post">
+                    <input type="hidden" name="date" th:value="${specialRemoving}">
+                    <div th:replace="~{worker/fragments/hours-outside :: warning(${specialOutside}, ${specialOutsideMessage})}"></div>
+                </form>
+
+                <ul class="special-days" th:if="${!specialDays.isEmpty()}" aria-label="Próximos días con horario especial">
+                    <li class="special-day" th:each="day : ${specialDays}" th:classappend="${day.closed()} ? 'is-closed'">
+                        <div class="special-day-text">
+                            <strong th:text="${day.dateText()}">Jueves 24 de diciembre</strong>
+                            <span class="special-day-label" th:if="${day.label() != null}" th:text="${day.label()}">Nochebuena</span>
+                        </div>
+                        <span class="special-day-hours" th:text="${day.hours()}">09:00 - 14:00</span>
+                        <form th:action="@{/worker/center/special-hours/delete}" method="post"
+                              data-confirm-title="¿Quitar el horario especial?" data-confirm-button="Quitar"
+                              th:attr="data-confirm=${'El ' + #strings.toLowerCase(day.dateText()) + ' volverá al horario de siempre.'}">
+                            <input type="hidden" name="date" th:value="${day.date()}">
+                            <button type="submit" class="hours-icon-btn special-day-remove"
+                                    th:attr="aria-label=${'Quitar el horario especial del ' + #strings.toLowerCase(day.dateText())}"
+                                    title="Quitar" tabindex="-1">
+                                <i class="lucide-trash-2" aria-hidden="true"></i>
+                            </button>
+                        </form>
+                    </li>
+                </ul>
+                <p class="special-days-empty" th:if="${specialDays.isEmpty()}">Todavía no has puesto ningún día con horario especial.</p>
+
+                <h3 class="settings-subsection-title"><i class="lucide-plus" aria-hidden="true"></i> Añadir un día</h3>
+                <form th:action="@{/worker/center/special-hours}" method="post" id="specialHoursForm" class="special-form" data-special-form>
+                    <!--/* Ya aceptó la ventana de días que coinciden: el «Guardar igualmente» del aviso de citas lo mantiene.
+                         special-hours.js lo quita si cambia las fechas. */-->
+                    <input type="hidden" name="overlapAccepted" value="true" data-overlap-accepted
+                           th:if="${specialForm.overlapAcceptedFlag() and specialOverlap == null}">
+                    <th:block th:if="${specialOutside != null and specialRemoving == null}">
+                        <div th:replace="~{worker/fragments/hours-outside :: warning(${specialOutside}, ${specialOutsideMessage})}"></div>
+                    </th:block>
+                    <div class="settings-grid special-grid">
+                        <div>
+                            <label for="specialFrom" class="form-label">Día</label>
+                            <input type="date" id="specialFrom" name="dateFrom" class="form-control" required
+                                   th:value="${specialForm.dateFrom()}" th:attr="min=${today},max=${lastSpecialDate}">
+                        </div>
+                        <div>
+                            <label for="specialTo" class="form-label">Hasta <span class="settings-optional">(opcional, para varios días seguidos)</span></label>
+                            <input type="date" id="specialTo" name="dateTo" class="form-control"
+                                   th:value="${specialForm.dateTo()}" th:attr="min=${today},max=${lastSpecialDate}">
+                        </div>
+                        <div class="span-full">
+                            <label for="specialLabel" class="form-label">Nombre <span class="settings-optional">(opcional)</span></label>
+                            <input type="text" id="specialLabel" name="label" class="form-control" maxlength="40"
+                                   placeholder="Nochebuena, Navidad, vacaciones…" th:value="${specialForm.label()}">
+                        </div>
+                    </div>
+                    <fieldset class="special-choice">
+                        <legend class="form-label">Ese día</legend>
+                        <label class="checkbox-row">
+                            <input type="radio" name="closed" value="false" data-special-open th:checked="${!specialForm.closedDay()}">
+                            <span>Abre con otro horario</span>
+                        </label>
+                        <label class="checkbox-row">
+                            <input type="radio" name="closed" value="true" data-special-closed th:checked="${specialForm.closedDay()}">
+                            <span>Cerrado todo el día</span>
+                        </label>
+                    </fieldset>
+                    <div class="hours-editor special-times" data-special-times th:hidden="${specialForm.closedDay()}">
+                        <div class="hours-periods">
+                            <div class="hours-period">
+                                <select name="from1" class="form-control hours-select" aria-label="Abre a las" th:disabled="${specialForm.closedDay()}">
+                                    <option th:each="time : ${hourOptions}" th:value="${time}" th:text="${time}"
+                                            th:selected="${time == specialForm.from1()}">09:00</option>
+                                </select>
+                                <span class="hours-sep">a</span>
+                                <select name="to1" class="form-control hours-select" aria-label="Cierra a las" th:disabled="${specialForm.closedDay()}">
+                                    <option th:each="time : ${hourOptions}" th:value="${time}" th:text="${time}"
+                                            th:selected="${time == specialForm.to1()}">14:00</option>
+                                </select>
+                            </div>
+                            <div class="hours-period" data-special-second th:hidden="${specialForm.closedDay() or !specialForm.splitDay()}">
+                                <select name="from2" class="form-control hours-select" aria-label="Vuelve a abrir a las"
+                                        th:disabled="${specialForm.closedDay() or !specialForm.splitDay()}">
+                                    <option th:each="time : ${hourOptions}" th:value="${time}" th:text="${time}"
+                                            th:selected="${time == specialForm.from2()}">16:00</option>
+                                </select>
+                                <span class="hours-sep">a</span>
+                                <select name="to2" class="form-control hours-select" aria-label="Cierra por la tarde a las"
+                                        th:disabled="${specialForm.closedDay() or !specialForm.splitDay()}">
+                                    <option th:each="time : ${hourOptions}" th:value="${time}" th:text="${time}"
+                                            th:selected="${time == specialForm.to2()}">20:00</option>
+                                </select>
+                            </div>
+                            <label class="checkbox-row special-split">
+                                <input type="checkbox" name="split" value="true" data-special-split th:checked="${specialForm.splitDay()}"
+                                       th:disabled="${specialForm.closedDay()}">
+                                <span>Jornada partida</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="settings-actions">
+                        <button type="submit" class="btn btn-primary"><i class="lucide-plus" aria-hidden="true"></i> Añadir horario especial</button>
+                    </div>
+                </form>
+
+                <!--/* Algún día ya tenía horario especial (HoursChangeService.addSpecialDays): no se ha guardado nada.
+                     «Aceptar» vuelve a enviar el formulario de arriba con overlapAccepted=true; special-hours.js la abre sola. */-->
+                <div class="ui-modal-overlay" id="specialOverlapModal" hidden th:if="${specialOverlap != null}">
+                    <div class="ui-modal special-overlap-modal" role="dialog" aria-modal="true" aria-labelledby="specialOverlapTitle">
+                        <button type="button" class="ui-modal-close" data-modal-close aria-label="Cancelar"><i class="lucide-x" aria-hidden="true"></i></button>
+                        <h2 class="ui-modal-title" id="specialOverlapTitle"><i class="lucide-sparkles" aria-hidden="true"></i>
+                            <span th:text="${specialOverlapMessage}">Ese día ya tiene horario especial.</span></h2>
+                        <!--/* La regla es la misma para todos los días de una vez: si el nuevo es un rango, todos llevan rango */-->
+                        <p class="special-overlap-rule" th:text="${specialOverlap[0].rangeInvolved()}
+                                ? 'Hay varios días seguidos de por medio: cada día se queda con el horario más restrictivo de los dos.'
+                                : 'Se quedará el nuevo que estás poniendo.'">Se quedará el nuevo que estás poniendo.</p>
+                        <!--/* Con muchos días la lista deja de crecer y se desplaza; los botones siguen a la vista.
+                             La barrita es propia (special-hours.js): la del navegador se esconde sola en el móvil */-->
+                        <div class="special-overlap-scroll">
+                            <ul class="special-overlap-list" tabindex="-1">
+                                <li th:each="line : ${specialOverlap}">
+                                    <strong th:text="${line.date()}">Jueves 24 de diciembre</strong>
+                                    <span class="special-overlap-row">
+                                        <span class="special-overlap-before" th:text="${(line.beforeLabel() != null ? line.beforeLabel() + ': ' : 'Tenía: ') + line.before()}">Nochebuena: 09:00 - 14:00</span>
+                                        <i class="lucide-arrow-right" aria-hidden="true"></i>
+                                        <span class="special-overlap-after" th:text="${(line.afterLabel() != null ? line.afterLabel() + ': ' : '') + line.after()}">Inventario: 10:00 - 13:00</span>
+                                    </span>
+                                </li>
+                            </ul>
+                            <div class="special-overlap-bar" aria-hidden="true"><span class="special-overlap-thumb"></span></div>
+                        </div>
+                        <p class="form-help">Los demás días se guardan tal cual. Si no quieres esto, pulsa «Cancelar» y no se cambia nada.</p>
+                        <div class="ui-modal-actions">
+                            <button type="button" class="btn btn-secondary" data-modal-close tabindex="-1">Cancelar</button>
+                            <button type="submit" class="btn btn-primary" form="specialHoursForm" name="overlapAccepted" value="true" autofocus>
+                                <i class="lucide-check" aria-hidden="true"></i> Aceptar
+                            </button>
+                        </div>
+                    </div>
+                </div>
             </section>
         </div>
     </div>

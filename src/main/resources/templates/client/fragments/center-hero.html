@@ -45,6 +45,14 @@
                     <span class="hero-meta-value hero-meta-lines"><th:block th:each="line : ${openingHoursLines}"><span th:text="${line}">Lunes a viernes: 09:00 - 20:00</span></th:block></span>
                 </div>
             </div>
+            <!--/* Días con horario especial del próximo mes (Nochebuena, Navidad...), CenterPageModel.specialLines */-->
+            <div class="hero-meta-item hero-special" th:if="${specialHoursLines != null and !specialHoursLines.isEmpty()}">
+                <i class="lucide-sparkles" aria-hidden="true"></i>
+                <div>
+                    <span class="hero-meta-label">Horario especial:</span>
+                    <span class="hero-meta-value hero-meta-lines"><th:block th:each="line : ${specialHoursLines}"><span th:text="${line}">Jue 24 dic (Nochebuena): 09:00 - 14:00</span></th:block></span>
+                </div>
+            </div>
         </div>
         <div class="hero-actions" th:if="${center.directionsUrl != null or centerSlug != null or !#lists.isEmpty(center.socialLinks)}">
             <!--/* «Cómo llegar»: abre la ruta en Google Maps; en iPhone, iPad y Mac app.js deja elegir Apple Maps o Google Maps */-->

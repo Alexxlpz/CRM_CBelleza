@@ -34,6 +34,20 @@ public final class FriendlyDates {
         return shortDate(date, today) + " · " + time;
     }
 
+    private static final String[] LONG_DAYS = {"lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"};
+    private static final String[] LONG_MONTHS = {"enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
+            "septiembre", "octubre", "noviembre", "diciembre"};
+
+    /** «jueves 24 de diciembre» (sin año). */
+    public static String longDate(LocalDate date) {
+        return LONG_DAYS[date.getDayOfWeek().getValue() - 1] + " " + date.getDayOfMonth() + " de " + LONG_MONTHS[date.getMonthValue() - 1];
+    }
+
+    /** «jue 24 dic» (sin año). */
+    public static String shortDate(LocalDate date) {
+        return DAYS[date.getDayOfWeek().getValue() - 1] + " " + date.getDayOfMonth() + " " + MONTHS[date.getMonthValue() - 1];
+    }
+
     private static String shortDate(LocalDate date, LocalDate today) {
         String text = DAYS[date.getDayOfWeek().getValue() - 1] + " " + date.getDayOfMonth() + " " + MONTHS[date.getMonthValue() - 1];
         return date.getYear() == today.getYear() ? text : text + " " + date.getYear();

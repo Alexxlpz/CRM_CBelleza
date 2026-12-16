@@ -123,6 +123,18 @@
     color: var(--text-soft);
 }
 
+/* Día con horario especial (Nochebuena, Navidad...): puntito dorado arriba a la derecha */
+.booking-day.is-special::after {
+    content: "";
+    position: absolute;
+    top: 5px;
+    right: 6px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--warning-text);
+}
+
 .booking-day.is-closed {
     background: repeating-linear-gradient(135deg, rgba(var(--primary-rgb), 0.06) 0 6px, rgba(var(--primary-rgb), 0.16) 6px 8px);
 }

@@ -2,23 +2,32 @@ package com.alexxlpz.crm_cbelleza.services;
 
 import com.alexxlpz.crm_cbelleza.booking.BookingProperties;
 import com.alexxlpz.crm_cbelleza.booking.OpeningHours;
+import com.alexxlpz.crm_cbelleza.booking.CenterClock;
 import com.alexxlpz.crm_cbelleza.booking.OpeningHours.Period;
+import com.alexxlpz.crm_cbelleza.booking.OpeningHours.SpecialDay;
 import com.alexxlpz.crm_cbelleza.entities.Center;
 import com.alexxlpz.crm_cbelleza.entities.CenterOpeningPeriod;
+import com.alexxlpz.crm_cbelleza.entities.CenterSpecialHours;
 import com.alexxlpz.crm_cbelleza.exceptions.BusinessRuleException;
 import com.alexxlpz.crm_cbelleza.forms.FormText;
 import com.alexxlpz.crm_cbelleza.forms.OpeningHoursForm;
+import com.alexxlpz.crm_cbelleza.forms.SpecialDayForm;
 import com.alexxlpz.crm_cbelleza.repositories.CenterOpeningPeriodRepository;
 import com.alexxlpz.crm_cbelleza.repositories.CenterRepository;
+import com.alexxlpz.crm_cbelleza.repositories.CenterSpecialHoursRepository;
+import com.alexxlpz.crm_cbelleza.exceptions.ResourceNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -38,19 +47,38 @@ public class OpeningHoursService {
     /** Horas que ofrece el editor: de 06:00 a 23:30. */
     private static final int FIRST_OPTION_MINUTE = 6 * 60;
 
+    /** Días que se pueden dar de una vez con horario especial («del 22 de diciembre al 6 de enero»). */
+    public static final int MAX_SPECIAL_RANGE_DAYS = 62;
+
+    /** Hasta cuándo se puede poner un horario especial: un año por delante. */
+    public static final int MAX_SPECIAL_DAYS_AHEAD = 366;
+
+    /** Días por delante que se leen en el buscador (abierto ahora y primer hueco). */
+    private static final int SEARCH_SPECIAL_DAYS = 31;
+
     private final CenterOpeningPeriodRepository periods;
+    private final CenterSpecialHoursRepository specialHours;
     private final CenterRepository centers;
     private final BookingProperties properties;
+    private final Clock clock;
 
-    public OpeningHoursService(CenterOpeningPeriodRepository periods, CenterRepository centers, BookingProperties properties) {
+    public OpeningHoursService(CenterOpeningPeriodRepository periods, CenterSpecialHoursRepository specialHours,
+                               CenterRepository centers, BookingProperties properties, Clock clock) {
         this.periods = periods;
+        this.specialHours = specialHours;
         this.centers = centers;
         this.properties = properties;
+        this.clock = clock;
     }
 
-    /** Horario del centro; uno que todavía no tiene ninguno usa el de por defecto. */
+    /** Horario del centro con sus días especiales; uno que todavía no tiene horario semanal usa el de por defecto. */
     @Transactional(readOnly = true)
     public OpeningHours forCenter(Long centerId) {
+        return weekly(centerId).withSpecialDays(specialDays(specialHours.findByCenterIdOrderByDayAscOpensAtAsc(centerId)));
+    }
+
+    /** Solo el horario semanal del centro (sin días especiales). */
+    private OpeningHours weekly(Long centerId) {
         List<CenterOpeningPeriod> saved = periods.findByCenterIdOrderByDayOfWeekAscOpensAtAsc(centerId);
         if (saved.isEmpty()) {
             return properties.defaultHours();
@@ -58,6 +86,18 @@ public class OpeningHoursService {
         return new OpeningHours(properties.slotMinutes(), saved.stream()
                 .map(p -> new Period(DayOfWeek.of(p.getDayOfWeek()), p.getOpensAt(), p.getClosesAt()))
                 .toList());
+    }
+
+    /** Agrupa las filas guardadas por fecha: una fila sin horas es un día cerrado. */
+    private static List<SpecialDay> specialDays(List<CenterSpecialHours> rows) {
+        Map<LocalDate, List<CenterSpecialHours>> byDay = new LinkedHashMap<>();
+        rows.forEach(row -> byDay.computeIfAbsent(row.getDay(), d -> new ArrayList<>()).add(row));
+        List<SpecialDay> days = new ArrayList<>();
+        byDay.forEach((day, ofDay) -> days.add(new SpecialDay(day, ofDay.getFirst().getLabel(), ofDay.stream()
+                .filter(row -> row.getOpensAt() != null)
+                .map(row -> new Period(day.getDayOfWeek(), row.getOpensAt(), row.getClosesAt()))
+                .toList(), ofDay.getFirst().isFromRange())));
+        return days;
     }
 
     /** Horario de cada centro indicado, en una sola consulta; los que no tienen ninguno usan el de por defecto. */
@@ -69,11 +109,18 @@ public class OpeningHoursService {
         Map<Long, List<Period>> saved = periods.findByCenterIdIn(centerIds).stream()
                 .collect(Collectors.groupingBy(p -> p.getCenter().getId(), Collectors.mapping(
                         p -> new Period(DayOfWeek.of(p.getDayOfWeek()), p.getOpensAt(), p.getClosesAt()), Collectors.toList())));
+        LocalDate today = LocalDate.now(clock);
+        Map<Long, List<CenterSpecialHours>> special = specialHours
+                .findByCentersBetween(centerIds, today.minusDays(1), today.plusDays(SEARCH_SPECIAL_DAYS)).stream()
+                .sorted(java.util.Comparator.comparing(CenterSpecialHours::getDay)
+                        .thenComparing(CenterSpecialHours::getOpensAt, java.util.Comparator.nullsFirst(java.util.Comparator.naturalOrder())))
+                .collect(Collectors.groupingBy(s -> s.getCenter().getId()));
         Map<Long, OpeningHours> hours = new HashMap<>();
         for (Long centerId : centerIds) {
             List<Period> centerPeriods = saved.get(centerId);
-            hours.put(centerId, centerPeriods == null ? properties.defaultHours()
-                    : new OpeningHours(properties.slotMinutes(), centerPeriods));
+            OpeningHours weekly = centerPeriods == null ? properties.defaultHours()
+                    : new OpeningHours(properties.slotMinutes(), centerPeriods);
+            hours.put(centerId, weekly.withSpecialDays(specialDays(special.getOrDefault(centerId, List.of()))));
         }
         return hours;
     }
@@ -81,6 +128,127 @@ public class OpeningHoursService {
     @Transactional(readOnly = true)
     public OpeningHours defaults() {
         return properties.defaultHours();
+    }
+
+    /** El horario semanal del formulario (validado) con los días especiales que ya tiene el centro. */
+    @Transactional(readOnly = true)
+    public OpeningHours proposedWeekly(Long centerId, OpeningHoursForm form) {
+        return parse(form).withSpecialDays(forCenter(centerId).specialDays());
+    }
+
+    /** El horario del centro con estos días especiales añadidos (sustituyen a los de esas fechas). */
+    @Transactional(readOnly = true)
+    public OpeningHours withSpecialDays(Long centerId, List<SpecialDay> added) {
+        OpeningHours current = forCenter(centerId);
+        Map<LocalDate, SpecialDay> days = new LinkedHashMap<>();
+        current.specialDays().forEach(day -> days.put(day.date(), day));
+        added.forEach(day -> days.put(day.date(), day));
+        return current.withSpecialDays(days.values());
+    }
+
+    /** El horario del centro sin el día especial de esa fecha (vuelve el semanal). */
+    @Transactional(readOnly = true)
+    public OpeningHours withoutSpecialDay(Long centerId, LocalDate date) {
+        OpeningHours current = forCenter(centerId);
+        if (current.specialDay(date).isEmpty()) {
+            throw new ResourceNotFoundException("Ese día no tiene horario especial.");
+        }
+        return current.withSpecialDays(current.specialDays().stream().filter(day -> !day.date().equals(date)).toList());
+    }
+
+    /** Guarda los días especiales (sustituyen a lo que hubiera esas fechas). */
+    public void saveSpecialDays(Long centerId, List<SpecialDay> days) {
+        Center center = centers.getReferenceById(centerId);
+        for (SpecialDay day : days) {
+            specialHours.deleteDay(centerId, day.date());
+            specialHours.flush();
+            if (day.isClosed()) {
+                specialHours.save(CenterSpecialHours.builder().center(center).day(day.date()).label(day.label())
+                        .fromRange(day.fromRange()).build());
+            } else {
+                day.periods().forEach(period -> specialHours.save(CenterSpecialHours.builder()
+                        .center(center).day(day.date()).label(day.label()).fromRange(day.fromRange())
+                        .opensAt(period.opens()).closesAt(period.closes()).build()));
+            }
+        }
+    }
+
+    /** Quita el horario especial de una fecha. */
+    public void removeSpecialDay(Long centerId, LocalDate date) {
+        specialHours.deleteDay(centerId, date);
+    }
+
+    /**
+     * Comprueba el formulario de días especiales: fechas desde hoy (hora del centro) hasta un año, un rango de como
+     * mucho {@value #MAX_SPECIAL_RANGE_DAYS} días, nombre de hasta 40 letras y, si abre, uno o dos tramos válidos.
+     * Devuelve un día especial por fecha del rango.
+     */
+    @Transactional(readOnly = true)
+    public List<SpecialDay> parseSpecialDays(Long centerId, SpecialDayForm form) {
+        if (form == null) {
+            throw new BusinessRuleException("Elige el día del horario especial.");
+        }
+        Center center = centers.findById(centerId).orElseThrow(() -> new ResourceNotFoundException("Centro no encontrado."));
+        LocalDate today = CenterClock.now(clock, center).toLocalDate();
+        LocalDate from = date(form.dateFrom());
+        LocalDate to = FormText.isBlank(form.dateTo()) ? from : date(form.dateTo());
+        if (from == null) {
+            throw new BusinessRuleException("Elige el día del horario especial.");
+        }
+        if (to.isBefore(from)) {
+            throw new BusinessRuleException("La fecha de fin tiene que ser igual o posterior a la de inicio.");
+        }
+        if (from.isBefore(today)) {
+            throw new BusinessRuleException("El horario especial tiene que ser de hoy en adelante.");
+        }
+        if (to.isAfter(today.plusDays(MAX_SPECIAL_DAYS_AHEAD))) {
+            throw new BusinessRuleException("Solo puedes poner horarios especiales hasta dentro de un año.");
+        }
+        if (from.plusDays(MAX_SPECIAL_RANGE_DAYS - 1).isBefore(to)) {
+            throw new BusinessRuleException("Pon como mucho " + MAX_SPECIAL_RANGE_DAYS + " días seguidos de una vez.");
+        }
+        String label = FormText.isBlank(form.label()) ? null : form.label().trim().replaceAll("\\s+", " ");
+        if (label != null && label.length() > 40) {
+            throw new BusinessRuleException("El nombre del día puede tener como mucho 40 letras.");
+        }
+        int slot = properties.slotMinutes();
+        List<LocalTime[]> ranges = new ArrayList<>();
+        if (!form.closedDay()) {
+            LocalTime opens = time(form.from1(), slot);
+            LocalTime closes = time(form.to1(), slot);
+            if (!closes.isAfter(opens)) {
+                throw new BusinessRuleException("La hora de cierre tiene que ser posterior a la de apertura.");
+            }
+            ranges.add(new LocalTime[]{opens, closes});
+            if (form.splitDay()) {
+                LocalTime opens2 = time(form.from2(), slot);
+                LocalTime closes2 = time(form.to2(), slot);
+                if (!closes2.isAfter(opens2)) {
+                    throw new BusinessRuleException("En el segundo tramo, la hora de cierre tiene que ser posterior a la de apertura.");
+                }
+                if (opens2.isBefore(closes)) {
+                    throw new BusinessRuleException("Los tramos se pisan: la tarde tiene que empezar cuando acaba la mañana o después.");
+                }
+                ranges.add(new LocalTime[]{opens2, closes2});
+            }
+        }
+        boolean range = to.isAfter(from);
+        List<SpecialDay> days = new ArrayList<>();
+        for (LocalDate day = from; !day.isAfter(to); day = day.plusDays(1)) {
+            days.add((form.closedDay() ? SpecialDay.closed(day, label) : SpecialDay.open(day, label, ranges)).withFromRange(range));
+        }
+        return days;
+    }
+
+    private static LocalDate date(String value) {
+        if (FormText.isBlank(value)) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(value.trim());
+        } catch (DateTimeParseException e) {
+            throw new BusinessRuleException("Revisa la fecha: «" + value + "» no es una fecha.");
+        }
     }
 
     /** Sustituye el horario del centro por el del formulario (validado). */

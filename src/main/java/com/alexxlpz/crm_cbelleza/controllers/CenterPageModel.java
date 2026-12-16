@@ -8,6 +8,7 @@ import com.alexxlpz.crm_cbelleza.entities.Center;
 import com.alexxlpz.crm_cbelleza.entities.Review;
 import com.alexxlpz.crm_cbelleza.entities.Treatment;
 import com.alexxlpz.crm_cbelleza.services.CenterService;
+import com.alexxlpz.crm_cbelleza.services.FriendlyDates;
 import com.alexxlpz.crm_cbelleza.services.CenterStructuredData;
 import com.alexxlpz.crm_cbelleza.services.OpeningHoursService;
 import com.alexxlpz.crm_cbelleza.services.ReviewService;
@@ -65,6 +66,7 @@ class CenterPageModel {
         OpeningHours hours = openingHours.forCenter(id);
         CenterRating rating = reviewService.rating(id);
         model.addAttribute("openingHoursLines", hours.describe());
+        model.addAttribute("specialHoursLines", specialLines(hours, today));
         model.addAttribute("rating", rating);
         model.addAttribute("ratingDistribution", reviewService.distribution(id));
         List<Review> reviews = reviewService.forCenter(id);
@@ -83,6 +85,21 @@ class CenterPageModel {
                     structuredData.jsonLd(center, pageUrl, siteUrl, treatments, today, hours, rating, latest));
         }
         return treatments;
+    }
+
+    /** Días que se avisan en la ficha: los del próximo mes con horario especial. */
+    static final int SPECIAL_DAYS_AHEAD = 30;
+
+    /** «Jue 24 dic (Nochebuena): 09:00 - 14:00» o «Vie 25 dic (Navidad): Cerrado», los del próximo mes. */
+    static List<String> specialLines(OpeningHours hours, LocalDate today) {
+        return hours.specialDaysBetween(today, today.plusDays(SPECIAL_DAYS_AHEAD)).stream()
+                .map(day -> {
+                    String date = FriendlyDates.shortDate(day.date());
+                    String name = Character.toUpperCase(date.charAt(0)) + date.substring(1)
+                            + (day.label() != null ? " (" + day.label() + ")" : "");
+                    return name + ": " + day.hoursText();
+                })
+                .toList();
     }
 
     /** «Ver las N opiniones»: todas las reseñas del centro, con orden y filtros por estrellas, comentario y tratamiento. */

@@ -40,6 +40,9 @@ public class CenterStructuredData {
         this.json = json;
     }
 
+    /** Días con horario especial que se cuentan a Google: los del próximo mes. */
+    private static final int SPECIAL_DAYS_AHEAD = 30;
+
     /**
      * El bloque JSON listo para ir dentro de {@code <script type="application/ld+json">}.
      *
@@ -76,6 +79,20 @@ public class CenterStructuredData {
                 .toList();
         if (!opening.isEmpty()) {
             data.put("openingHoursSpecification", opening);
+        }
+        // Días con horario especial del próximo mes (Nochebuena de 9 a 14, Navidad cerrado: 00:00 a 00:00, como pide Google)
+        List<Map<String, Object>> special = new ArrayList<>();
+        hours.specialDaysBetween(today, today.plusDays(SPECIAL_DAYS_AHEAD)).forEach(day -> {
+            if (day.isClosed()) {
+                special.add(Map.of("@type", "OpeningHoursSpecification", "validFrom", day.date().toString(),
+                        "validThrough", day.date().toString(), "opens", "00:00", "closes", "00:00"));
+            }
+            day.periods().forEach(p -> special.add(Map.of("@type", "OpeningHoursSpecification",
+                    "validFrom", day.date().toString(), "validThrough", day.date().toString(),
+                    "opens", p.opens().format(TIME), "closes", p.closes().format(TIME))));
+        });
+        if (!special.isEmpty()) {
+            data.put("specialOpeningHoursSpecification", special);
         }
         if (rating.hasReviews()) {
             data.put("aggregateRating", Map.of("@type", "AggregateRating",

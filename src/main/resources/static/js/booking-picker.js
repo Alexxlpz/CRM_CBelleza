@@ -26,7 +26,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const workerInputs = form.querySelectorAll('input[name="workerId"]');
     const changingId = form.dataset.changing || '';
 
-    const fallback = { slotMinutes: 30, workingDays: [1, 2, 3, 4, 5], openHour: 9, closeHour: 20, days: {}, closedDates: new Set() };
+    const fallback = { slotMinutes: 30, workingDays: [1, 2, 3, 4, 5], openHour: 9, closeHour: 20, days: {}, special: {}, closedDates: new Set() };
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const firstMonth = new Date(today.getFullYear(), today.getMonth(), 1);
@@ -59,6 +59,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
     /** Tramos en los que abre el centro ese día (en minutos); dos tramos = jornada partida. */
     function periodsOf(day) {
+        // Un día con horario especial (Nochebuena de 9 a 14, Navidad cerrado...) manda sobre el semanal
+        if (config.special[day]) return config.special[day].periods;
         const periods = config.days[dayOfWeek(new Date(`${day}T00:00:00`))];
         return periods || [[config.openHour * 60, config.closeHour * 60]];
     }
@@ -91,7 +93,9 @@ document.addEventListener('DOMContentLoaded', function () {
     function state(date) {
         if (date < today) return 'past';
         const day = key(date);
-        if (!config.workingDays.includes(dayOfWeek(date)) || config.closedDates.has(day)) return 'closed';
+        const special = config.special[day];
+        const open = special ? special.periods.length > 0 : config.workingDays.includes(dayOfWeek(date));
+        if (!open || config.closedDates.has(day)) return 'closed';
         return freeSlots(day).length > 0 ? 'free' : 'full';
     }
 
@@ -196,6 +200,14 @@ document.addEventListener('DOMContentLoaded', function () {
                 + (dayState === 'full' ? ', completo' : dayState === 'closed' ? ', cerrado' : ''));
             if (dayState === 'full') button.title = 'Completo: no quedan horas libres';
             if (dayState === 'closed') button.title = 'El centro está cerrado';
+            // Horario especial (Nochebuena, Navidad...): puntito y el horario de ese día en el título
+            const special = config.special[day];
+            if (special && dayState !== 'past') {
+                const text = `Horario especial${special.label ? ` (${special.label})` : ''}: ${special.hours}`;
+                button.classList.add('is-special');
+                button.title = button.title ? `${button.title}. ${text}` : text;
+                button.setAttribute('aria-label', `${button.getAttribute('aria-label')}, ${text.toLowerCase()}`);
+            }
             if (day === key(today)) button.classList.add('is-today');
             if (day === selectedDate) {
                 button.classList.add('is-selected');
@@ -401,6 +413,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 openHour: Number(data.openHour),
                 closeHour: Number(data.closeHour),
                 days: data.days || {},
+                special: data.special || {},
                 closedDates: new Set(data.closedDates || [])
             };
             occupied = new Map();

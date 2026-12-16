@@ -794,6 +794,14 @@
                                 <td>👑 Solo el dueño</td>
                             </tr>
                             <tr>
+                                <td><code>/worker/center/special-hours, /special-hours/delete</code></td>
+                                <td><span class="http-post">POST</span></td>
+                                <td>Poner un horario especial a un día o a varios seguidos (otro horario, con uno o dos tramos, o cerrado; nombre opcional) o quitarlo. Si deja fuera citas, avisa antes como el horario de apertura</td>
+                                <td>❌ Login</td>
+                                <td>❌ Bloqueado</td>
+                                <td>👑 Solo el dueño</td>
+                            </tr>
+                            <tr>
                                 <td><code>/worker/center/my-photo, /my-photo/delete</code></td>
                                 <td><span class="http-post">POST</span></td>
                                 <td>Subir o quitar la foto de perfil propia</td>
@@ -1367,6 +1375,7 @@
                         <li><code>POST /worker/center/link/shared</code> · <code>/worker/center/first-steps/alone</code> · <code>/first-steps/hide</code> (<code>FirstStepsController</code>, solo el dueño): lo que apuntan los «Primeros pasos» del panel. El primero lo llama el botón «Copiar» del enlace (en el panel y en Ajustes &gt; Reservas) después de copiarlo y solo cuenta con el centro publicado y con carta; los otros dos vuelven al panel («No tengo equipo», a <code>#primeros-pasos</code>).</li>
                         <li><code>GET /worker/center/cartel</code> (<code>CenterPosterController</code>): «Cartel con QR para el mostrador». Hoja A4 con la foto del centro (o sus iniciales), el nombre, el QR del enlace corto, tres pasos, la dirección y el horario; «Imprimir cartel» imprime solo la hoja, siempre en claro. <code>/qr.png</code> (1200 px) y <code>/qr.svg</code> descargan el QR (<code>QrCodeService</code>, ZXing). Lo abre cualquier trabajador del centro. El QR lleva la dirección de <code>SITE_URL</code>: si cambia el dominio, hay que imprimirlo de nuevo.</li>
                         <li><code>GET|POST /worker/center/team/{id}/horario</code> (<code>WorkerHoursService</code>): tramos de cada día en los que trabaja esa persona (dos el mismo día = jornada partida), siempre dentro del horario del centro. Sin tramos, trabaja siempre que el centro abre. Igual que <code>POST /worker/center/hours</code> (horario del centro): si el horario nuevo deja fuera citas por venir, no se guarda y vuelve con la lista (<code>HoursChangeService</code>, <code>OutsideHoursException</code>, <code>worker/fragments/hours-outside.html</code>); «Guardar igualmente» (<code>confirmed=true</code>) rechaza las solicitudes avisando al cliente, quita de las propuestas las horas que quedan fuera y deja las confirmadas para moverlas a mano.</li>
+                        <li><code>POST /worker/center/special-hours</code> y <code>/special-hours/delete?date=</code> (<code>HoursChangeService.addSpecialDays/removeSpecialDay</code>, tabla <code>center_special_hours</code>, V44): <strong>días con horario especial</strong> (Nochebuena de 9 a 14, Navidad cerrado…), en Ajustes &gt; Centro (<code>#horario-especial</code>). Un día o varios seguidos (hasta 62, de hoy a un año), nombre opcional de hasta 40 letras y «Cerrado todo el día» o uno o dos tramos. Ese día manda sobre el horario semanal para reservas, propuestas, la agenda, «Abierto ahora», «Primer hueco» y la ocupación. Mismo aviso de citas fuera que el horario de apertura. Si alguna de esas fechas ya tiene horario especial, antes de guardar sale una ventana con el antes y el después de cada día y hay que darle a «Aceptar» (<code>SpecialOverlapException</code>): un día suelto sobre otro día suelto se queda con el nuevo; si hay un rango por medio (el nuevo o el que ya estaba), cada día que coincide se queda con lo más restrictivo (cerrado gana; si no, las horas comunes; sin horas comunes, cerrado). Solo el dueño; el equipo lo ve en la agenda.</li>
                         <li><code>POST /worker/center/loyalty</code> (<code>LoyaltyService.updateSettings</code>): modo (desactivada, <code>PER_EURO</code> o <code>PER_ITEM</code>), puntos que se ganan (1-1000), puntos para la recompensa (1-100.000) y su texto (hasta 200 caracteres). Los tratamientos suman cuando la cita está completada y solo desde que se activó la tarjeta.</li>
                     </ul>
                 </div>
@@ -1416,7 +1425,7 @@
                         <span class="card-badge badge-guest">JSON REST</span>
                     </div>
                     <p>
-                        Lo usa el selector de hora del cliente. Devuelve el horario de reservas (con los tramos de cada día en minutos, <code>days</code>), los días cerrados del centro (bloqueos de todo el centro) y los huecos llenos: los que no tienen cabina libre o ningún profesional disponible, contando citas, bloqueos, horas propuestas y el horario de cada profesional. Parámetros opcionales: <code>treatmentId</code> y <code>workerId</code> (solo cuenta ese profesional, o quien haga el tratamiento) y <code>changing</code> (la cita que el cliente está cambiando de hora no ocupa su propio hueco).
+                        Lo usa el selector de hora del cliente. Devuelve el horario de reservas (con los tramos de cada día en minutos, <code>days</code>, y los días con horario especial por fecha, <code>special</code>: <code>{label, hours, periods}</code>; sin tramos = cerrado), los días cerrados del centro (bloqueos de todo el centro) y los huecos llenos: los que no tienen cabina libre o ningún profesional disponible, contando citas, bloqueos, horas propuestas y el horario de cada profesional. Parámetros opcionales: <code>treatmentId</code> y <code>workerId</code> (solo cuenta ese profesional, o quien haga el tratamiento) y <code>changing</code> (la cita que el cliente está cambiando de hora no ocupa su propio hueco).
                     </p>
                     <pre><code>// Respuesta JSON de ejemplo:
 {

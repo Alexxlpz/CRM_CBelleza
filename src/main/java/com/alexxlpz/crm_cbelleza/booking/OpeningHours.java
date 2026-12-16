@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.TextStyle;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -13,12 +14,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
  * Horario en el que un centro admite citas: uno o dos tramos por día de la semana (jornada partida)
- * y franjas de {@code slotMinutes}. Un día sin tramos está cerrado. Es inmutable; lo carga
+ * y franjas de {@code slotMinutes}. Un día sin tramos está cerrado. Los días con horario especial (Nochebuena de 9
+ * a 14, Navidad cerrado...) mandan sobre el horario semanal en esa fecha. Es inmutable; lo carga
  * {@code OpeningHoursService} para cada centro.
  */
 public final class OpeningHours {
@@ -39,11 +43,84 @@ public final class OpeningHours {
         }
     }
 
+    /**
+     * Horario de una fecha concreta que sustituye al de su día de la semana: uno o dos tramos, o ninguno si el
+     * centro cierra. {@code label} es el nombre que le pone el dueño («Nochebuena»), opcional. {@code fromRange}: se
+     * guardó como parte de varios días seguidos («del 22 al 31»), lo que decide qué pasa si otro día especial lo pisa.
+     */
+    public record SpecialDay(LocalDate date, String label, List<Period> periods, boolean fromRange) {
+
+        public SpecialDay {
+            periods = periods.stream().sorted(Comparator.comparing(Period::opens)).toList();
+        }
+
+        public SpecialDay(LocalDate date, String label, List<Period> periods) {
+            this(date, label, periods, false);
+        }
+
+        public SpecialDay withFromRange(boolean range) {
+            return new SpecialDay(date, label, periods, range);
+        }
+
+        /** Minutos que abre ese día (0 si cierra). */
+        public int openMinutes() {
+            return periods.stream().mapToInt(p -> p.closesMinute() - p.opensMinute()).sum();
+        }
+
+        /**
+         * Lo que queda cuando {@code added} pisa a {@code existing} y hay un rango de por medio: el más restrictivo. Si
+         * uno cierra, cierra; si los dos abren, solo las horas en común (sin ninguna en común, cierra). El nombre es el
+         * del que abre menos (el nuevo si abren lo mismo o, si no tiene, el que había). Queda marcado como de rango.
+         */
+        public static SpecialDay mostRestrictive(SpecialDay existing, SpecialDay added) {
+            List<Period> common = new ArrayList<>();
+            for (Period a : existing.periods()) {
+                for (Period b : added.periods()) {
+                    LocalTime opens = a.opens().isAfter(b.opens()) ? a.opens() : b.opens();
+                    LocalTime closes = a.closes().isBefore(b.closes()) ? a.closes() : b.closes();
+                    if (closes.isAfter(opens)) {
+                        common.add(new Period(added.date().getDayOfWeek(), opens, closes));
+                    }
+                }
+            }
+            SpecialDay named = existing.openMinutes() < added.openMinutes() ? existing : added;
+            String label = named.label() != null ? named.label() : (named == added ? existing.label() : added.label());
+            return new SpecialDay(added.date(), label, common, true);
+        }
+
+        public static SpecialDay closed(LocalDate date, String label) {
+            return new SpecialDay(date, label, List.of());
+        }
+
+        /** Tramos como pares {abre, cierra}. */
+        public static SpecialDay open(LocalDate date, String label, List<LocalTime[]> periods) {
+            return new SpecialDay(date, label, periods.stream()
+                    .map(p -> new Period(date.getDayOfWeek(), p[0], p[1])).toList());
+        }
+
+        public boolean isClosed() {
+            return periods.isEmpty();
+        }
+
+        /** «09:00 - 14:00 y 16:00 - 20:00» o «Cerrado». */
+        public String hoursText() {
+            return isClosed() ? "Cerrado" : String.join(" y ", periods.stream().map(Period::label).toList());
+        }
+    }
+
     private final int slotMinutes;
     private final Map<DayOfWeek, List<Period>> byDay;
+    private final Map<LocalDate, SpecialDay> special;
 
     public OpeningHours(int slotMinutes, List<Period> periods) {
+        this(slotMinutes, periods, List.of());
+    }
+
+    private OpeningHours(int slotMinutes, List<Period> periods, Collection<SpecialDay> specialDays) {
         this.slotMinutes = slotMinutes;
+        Map<LocalDate, SpecialDay> dates = new TreeMap<>();
+        specialDays.forEach(day -> dates.put(day.date(), day));
+        this.special = Collections.unmodifiableMap(dates);
         Map<DayOfWeek, List<Period>> days = new EnumMap<>(DayOfWeek.class);
         for (DayOfWeek day : DayOfWeek.values()) {
             days.put(day, periods.stream()
@@ -59,8 +136,41 @@ public final class OpeningHours {
         return new OpeningHours(slotMinutes, days.stream().sorted().map(day -> new Period(day, opens, closes)).toList());
     }
 
+    /** El mismo horario semanal con estos días especiales (sustituyen a los que tuviera). */
+    public OpeningHours withSpecialDays(Collection<SpecialDay> specialDays) {
+        return new OpeningHours(slotMinutes, periods(), specialDays);
+    }
+
     public int slotMinutes() {
         return slotMinutes;
+    }
+
+    /** Tramos de una fecha: los del día especial si lo es, si no los de su día de la semana. */
+    public List<Period> periodsOn(LocalDate date) {
+        SpecialDay day = special.get(date);
+        return day != null ? day.periods() : byDay.get(date.getDayOfWeek());
+    }
+
+    /** Horas de una fecha en texto ("09:00 - 14:00 y 16:00 - 20:00") o null si cierra. */
+    public String hoursOn(LocalDate date) {
+        List<Period> periods = periodsOn(date);
+        return periods.isEmpty() ? null : String.join(" y ", periods.stream().map(Period::label).toList());
+    }
+
+    /** Todos los días especiales, en orden. */
+    public List<SpecialDay> specialDays() {
+        return List.copyOf(special.values());
+    }
+
+    public Optional<SpecialDay> specialDay(LocalDate date) {
+        return Optional.ofNullable(special.get(date));
+    }
+
+    /** Días especiales entre dos fechas (incluidas), en orden. */
+    public List<SpecialDay> specialDaysBetween(LocalDate from, LocalDate to) {
+        return special.values().stream()
+                .filter(day -> !day.date().isBefore(from) && !day.date().isAfter(to))
+                .toList();
     }
 
     public List<Period> periods(DayOfWeek day) {
@@ -83,14 +193,21 @@ public final class OpeningHours {
         return days;
     }
 
-    /** Hora en punto a la que abre antes en toda la semana (inicio de la rejilla de la agenda). */
-    public int earliestHour() {
-        return periods().stream().mapToInt(Period::opensMinute).min().orElse(9 * 60) / 60;
+    /** Tramos de la semana y de los días especiales (para la rejilla de la agenda). */
+    private List<Period> allPeriods() {
+        List<Period> all = new ArrayList<>(periods());
+        special.values().forEach(day -> all.addAll(day.periods()));
+        return all;
     }
 
-    /** Hora en punto a la que cierra más tarde en toda la semana (final de la rejilla de la agenda). */
+    /** Hora en punto a la que abre antes en toda la semana o un día especial (inicio de la rejilla de la agenda). */
+    public int earliestHour() {
+        return allPeriods().stream().mapToInt(Period::opensMinute).min().orElse(9 * 60) / 60;
+    }
+
+    /** Hora en punto a la que cierra más tarde en toda la semana o un día especial (final de la rejilla de la agenda). */
     public int latestHour() {
-        int minute = periods().stream().mapToInt(Period::closesMinute).max().orElse(20 * 60);
+        int minute = allPeriods().stream().mapToInt(Period::closesMinute).max().orElse(20 * 60);
         return (minute + 59) / 60;
     }
 
@@ -101,7 +218,7 @@ public final class OpeningHours {
         }
         int from = start.getHour() * 60 + start.getMinute();
         int to = from + durationMinutes;
-        return byDay.get(start.getDayOfWeek()).stream()
+        return periodsOn(start.toLocalDate()).stream()
                 .anyMatch(period -> from >= period.opensMinute() && to <= period.closesMinute());
     }
 
@@ -110,11 +227,17 @@ public final class OpeningHours {
      * (el horario de un profesional frente a citas puestas a mano a cualquier hora).
      */
     public boolean covers(LocalDateTime start, LocalDateTime end) {
+        LocalTime opens = start.toLocalTime();
+        LocalTime closes = end.toLocalTime();
         return start.toLocalDate().equals(end.toLocalDate())
-                && covers(start.getDayOfWeek(), start.toLocalTime(), end.toLocalTime());
+                && periodsOn(start.toLocalDate()).stream()
+                .anyMatch(period -> !opens.isBefore(period.opens()) && !closes.isAfter(period.closes()));
     }
 
-    /** true si el tramo [opens, closes) del día cabe entero dentro de alguno de los tramos de ese día. */
+    /**
+     * true si el tramo [opens, closes) cabe entero dentro de alguno de los tramos de ese día de la semana (horario
+     * semanal, sin días especiales: el editor del horario de un profesional).
+     */
     public boolean covers(DayOfWeek day, LocalTime opens, LocalTime closes) {
         return byDay.get(day).stream()
                 .anyMatch(period -> !opens.isBefore(period.opens()) && !closes.isAfter(period.closes()));
@@ -133,7 +256,7 @@ public final class OpeningHours {
         // Trozos abiertos en orden; los que se tocan (tarde que empieza al acabar la mañana) cuentan como uno
         List<Closure> open = new ArrayList<>();
         for (LocalDate day = today; !day.isAfter(today.plusDays(LOOKAHEAD_DAYS)); day = day.plusDays(1)) {
-            for (Period period : byDay.get(day.getDayOfWeek())) {
+            for (Period period : periodsOn(day)) {
                 for (Closure piece : subtract(new Closure(day.atTime(period.opens()), day.atTime(period.closes())), closures)) {
                     if (!open.isEmpty() && open.getLast().endsAt().equals(piece.startsAt())) {
                         open.set(open.size() - 1, new Closure(open.getLast().startsAt(), piece.endsAt()));
@@ -220,7 +343,8 @@ public final class OpeningHours {
 
     /**
      * Datos para los calendarios en JavaScript: franja, días abiertos, horas en punto de apertura y cierre
-     * de la semana y, por día (1 = lunes), sus tramos en minutos desde medianoche.
+     * de la semana, por día (1 = lunes) sus tramos en minutos desde medianoche y, por fecha («AAAA-MM-DD»),
+     * los días especiales con su nombre y sus tramos (sin tramos = cerrado).
      */
     public Map<String, Object> toJson() {
         Map<String, List<int[]>> days = new LinkedHashMap<>();
@@ -232,6 +356,15 @@ public final class OpeningHours {
         json.put("openHour", earliestHour());
         json.put("closeHour", latestHour());
         json.put("days", days);
+        Map<String, Object> specialJson = new LinkedHashMap<>();
+        special.values().forEach(day -> {
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("label", day.label());
+            entry.put("hours", day.hoursText());
+            entry.put("periods", day.periods().stream().map(p -> new int[]{p.opensMinute(), p.closesMinute()}).toList());
+            specialJson.put(day.date().toString(), entry);
+        });
+        json.put("special", specialJson);
         return json;
     }
 
