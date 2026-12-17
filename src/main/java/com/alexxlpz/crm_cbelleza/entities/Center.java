@@ -123,11 +123,14 @@ public class Center {
     @Column(name = "tax_id", length = 20)
     private String taxId;
 
-    /** Huella del enlace «Publicar centro» que recibe administración; nula una vez publicado. */
+    /**
+     * Marca de alta pendiente de revisar en el portal del creador: un valor al azar que no se envía a nadie (hasta el
+     * 17 dic 2026 era la huella del enlace «Publicar centro» del correo a administración). Nula una vez publicado.
+     */
     @Column(name = "approval_token_hash", unique = true, length = 64)
     private String approvalTokenHash;
 
-    /** Cuándo se envió ese enlace (caduca a los 30 días); nula en las altas de antes, que cuentan desde registeredAt. */
+    /** Cuándo se pidió la revisión (la fecha del alta); ya no caduca. Nula en las altas más antiguas. */
     @Column(name = "approval_requested_at")
     private LocalDateTime approvalRequestedAt;
 

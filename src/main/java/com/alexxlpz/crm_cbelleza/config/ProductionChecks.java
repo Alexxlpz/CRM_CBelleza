@@ -1,5 +1,6 @@
 package com.alexxlpz.crm_cbelleza.config;
 
+import com.alexxlpz.crm_cbelleza.adminportal.AdminPortalSettings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.InitializingBean;
@@ -91,6 +92,11 @@ public class ProductionChecks implements InitializingBean {
         if (googleId != googleSecret) {
             errors.add("para «Iniciar sesión con Google» hacen falta las dos: GOOGLE_CLIENT_ID y GOOGLE_CLIENT_SECRET.");
         }
+
+        // Portal del creador: obligatorio, es el único sitio donde se publican las altas de centros y se revisan las
+        // reseñas denunciadas (los correos a administración ya no llevan enlace)
+        AdminPortalSettings adminPortal = AdminPortalSettings.from(env);
+        adminPortal.problems().forEach(problem -> errors.add("portal del creador: " + problem));
 
         if (!"native".equalsIgnoreCase(value(env, "server.forward-headers-strategy"))) {
             warnings.add("FORWARD_HEADERS_STRATEGY no es native: detrás de Cloudflare la app no ve la IP real del visitante "

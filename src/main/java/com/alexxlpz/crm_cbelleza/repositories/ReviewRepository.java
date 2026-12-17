@@ -53,6 +53,10 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     @EntityGraph(attributePaths = {"center", "appointment", "appointment.treatment"})
     List<Review> findByClientIdAndRepliedAtAfter(Long clientId, LocalDateTime since);
 
+    /** Denuncias de los centros que aún no ha revisado el portal del creador, de la más antigua a la más nueva. */
+    @EntityGraph(attributePaths = {"center", "client", "reportedBy", "appointment", "appointment.treatment"})
+    List<Review> findByReportedAtIsNotNullAndReportResolvedAtIsNullOrderByReportedAtAsc();
+
     /** Reseñas que ha escrito un cliente, con la cita y el centro (descargar sus datos). */
     @EntityGraph(attributePaths = {"center", "appointment", "appointment.treatment"})
     List<Review> findByClientIdOrderByCreatedAtDesc(Long clientId);

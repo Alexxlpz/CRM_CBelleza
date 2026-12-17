@@ -1,5 +1,6 @@
 package com.alexxlpz.crm_cbelleza;
 
+import com.alexxlpz.crm_cbelleza.adminportal.PortalTestSessions;
 import com.alexxlpz.crm_cbelleza.entities.Center;
 import com.alexxlpz.crm_cbelleza.entities.Product;
 import com.alexxlpz.crm_cbelleza.entities.Role;
@@ -37,8 +38,6 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.*;
@@ -222,11 +221,12 @@ class SecurityFixesTests {
         verify(emailGateway, timeout(5000).atLeast(2)).send(sent.capture());
         assertTrue(sent.getAllValues().stream().noneMatch(m -> "nerea@estudioalba.es".equals(m.to())),
                 "nada a la dirección del equipo mientras el centro está sin publicar");
-        String approvalUrl = sent.getAllValues().stream()
-                .map(m -> Pattern.compile("/register-center/approve/([A-Za-z0-9_-]+)").matcher(m.htmlBody()))
-                .filter(Matcher::find).map(m -> m.group()).findFirst().orElseThrow();
+        Long centerId = centers.findByPublishedFalseAndApprovalTokenHashIsNotNullOrderByRegisteredAtAscIdAsc().stream()
+                .filter(c -> "Estudio Alba".equals(c.getName())).findFirst().orElseThrow().getId();
 
-        mvc.perform(post(approvalUrl).with(TestUsers.asAdmin(users)).with(csrf())).andExpect(status().isOk());
+        mvc.perform(post(PortalTestSessions.PATH + "/altas/" + centerId + "/publicar")
+                        .session(PortalTestSessions.signedIn()).with(csrf()))
+                .andExpect(status().is3xxRedirection());
 
         verify(emailGateway, timeout(5000).atLeastOnce()).send(argThat(m -> "nerea@estudioalba.es".equals(m.to())
                 && m.subject().startsWith("Te han dado de alta en Estudio Alba")));

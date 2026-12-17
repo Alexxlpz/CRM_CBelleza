@@ -4,7 +4,6 @@ import com.alexxlpz.crm_cbelleza.entities.LoyaltyMode;
 import com.alexxlpz.crm_cbelleza.forms.CenterRegistrationForm;
 import com.alexxlpz.crm_cbelleza.forms.PhoneNumbers;
 import com.alexxlpz.crm_cbelleza.forms.TaxIds;
-import com.alexxlpz.crm_cbelleza.services.CenterRegistrationService;
 import com.alexxlpz.crm_cbelleza.services.CenterRegistrationService.Invitee;
 import com.alexxlpz.crm_cbelleza.services.CenterRegistrationService.Registration;
 import com.alexxlpz.crm_cbelleza.services.EmailConfirmationService;
@@ -26,7 +25,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Correos del alta de centros: la solicitud a administración (con el enlace para publicar el centro),
+ * Correos del alta de centros: el aviso a administración (sin enlace: se publica en el portal del creador),
  * la bienvenida al responsable, las invitaciones al equipo y el aviso de centro publicado.
  * Se envían en segundo plano; {@code siteUrl} lo pasa el controlador porque aquí ya no hay petición.
  */
@@ -61,7 +60,6 @@ public class CenterOnboardingMailService {
         admin.put("loyalty", loyaltySummary(form));
         admin.put("mapUrl", "https://www.openstreetmap.org/?mlat=%s&mlon=%s#map=18/%s/%s"
                 .formatted(form.latitude(), form.longitude(), form.latitude(), form.longitude()));
-        admin.put("publishUrl", siteUrl + "/register-center/approve/" + registration.approvalToken());
         admin.put("timestamp", LocalDateTime.now().format(TIMESTAMP));
         sendSafely(new EmailMessage(adminEmail, owner.email(), owner.name(),
                 "Nuevo centro para revisar: " + registration.centerName() + " (" + admin.get("taxId") + ")",
@@ -75,7 +73,7 @@ public class CenterOnboardingMailService {
                         "teamSize", team.size() - 1,
                         "invitationUrl", invitationUrl(siteUrl, owner.invitationToken()),
                         "validityDays", InvitationService.VALIDITY_DAYS))));
-        // El resto del equipo recibe su invitación al publicar el centro (CenterRegistrationController.approve): el alta
+        // El resto del equipo recibe su invitación al publicar el centro (portal del creador, AdminPortalController): el alta
         // es pública y, si no, serviría para mandar correos de Cuquora con el texto que se quiera a cualquier dirección.
     }
 
@@ -92,17 +90,6 @@ public class CenterOnboardingMailService {
                         "centerName", centerName,
                         "invitationUrl", invitationUrl(siteUrl, token),
                         "validityDays", InvitationService.VALIDITY_DAYS))));
-    }
-
-    /** Enlace nuevo para revisar un centro cuyo enlace de «Publicar» caducó: siempre a administración, nunca a otro. */
-    @Async
-    public void sendApprovalRenewed(String centerName, String approvalToken, String siteUrl) {
-        sendSafely(new EmailMessage(adminEmail, null, null,
-                "Nuevo enlace para revisar: " + centerName,
-                render("email/center-approval-renewed", Map.of(
-                        "centerName", centerName,
-                        "publishUrl", siteUrl + "/register-center/approve/" + approvalToken,
-                        "validityDays", CenterRegistrationService.APPROVAL_VALIDITY_DAYS))));
     }
 
     /** Invitación de un trabajador (también la que se pide de nuevo cuando caduca). */

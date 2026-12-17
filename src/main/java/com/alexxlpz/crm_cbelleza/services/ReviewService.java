@@ -194,22 +194,25 @@ public class ReviewService {
         return review;
     }
 
-    /** Una reseña con su centro, para la página de administración. */
-    @Transactional(readOnly = true)
-    public Review forAdmin(Long reviewId) {
-        Review review = reviews.findById(reviewId)
-                .orElseThrow(() -> new ResourceNotFoundException("La reseña no existe."));
-        // La página enseña el centro, la cita y quién denunció: se cargan aquí (sin sesión abierta en la vista)
-        review.getCenter().getName();
-        review.getAppointment().getTreatment().getName();
-        review.getAuthorName();
-        if (review.getReportedBy() != null) {
-            review.getReportedBy().getName();
-        }
-        return review;
+    /** Una reseña denunciada, con lo que hace falta para decidir en el portal del creador. */
+    public record ReportedReview(Long id, String centerName, String treatmentName, String authorName, int rating,
+                                 String comment, String reply, LocalDateTime createdAt, String reportedBy,
+                                 String reportReason, LocalDateTime reportedAt) {
     }
 
-    /** Administración decide: oculta ({@code hide}) o deja publicada la reseña, y la denuncia queda revisada. */
+    /** Denuncias pendientes de revisar en el portal del creador, de la más antigua a la más nueva. */
+    @Transactional(readOnly = true)
+    public List<ReportedReview> pendingReports() {
+        return reviews.findByReportedAtIsNotNullAndReportResolvedAtIsNullOrderByReportedAtAsc().stream()
+                .map(review -> new ReportedReview(review.getId(), review.getCenter().getName(),
+                        review.getAppointment().getTreatment().getName(), review.getAuthorName(), review.getRating(),
+                        review.getComment(), review.getReply(), review.getCreatedAt(),
+                        review.getReportedBy() != null ? review.getReportedBy().getName() : null,
+                        review.getReportReason(), review.getReportedAt()))
+                .toList();
+    }
+
+    /** El portal del creador decide: oculta ({@code hide}) o deja publicada la reseña, y la denuncia queda revisada. */
     @Transactional
     public Review moderate(Long reviewId, boolean hide) {
         Review review = reviews.findById(reviewId)
@@ -219,6 +222,9 @@ public class ReviewService {
         if (review.getReportedAt() != null) {
             review.setReportResolvedAt(now);
         }
+        // El portal enseña de quién era y de qué centro: se cargan aquí (sin sesión abierta en la vista)
+        review.getCenter().getName();
+        review.getAuthorName();
         return review;
     }
 

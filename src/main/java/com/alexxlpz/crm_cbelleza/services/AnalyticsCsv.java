@@ -87,8 +87,8 @@ public final class AnalyticsCsv {
         csv.append(Stream.of(cells).map(AnalyticsCsv::cell).collect(Collectors.joining(";"))).append(LINE);
     }
 
-    /** Entre comillas si lleva separador, comillas o saltos; y sin dejar que Excel lo lea como fórmula. */
-    static String cell(String value) {
+    /** Entre comillas si lleva separador, comillas o saltos; y sin dejar que Excel lo lea como fórmula (también el portal del creador). */
+    public static String cell(String value) {
         String text = value == null ? "" : value;
         if (!text.isEmpty() && "=+-@".indexOf(text.charAt(0)) >= 0 && !text.matches("[-+]?[0-9.,]+( ?%| pts)?")) {
             text = "'" + text;

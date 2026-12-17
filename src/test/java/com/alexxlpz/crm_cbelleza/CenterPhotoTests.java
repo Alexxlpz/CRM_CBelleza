@@ -1,5 +1,6 @@
 package com.alexxlpz.crm_cbelleza;
 
+import com.alexxlpz.crm_cbelleza.adminportal.PortalTestSessions;
 import com.alexxlpz.crm_cbelleza.entities.Center;
 import com.alexxlpz.crm_cbelleza.forms.CenterRegistrationForm;
 import com.alexxlpz.crm_cbelleza.repositories.CenterPhotoRepository;
@@ -195,14 +196,17 @@ class CenterPhotoTests {
         mvc.perform(get(center.getPhotoUrl())).andExpect(status().isNotFound());
         mvc.perform(get(center.getPhotoUrl()).with(TestUsers.as(users, TestUsers.WORKER_CENTER_2)))
                 .andExpect(status().isNotFound());
-        // Su equipo y administración (con el enlace del correo) sí
+        // Su equipo y el portal del creador (sin guardarla en caché) sí
         mvc.perform(get(center.getPhotoUrl()).with(TestUsers.as(users, "lirio@estudiolirio.es")))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", containsString("private")));
-        mvc.perform(get("/register-center/approve/" + registration.approvalToken() + "/photo").with(TestUsers.asAdmin(users)))
-                .andExpect(status().isOk());
-        mvc.perform(get("/register-center/approve/" + registration.approvalToken()).with(TestUsers.asAdmin(users)))
-                .andExpect(content().string(containsString("/register-center/approve/" + registration.approvalToken() + "/photo")));
+        var portal = PortalTestSessions.signedIn();
+        String portalPhoto = PortalTestSessions.PATH + "/altas/" + center.getId() + "/foto";
+        mvc.perform(get(PortalTestSessions.PATH).session(portal)).andExpect(content().string(containsString(portalPhoto)));
+        mvc.perform(get(portalPhoto).session(portal))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", containsString("no-store")));
+        mvc.perform(get(portalPhoto).with(TestUsers.as(users, TestUsers.WORKER_CENTER_2))).andExpect(status().isNotFound());
     }
 
     @Test

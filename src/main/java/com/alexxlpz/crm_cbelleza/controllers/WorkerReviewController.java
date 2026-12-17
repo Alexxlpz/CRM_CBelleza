@@ -1,6 +1,5 @@
 package com.alexxlpz.crm_cbelleza.controllers;
 
-import com.alexxlpz.crm_cbelleza.config.SiteModelAdvice;
 import com.alexxlpz.crm_cbelleza.dto.PageOf;
 import com.alexxlpz.crm_cbelleza.entities.Review;
 import com.alexxlpz.crm_cbelleza.exceptions.BusinessRuleException;
@@ -29,12 +28,10 @@ public class WorkerReviewController {
 
     private final ReviewService reviewService;
     private final InquiryMailService mailService;
-    private final SiteModelAdvice site;
 
-    public WorkerReviewController(ReviewService reviewService, InquiryMailService mailService, SiteModelAdvice site) {
+    public WorkerReviewController(ReviewService reviewService, InquiryMailService mailService) {
         this.reviewService = reviewService;
         this.mailService = mailService;
-        this.site = site;
     }
 
     @GetMapping("/worker/reviews")
@@ -80,7 +77,7 @@ public class WorkerReviewController {
         return "redirect:" + listUrl(onlyUnanswered, page == null ? 1 : page, onlyUnanswered ? null : id);
     }
 
-    /** El dueño denuncia una reseña: sigue publicada hasta que administración la revise desde el correo. */
+    /** El dueño denuncia una reseña: sigue publicada hasta que se revise en el portal del creador. */
     @PostMapping("/worker/reviews/{id}/report")
     public String report(@AuthenticationPrincipal AppUserDetails worker,
                          @PathVariable Long id,
@@ -91,8 +88,7 @@ public class WorkerReviewController {
         try {
             Review review = reviewService.report(worker.getCenterId(), id, worker.getId(), reason);
             mailService.sendReviewReport(new InquiryMailService.ReviewReport(worker.getCenterName(), review.getAuthorName(),
-                    review.getRating(), review.getComment(), review.getReportReason(), worker.getName(),
-                    site.siteUrl() + "/admin/resenas/" + review.getId()));
+                    review.getRating(), review.getComment(), review.getReportReason(), worker.getName()));
             redirect.addFlashAttribute("successMessage", "Denuncia enviada. La reseña sigue publicada hasta que la revisemos;"
                     + " si incumple las normas, la ocultaremos.");
         } catch (BusinessRuleException e) {

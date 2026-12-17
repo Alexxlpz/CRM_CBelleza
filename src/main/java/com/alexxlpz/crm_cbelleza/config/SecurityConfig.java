@@ -6,6 +6,7 @@ import com.alexxlpz.crm_cbelleza.security.GoogleAuthorizationRequestResolver;
 import com.alexxlpz.crm_cbelleza.security.GoogleLoginFailureHandler;
 import com.alexxlpz.crm_cbelleza.security.GoogleOidcUserService;
 import com.alexxlpz.crm_cbelleza.security.JdbcRememberMeTokenRepository;
+import com.alexxlpz.crm_cbelleza.adminportal.AdminPortalSettings;
 import com.alexxlpz.crm_cbelleza.security.LoginAttemptService;
 import com.alexxlpz.crm_cbelleza.security.LoginFailureHandler;
 import com.alexxlpz.crm_cbelleza.security.LoginThrottleFilter;
@@ -59,8 +60,8 @@ public class SecurityConfig {
             "/register-center", "/alta-centro", "/contact", "/contacto",
             "/terms", "/terminos", "/cookies", "/politica-cookies", "/privacy", "/privacidad", "/encargo",
             "/login", "/register", "/error",
-            // Enlaces de invitación de los correos del alta: el secreto va en la propia ruta. Los de publicar o
-            // rechazar un centro (/register-center/approve/**) piden además la sesión de administración (AdminAccess)
+            // Enlaces de invitación de los correos del alta: el secreto va en la propia ruta. Publicar o rechazar un
+            // centro se hace en el portal del creador (abajo), no con un enlace del correo
             "/invitation/*", "/invitation/*/renew", "/invitation/*/join",
             // «¿Olvidaste tu contraseña?» (PasswordResetController)
             "/forgot-password", "/reset-password/*",
@@ -123,6 +124,7 @@ public class SecurityConfig {
                                                    GoogleOidcUserService googleUserService,
                                                    GoogleLoginFailureHandler googleFailureHandler,
                                                    PersistentTokenBasedRememberMeServices rememberMeServices,
+                                                   AdminPortalSettings adminPortal,
                                                    @Value("${spring.h2.console.enabled:false}") boolean h2ConsoleEnabled,
                                                    ApplicationContext context)
             throws Exception {
@@ -133,6 +135,10 @@ public class SecurityConfig {
             auth.requestMatchers(STATIC_RESOURCES).permitAll();
             auth.requestMatchers(PUBLIC_PAGES).permitAll();
             auth.requestMatchers("/api/centers/**").permitAll();
+            // Portal del creador: tiene su propio acceso (contraseña del .env + código al correo, AdminPortalAuth)
+            if (adminPortal.enabled()) {
+                auth.requestMatchers(adminPortal.path(), adminPortal.path() + "/**").permitAll();
+            }
             if (h2ConsoleEnabled) {
                 auth.requestMatchers("/h2-console/**").permitAll();
             }

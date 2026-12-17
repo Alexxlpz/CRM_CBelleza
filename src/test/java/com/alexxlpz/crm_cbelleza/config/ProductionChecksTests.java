@@ -26,6 +26,9 @@ class ProductionChecksTests {
                 .withProperty("crm.legal.owner-name", "Alex")
                 .withProperty("crm.legal.owner-nif", "00000000T")
                 .withProperty("crm.legal.owner-address", "Calle 1, Madrid")
+                .withProperty("crm.admin-portal.path", "/x7k2-mi-panel-9q")
+                .withProperty("crm.admin-portal.email", "yo@gmail.com")
+                .withProperty("crm.admin-portal.password", "una-contrasena-larga")
                 .withProperty("crm.seed-demo-data", "false");
         env.setActiveProfiles("prod");
         return env;
@@ -81,6 +84,22 @@ class ProductionChecksTests {
                 .anyMatch(w -> w.contains("citas@cuquora.com"))
                 .anyMatch(w -> w.contains("LSSI"))
                 .anyMatch(w -> w.contains("FORWARD_HEADERS_STRATEGY"));
+    }
+
+    @Test
+    void theCreatorPortalIsRequiredBecauseItIsTheOnlyPlaceToPublishCenters() {
+        // ready() trae las tres variables
+        assertThat(ProductionChecks.check(ready()).errors()).isEmpty();
+        MockEnvironment none = ready()
+                .withProperty("crm.admin-portal.path", "")
+                .withProperty("crm.admin-portal.email", "")
+                .withProperty("crm.admin-portal.password", "");
+        assertThat(ProductionChecks.check(none).errors())
+                .anyMatch(e -> e.contains("CRM_ADMIN_PORTAL_PATH"))
+                .anyMatch(e -> e.contains("CRM_ADMIN_PORTAL_EMAIL"))
+                .anyMatch(e -> e.contains("CRM_ADMIN_PORTAL_PASSWORD"));
+        assertThat(errorsWith("crm.admin-portal.email", "")).anyMatch(e -> e.contains("CRM_ADMIN_PORTAL_EMAIL"));
+        assertThat(errorsWith("crm.admin-portal.path", "/register-center")).anyMatch(e -> e.contains("ya usa la app"));
     }
 
     @Test

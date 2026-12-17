@@ -20,10 +20,8 @@
         <p style="margin:0 0 8px; font-size:13px; color:#857b74; font-weight:700;">Motivo del centro</p>
         <p style="margin:0; font-size:14.5px; line-height:1.6; white-space:pre-wrap;" th:text="${report.reason()}">Motivo</p>
     </div>
-    <p style="margin:0 0 12px;">
-        <a th:href="${report.reviewUrl()}" style="display:inline-block; padding:12px 22px; background:#8a6a45; color:#ffffff; text-decoration:none; border-radius:10px; font-weight:700; font-size:14px;">Revisar la reseña</a>
-    </p>
-    <p style="font-size:13px; color:#857b74; margin:0;">El enlace abre una página con los botones para ocultarla o dejarla publicada. Te pedirá iniciar sesión con la cuenta de administración de Cuquora; con cualquier otra cuenta, el enlace no lleva a ninguna parte.</p>
+    <!--/* Sin enlace: se revisa en el portal del creador, cuya ruta no viaja en ningún correo */-->
+    <p style="font-size:14px; color:#5c5550; margin:0;">Entra en el portal del creador para ocultarla o dejarla publicada: la tienes en «Reseñas denunciadas».</p>
 </th:block>
 </body>
 </html>

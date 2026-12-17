@@ -68,6 +68,7 @@
                     <li><a href="#aislamiento">Aislamiento entre centros</a></li>
                     <li><a href="#enlaces">Enlaces de un solo uso</a></li>
                     <li><a href="#origen">Origen de las reservas</a></li>
+                    <li><a href="#portal-creador">Portal del creador</a></li>
                     <li><a href="#productos">API de productos</a></li>
                     <li><a href="#correo">Correo</a></li>
                     <li><a href="#frontend">Interfaz (front)</a></li>
@@ -1169,7 +1170,6 @@
                             <tr><td>Invitación al equipo (crear contraseña o «Unirme»)</td><td><code>/invitation/{token}</code></td><td>7 días</td><td><code>InvitationService</code>, <code>account_invitations</code></td></tr>
                             <tr><td>Recuperar contraseña</td><td><code>/reset-password/{token}</code></td><td>1 hora</td><td><code>PasswordResetService</code>, <code>password_resets</code></td></tr>
                             <tr><td>Confirmar el correo (código de 6 cifras y botón)</td><td><code>/client/verificar-correo</code> y <code>/confirmar-correo/{token}</code></td><td>10 minutos, 5 intentos</td><td><code>EmailConfirmationService</code>, <code>email_confirmations</code></td></tr>
-                            <tr><td>Publicar o rechazar un centro</td><td><code>/register-center/approve/{token}</code></td><td>30 días; además pide la sesión de administración (<code>AdminAccess</code>)</td><td><code>CenterRegistrationService</code>, <code>centers.approval_token_hash</code></td></tr>
                             <tr><td>Activar la cuenta de un cliente dado de alta a mano</td><td>por correo al registrarse</td><td>7 días (es una invitación: <code>InvitationService.reinvite</code>)</td><td><code>UserService.registerClient</code></td></tr>
                             <tr><td>«Recordar mi sesión»</td><td>cookie</td><td>14 días</td><td><code>persistent_logins</code> (no dependen de la contraseña)</td></tr>
                         </tbody>
@@ -1273,6 +1273,71 @@
                     <div class="callout-content">
                         <strong>Si algo cuenta mal</strong>
                         <p><code>createdAt</code> va en la hora del servidor y las ventanas de «Análisis» en la del centro: en el límite de un mes puede bailar alguna cita. Si casi todo sale «Enlace directo», mira qué <code>Referer</code> llega (las apps cambian) y amplía <code>BookingSource.fromReferer</code>. Para probar en local: <code>/c/centro-historico?desde=instagram</code>, reservar y mirar <code>select booking_source from appointments order by id desc limit 1</code>. Tests: <code>BookingSourceTests</code> (y el QR en <code>CenterPosterTests</code>).</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ============================================================ -->
+            <section class="doc-section" id="portal-creador">
+                <div class="section-header">
+                    <div class="section-header-title">
+                        <div class="section-icon">📈</div>
+                        <div>
+                            <h2>Portal del creador</h2>
+                            <p style="margin: 0; font-size: 0.95rem;">Cifras de toda Cuquora, altas de centros y reseñas denunciadas, solo para el creador (V45 y V46, paquete <code>adminportal</code>)</p>
+                        </div>
+                    </div>
+                </div>
+
+                <ol class="flow">
+                    <li><strong>Ruta secreta</strong><span><code>CRM_ADMIN_PORTAL_PATH</code>, sin enlace en ningún sitio</span></li>
+                    <li><strong>Contraseña</strong><span>correo y contraseña de <code>CRM_ADMIN_PORTAL_EMAIL</code> / <code>_PASSWORD</code></span></li>
+                    <li><strong>Código</strong><span>6 cifras al correo, 10 minutos, 5 intentos</span></li>
+                    <li><strong>Portal</strong><span>30 min sin actividad o 8 h como mucho</span></li>
+                </ol>
+
+                <p>Es el <strong>único sitio</strong> donde se publica o rechaza un alta de centro y donde se oculta o se deja una reseña denunciada. Los correos a administración (<code>email/center-registration-admin</code>, <code>email/review-report-admin</code>) avisan sin enlace: la ruta del portal no viaja en ningún correo. Los enlaces antiguos (<code>/register-center/approve/…</code>, <code>/admin/resenas/…</code>) ya no existen y dan 404.</p>
+
+                <h3>Configuración (.env)</h3>
+                <div class="table-responsive">
+                    <table class="doc-table">
+                        <thead><tr><th>Variable</th><th>Qué es</th></tr></thead>
+                        <tbody>
+                            <tr><td><code>CRM_ADMIN_PORTAL_PATH</code></td><td>La ruta, una sola parte de al menos 12 letras sin tilde, cifras o guiones (p. ej. <code>/x7k2-mi-panel-9q</code>). No puede empezar por una ruta de la app (<code>AdminPortalSettings.RESERVED</code>).</td></tr>
+                            <tr><td><code>CRM_ADMIN_PORTAL_EMAIL</code></td><td>Correo personal del creador: recibe el código y los avisos de seguridad. No es el de <code>CRM_ADMIN_EMAIL</code>, que es público.</td></tr>
+                            <tr><td><code>CRM_ADMIN_PORTAL_PASSWORD</code></td><td>Contraseña de al menos 12 caracteres. No es una cuenta de <code>users</code>.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p>En producción las tres son <strong>obligatorias</strong>: sin ellas, o con alguna a medias, <code>ProductionChecks</code> no deja arrancar (sin portal nadie podría publicar un centro). Fuera de producción, sin ninguna el portal no existe y la ruta da el 404 de siempre. Docker local (<code>docker-compose.local.yml</code>) y el perfil dev traen uno de prueba: <code>http://localhost:8090/portal-pruebas-cuquora</code>, <code>creador@cuquora.local</code>, <code>PortalPruebas2026!</code>; el código sale en el log del contenedor, en el asunto del correo simulado.</p>
+
+                <h3>Qué enseña</h3>
+                <p>Por 7 días, 30 días o 12 meses (<code>?periodo=7|30|12m</code>; cualquier otro valor = 30 días), comparado con el periodo anterior: clientes nuevos (con su parte de clientes apuntados a mano que activan la cuenta), activos hoy (clientes y equipo), en 7 y en 30 días, citas pedidas (y desde la web), visitas, centros publicados, activos y pendientes, clientes apuntados a mano y trabajadores; dos gráficas apiladas; altas pendientes con mapa, zona horaria, cabinas, tarjeta de puntos, foto y equipo; reseñas denunciadas; el camino de las cuentas nuevas (registradas → correo confirmado → piden cita → vienen); centros publicados sin citas en 14 días; clientes que trae cada centro (en el periodo, por la web y en total) y cuántos repiten; estado de las citas pedidas; origen de las reservas web; registro de acciones; y un CSV con todo (<code>/csv?periodo=</code>). Los días van en la hora del servidor. Los días o meses de antes de <code>trackedSince</code> (la primera fecha apuntada en <code>users.created_at</code> o <code>user_activity_days</code>) salen «sin datos» y no cuentan en la media ni en la comparación.</p>
+
+                <h3>Piezas del código</h3>
+                <div class="table-responsive">
+                    <table class="doc-table">
+                        <thead><tr><th>Pieza</th><th>Qué hace</th></tr></thead>
+                        <tbody>
+                            <tr><td><code>AdminPortalSettings</code>, <code>AdminPortalEnabled</code>, <code>AdminPortalConfig</code></td><td>Leen y validan las tres variables (la contraseña nunca sale en el log). El controlador solo se crea si están bien; <code>SecurityConfig</code> deja pasar esa ruta porque el portal tiene su propio acceso.</td></tr>
+                            <tr><td><code>AdminPortalAuth</code></td><td>Los dos pasos. Estado en la sesión HTTP (código cifrado con BCrypt, caducidad, fallos, hora de entrada y último uso), aparte de la sesión de Cuquora: ni la cuenta de administración ni ninguna otra lo abren. Comprobar contraseña y código va <code>synchronized</code>, así que una ráfaga de peticiones a la vez no prueba más de 5 códigos. Frenos en memoria: 5 fallos por IP = 15 min fuera; 20 fallos en 1 h (sin contar los de IP ya bloqueadas) = 30 min cerrado para todos y correo de aviso; 3 IP bloqueadas en 24 h = correo; 6 códigos por hora. Como mucho un aviso por hora. Cambia el id de la sesión al pasar cada paso.</td></tr>
+                            <tr><td><code>AdminPortalAlerts</code></td><td>Envía los avisos de seguridad (<code>email/admin-portal-alert</code>) a <code>CRM_ADMIN_PORTAL_EMAIL</code>, sin la ruta ni ningún enlace.</td></tr>
+                            <tr><td><code>AdminPortalController</code></td><td><code>GET</code> de la ruta (acceso o portal), <code>/csv</code>, <code>/entrar</code>, <code>/codigo</code>, <code>/salir</code>, <code>/altas/{id}/publicar</code>, <code>/altas/{id}/rechazar</code>, <code>/altas/{id}/foto</code>, <code>/resenas/{id}/ocultar</code> y <code>/resenas/{id}/mantener</code>. Sin sesión del portal, 404; con la sesión caducada, vuelve al acceso con un aviso y no hace nada. Tras publicar o rechazar vuelve al mismo periodo. Pone <code>X-Robots-Tag: noindex</code> y <code>Referrer-Policy: no-referrer</code>.</td></tr>
+                            <tr><td><code>AdminActionLog</code></td><td>Tabla <code>admin_actions</code> (V46): entradas, cierres por intentos, altas publicadas o rechazadas y reseñas ocultas o mantenidas, con la IP. Se guarda un año y el portal enseña las 30 últimas.</td></tr>
+                            <tr><td><code>AdminStatsService</code>, <code>AdminPortalCsv</code></td><td>Las cifras, con JDBC, y su CSV. Clientes nuevos = cuentas de cliente por <code>users.registered_at</code>; apuntados a mano = por <code>created_at</code> sin cuenta al crearse. Activos = filas de <code>user_activity_days</code>, por rol. Trabajadores = con contraseña o Google en centros publicados. «Trae» = el centro de la primera cita <code>COMPLETED</code> de cada cliente con cuenta (<code>ROW_NUMBER()</code>); «por la web» = esa cita tiene <code>booking_source</code>. Centros activos = publicados con alguna cita pedida o con fecha en los últimos 30 días.</td></tr>
+                            <tr><td><code>UserActivityInterceptor</code> → <code>UserActivityService</code></td><td>En cada petición con sesión, apunta el día de la cuenta (una fila por cuenta y día, solo la primera vez: lo demás lo recuerda en memoria). Si la base de datos falla, solo lo apunta en el log: la página sigue. Los días van en «Descargar mis datos» y se borran con la cuenta.</td></tr>
+                            <tr><td><code>User.createdAt</code>, <code>User.registeredAt</code></td><td><code>users.created_at</code> (V45, <code>@PrePersist</code>) y <code>users.registered_at</code> (V46): cuándo tuvo contraseña o Google. Una clienta apuntada a mano la recibe al activar su cuenta (<code>@PreUpdate</code>). Nulas en las cuentas anteriores: cuentan en los totales, no como nuevas.</td></tr>
+                            <tr><td><code>CenterRegistrationService.pendingCenters/pendingCenter/publishPending/rejectPending</code></td><td>Las altas sin publicar (<code>centers.approval_token_hash</code> no nulo; ese valor ya no se envía a nadie) y publicar o rechazar por id.</td></tr>
+                            <tr><td><code>ReviewService.pendingReports/moderate</code></td><td>Las reseñas denunciadas sin decidir y ocultarlas o dejarlas publicadas (cierra la denuncia).</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="callout callout-info">
+                    <div class="callout-icon">🔒</div>
+                    <div class="callout-content">
+                        <strong>No la enlaces nunca</strong>
+                        <p>La ruta no puede salir en ninguna plantilla, menú, correo, <code>robots.txt</code>, sitemap ni log: lo comprueba <code>AdminPortalTests.noPageLinksToThePortal</code>. Si alguien la descubre, solo ve un acceso con un título neutro. Si el creador recibe un código que no pidió o un aviso de cierre, alguien sabe la ruta (y quizá la contraseña): hay que cambiarlas en el <code>.env</code> y reiniciar. Para más defensa, una regla de Cloudflare (WAF por país o IP, o Cloudflare Access) delante de la ruta. Tests: <code>AdminPortalTests</code>, <code>AdminPortalAuthTests</code>, <code>CenterRejectionTests</code> y <code>ProductionChecksTests</code>.</p>
                     </div>
                 </div>
             </section>

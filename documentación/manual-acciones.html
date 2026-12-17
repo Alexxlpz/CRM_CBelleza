@@ -199,7 +199,7 @@
                         <strong>Novedades del 8 de diciembre (auditoría de fallos)</strong>
                         <ul style="margin: 0.4rem 0 0 1.2rem; font-size: 0.92rem;">
                             <li><strong>Sesión de una hora que no caduca mientras se usa la web</strong> (<code>GET /session/keep-alive</code>). Un envío con la sesión ya caducada vuelve a su página con «Tu sesión había caducado y no se ha guardado»; desde JavaScript recibe <code>403</code> con <code>{"code":"SESSION_EXPIRED"}</code>.</li>
-                            <li><strong>Denunciar una reseña</strong> (dueño, <code>POST /worker/reviews/{id}/report</code>) y moderarla desde administración (<code>/admin/resenas/{id}</code>). <a href="#modulo-worker">Ver reseñas</a>.</li>
+                            <li><strong>Denunciar una reseña</strong> (dueño, <code>POST /worker/reviews/{id}/report</code>) y moderarla en el portal del creador. <a href="#modulo-worker">Ver reseñas</a>.</li>
                             <li><strong>«Anular» un canje de puntos</strong> (todo el equipo, <code>POST /worker/clients/{clientId}/loyalty/{movementId}/undo</code>).</li>
                             <li><strong>Una solicitud sin profesional va a quien hace el tratamiento</strong> al aceptarla o proponer otra hora; las clientas piden cita como mucho con 6 meses de antelación.</li>
                             <li><strong>Reseñas y cartera por páginas</strong> (<code>?pagina=N</code>, 20 reseñas y 24 clientes).</li>
@@ -229,7 +229,7 @@
                             <li><strong>Correo:</strong> sale por Brevo como «Cuquora &lt;citas@cuquora.com&gt;», con versión HTML y en texto plano. Lo que alguien escribe a <code>citas@cuquora.com</code> lo reenvía Cloudflare Email Routing. Si un cliente contesta a un correo de su cita, le llega al dueño del centro. <a href="#correos">Ver correos</a>.</li>
                             <li><strong>Teléfono con prefijo aparte</strong> en el alta de centros, el registro de clientes y «Mi Centro»; se guarda como «+34 612 345 678». La migración V27 pone así los teléfonos de centros ya guardados. <a href="#formato-datos">Ver formato</a>.</li>
                             <li><strong>Alta de centros más estricta:</strong> se comprueba la letra o el dígito de control del CIF/NIF/NIE y las direcciones españolas tienen que llevar código postal.</li>
-                            <li><strong>«Rechazar registro»</strong> en la página de revisión de un centro nuevo: borra el centro sin publicar y las cuentas de su equipo. <a href="#modulo-onboarding">Ver alta de centros</a>.</li>
+                            <li><strong>«Rechazar registro»</strong> en el portal del creador, al revisar un centro nuevo: borra el centro sin publicar y las cuentas de su equipo. <a href="#modulo-onboarding">Ver alta de centros</a>.</li>
                             <li><strong>Cartel con QR para el mostrador</strong> desde «Mi Centro», con descarga del QR en PNG y SVG.</li>
                         </ul>
                     </div>
@@ -311,12 +311,12 @@
                                 <td>✅ Permitido</td>
                             </tr>
                             <tr>
-                                <td><code>/register-center/approve/{token}, /{token}/reject</code></td>
+                                <td><code>&lt;ruta del portal&gt;/altas/{id}/publicar, /rechazar, /foto</code></td>
                                 <td><span class="http-get">GET</span> <span class="http-post">POST</span></td>
-                                <td>Revisar un centro nuevo (enlace del correo a administración) y «Publicar centro» o «Rechazar registro» (<code>/reject</code>); <code>/photo</code> enseña su foto</td>
-                                <td>🔒 Enlace + sesión de administración (<code>CRM_ADMIN_EMAIL</code>); otra cuenta, 404</td>
-                                <td>✅ Con el enlace</td>
-                                <td>✅ Con el enlace</td>
+                                <td>Publicar o rechazar un centro nuevo, solo desde el portal del creador (los enlaces del correo ya no existen); <code>/foto</code> enseña su foto</td>
+                                <td>🔒 Solo con la sesión del portal (sin ella, 404)</td>
+                                <td>🔒 404</td>
+                                <td>🔒 404</td>
                             </tr>
                             <tr>
                                 <td><code>/cita/{token}, /{token}/confirmar, /{token}/anular</code></td>
@@ -586,12 +586,12 @@
                                 <td>✅ Ver · 👑 responder y denunciar, solo el dueño</td>
                             </tr>
                             <tr>
-                                <td><code>/admin/resenas/{id}, /admin/resenas/{id}/ocultar, /admin/resenas/{id}/publicar</code></td>
-                                <td><span class="http-get">GET</span> <span class="http-post">POST</span></td>
-                                <td>Revisar una reseña denunciada (enlace del correo): ocultarla o dejarla publicada</td>
-                                <td>❌ Login</td>
-                                <td>🔒 Solo la cuenta de administración (otra: 404)</td>
-                                <td>🔒 Solo la cuenta de administración (otra: 404)</td>
+                                <td><code>&lt;ruta del portal&gt;/resenas/{id}/ocultar, /mantener</code></td>
+                                <td><span class="http-post">POST</span></td>
+                                <td>Ocultar o dejar publicada una reseña denunciada, solo desde el portal del creador</td>
+                                <td>🔒 Solo con la sesión del portal (sin ella, 404)</td>
+                                <td>🔒 404</td>
+                                <td>🔒 404</td>
                             </tr>
                             <tr>
                                 <td><code>/worker/calendar</code></td>
@@ -1193,7 +1193,7 @@
                         <span class="card-badge badge-worker">WORKER · 👑 responder</span>
                     </div>
                     <p>Opiniones del centro (<code>ReviewService</code>), todas o solo las sin responder (<code>?filtro=sin-responder</code>), de 20 en 20 (<code>?pagina=N</code>; una página fuera de rango lleva a la primera o la última). Las ve todo el equipo; el dueño responde con <code>reply</code> (hasta 1000 caracteres, pública en la ficha del centro). Una respuesta vacía la quita.</p>
-                    <p><code>POST /worker/reviews/{id}/report</code> (solo el dueño, desde el modal «Denunciar reseña», que cita la reseña): denuncia la reseña con <code>reason</code> (de 10 a 500 caracteres; una denuncia abierta a la vez). Sigue publicada y administración recibe el correo <code>email/review-report-admin</code> con el enlace a <code>/admin/resenas/{id}</code>, que pide la sesión de <code>CRM_ADMIN_EMAIL</code> con el correo comprobado (<code>AdminAccess</code>; otra cuenta: 404). Desde allí, <code>POST …/ocultar</code> la saca de la ficha pública y de las notas (la del centro, la del buscador y la de cada profesional) y <code>POST …/publicar</code> la deja o la vuelve a publicar; las dos cierran la denuncia. El equipo sigue viendo las ocultas, marcadas «Oculta por Cuquora».</p>
+                    <p><code>POST /worker/reviews/{id}/report</code> (solo el dueño, desde el modal «Denunciar reseña», que cita la reseña): denuncia la reseña con <code>reason</code> (de 10 a 500 caracteres; una denuncia abierta a la vez). Sigue publicada y administración recibe el correo <code>email/review-report-admin</code>, sin enlace. Se decide en «Reseñas denunciadas» del <a href="desarrolladores.html#portal-creador">portal del creador</a>: «Ocultar» (<code>POST …/resenas/{id}/ocultar</code>) la saca de la ficha pública y de las notas (la del centro, la del buscador y la de cada profesional) y «Dejar publicada» (<code>POST …/resenas/{id}/mantener</code>) la deja como está; las dos cierran la denuncia y quedan en el registro del portal. El equipo sigue viendo las ocultas, marcadas «Oculta por Cuquora».</p>
                 </div>
 
                 <div class="card-feature" style="margin-bottom: 1.5rem;">
@@ -1476,7 +1476,7 @@
                     <div class="tldr-title">En 30 segundos</div>
                     <ul>
                         <li>El alta de un centro es un asistente de 6 pasos; el centro <strong>nace oculto</strong>.</li>
-                        <li>Administración recibe un correo y elige «Publicar centro» o «Rechazar registro».</li>
+                        <li>Administración recibe un aviso por correo y, en el portal del creador, elige «Publicar centro» o «Rechazar registro».</li>
                         <li>El panel del dueño enseña <strong>«Primeros pasos»</strong>: lo que le falta de cinco pasos (carta, foto, equipo, compartir el enlace y una reserva de prueba), con dibujos. Cada paso desaparece al hacerlo y la tarjeta, al terminar el último.</li>
                         <li>Más abajo: el formato de cada dato (teléfono, CIF, CP) y el mapa de los 9 correos.</li>
                     </ul>
@@ -1497,8 +1497,8 @@
 
                             <rect x="560" y="40" width="210" height="84" rx="10" class="bx b-admin"/>
                             <text x="665" y="70" text-anchor="middle" class="tt c-admin">3 · Administración</text>
-                            <text x="665" y="91" text-anchor="middle" class="ts">recibe un correo con el</text>
-                            <text x="665" y="109" text-anchor="middle" class="ts">enlace para revisarlo</text>
+                            <text x="665" y="91" text-anchor="middle" class="ts">recibe un aviso y lo revisa</text>
+                            <text x="665" y="109" text-anchor="middle" class="ts">en el portal del creador</text>
 
                             <rect x="840" y="0" width="245" height="84" rx="10" class="bx b-ok"/>
                             <text x="962" y="30" text-anchor="middle" class="tt c-client">«Publicar centro»</text>
@@ -1525,7 +1525,7 @@
                 <div class="card-feature" style="margin-bottom: 1.5rem;">
                     <div class="card-feature-header">
                         <span class="http-get">GET</span> <span class="http-post">POST</span>
-                        <strong>/register-center · /invitation · /register-center/approve · /contact</strong>
+                        <strong>/register-center · /invitation · /contact</strong>
                         <span class="card-badge badge-guest">Público</span>
                     </div>
                     <ol class="text-secondary" style="margin-left: 1.5rem; font-size: 0.9rem; margin-bottom: 0.8rem;">
@@ -1537,10 +1537,10 @@
                             </ul>
                         </li>
                         <li><strong>Invitaciones</strong> (<code>/invitation/{token}</code>): el responsable recibe su enlace al momento y el resto del equipo cuando se publica el centro. Cada enlace sirve una vez, dura 7 días y es para crear la contraseña; si caduca, se pide otro en la misma página. También se puede entrar con Google. Si el dueño invita a un trabajador que ya tiene cuenta y está sin centro, la invitación es para unirse (<code>account_invitations.center_id</code>): no entra en el equipo hasta que pulsa «Unirme a …» (<code>POST /invitation/{token}/join</code>) o crea su contraseña si aún no tenía.</li>
-                        <li><strong>Revisión</strong> (<code>/register-center/approve/{token}</code>): administración (<code>CRM_ADMIN_EMAIL</code>) recibe el enlace por correo, inicia sesión con esa cuenta (sin ella el enlace no deja ver ni decidir nada), revisa los datos y elige. Al decidir, el enlace deja de valer. El enlace caduca a los 30 días (<code>centers.approval_requested_at</code>); después la página dice «Enlace caducado» y «Enviar un enlace nuevo» (<code>POST /{token}/renew</code>) manda otro a <code>CRM_ADMIN_EMAIL</code>, nunca a quien lo pide:
+                        <li><strong>Revisión</strong> (en el <a href="desarrolladores.html#portal-creador">portal del creador</a>, «Altas de centros pendientes»): administración (<code>CRM_ADMIN_EMAIL</code>) recibe un aviso por correo, sin enlace, y el creador revisa en el portal los datos, el mapa, la zona horaria, las cabinas, la tarjeta de puntos, la foto y el equipo, y elige:
                             <ul style="margin: 0.3rem 0 0 1.2rem;">
-                                <li><strong>«Publicar centro»</strong>: sale en el buscador y el mapa, admite reservas, el dueño recibe un aviso y el equipo su invitación.</li>
-                                <li><strong>«Rechazar registro»</strong> (<code>POST /{token}/reject</code>, pide confirmación): borra el centro, las cuentas de su equipo y todo lo que hayan preparado (tratamientos, inventario, agenda, fichas…). Los clientes con cuenta se quedan; los apuntados a mano solo se borran si no salen en otro centro. No se puede deshacer, no manda ningún correo y el enlace deja de valer.</li>
+                                <li><strong>«Publicar»</strong>: sale en el buscador y el mapa, admite reservas, el dueño recibe un aviso y el equipo su invitación.</li>
+                                <li><strong>«Rechazar»</strong> (pide confirmación): borra el centro, las cuentas de su equipo y todo lo que hayan preparado (tratamientos, inventario, agenda, fichas…). Los clientes con cuenta se quedan; los apuntados a mano solo se borran si no salen en otro centro. No se puede deshacer y no manda ningún correo.</li>
                             </ul>
                         </li>
                     </ol>

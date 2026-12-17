@@ -2,11 +2,8 @@ package com.alexxlpz.crm_cbelleza.controllers;
 
 import com.alexxlpz.crm_cbelleza.entities.CenterPhoto;
 import com.alexxlpz.crm_cbelleza.entities.UserPhoto;
-import com.alexxlpz.crm_cbelleza.exceptions.ResourceNotFoundException;
-import com.alexxlpz.crm_cbelleza.security.AdminAccess;
 import com.alexxlpz.crm_cbelleza.security.AppUserDetails;
 import com.alexxlpz.crm_cbelleza.services.CenterPhotoService;
-import com.alexxlpz.crm_cbelleza.services.CenterRegistrationService;
 import com.alexxlpz.crm_cbelleza.services.WorkerPhotoService;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
@@ -18,20 +15,15 @@ import org.springframework.web.bind.annotation.PathVariable;
 
 import java.time.Duration;
 
-/** Fotos de los centros (buscador, ficha, «Mi Centro», revisión del alta) y de perfil de sus profesionales. */
+/** Fotos de los centros (buscador, ficha, «Mi Centro») y de perfil de sus profesionales. La de un alta pendiente la sirve el portal del creador. */
 @Controller
 public class CenterPhotoController {
 
     private final CenterPhotoService photoService;
-    private final CenterRegistrationService registrationService;
     private final WorkerPhotoService workerPhotos;
-    private final AdminAccess adminAccess;
 
-    public CenterPhotoController(CenterPhotoService photoService, CenterRegistrationService registrationService,
-                                 WorkerPhotoService workerPhotos, AdminAccess adminAccess) {
-        this.adminAccess = adminAccess;
+    public CenterPhotoController(CenterPhotoService photoService, WorkerPhotoService workerPhotos) {
         this.photoService = photoService;
-        this.registrationService = registrationService;
         this.workerPhotos = workerPhotos;
     }
 
@@ -44,16 +36,6 @@ public class CenterPhotoController {
         // La de un centro aún oculto solo la ve su equipo: que no quede en cachés compartidas
         CacheControl cache = CacheControl.maxAge(Duration.ofDays(365));
         return image(photo, ownCenter ? cache.cachePrivate() : cache.cachePublic().immutable());
-    }
-
-    /** Para que administración vea la foto al revisar un alta, antes de publicar el centro. */
-    @GetMapping("/register-center/approve/{token}/photo")
-    public ResponseEntity<byte[]> pendingPhoto(@PathVariable String token, @AuthenticationPrincipal AppUserDetails viewer) {
-        adminAccess.require(viewer);
-        Long centerId = registrationService.pendingCenter(token).getId();
-        CenterPhoto photo = photoService.findPhoto(centerId)
-                .orElseThrow(() -> new ResourceNotFoundException("La foto no existe."));
-        return image(photo, CacheControl.noStore());
     }
 
     /** Foto de perfil de un profesional («¿Con quién?» al reservar, equipo); versionada con ?v= como la del centro. */

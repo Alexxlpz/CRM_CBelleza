@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{email/layout :: layout(${globalLock} ? 'Portal cerrado por intentos fallidos' : 'Intentos fallidos en el portal', 'Portal del creador', ~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <!--/* Aviso de AdminPortalAuth (E1): sin enlace ni ruta, como el correo del código */-->
+    <p style="font-size:15px; color:#5c5550; line-height:1.6; margin:0 0 14px;" th:if="${globalLock}">
+        Ha habido <strong th:text="${failures}">20</strong> intentos fallidos de entrar en el portal del creador en menos de
+        <span th:text="${windowMinutes}">30</span> minutos. Para frenarlo, el portal está cerrado para todos, también para ti,
+        hasta las <strong th:text="${until}">14:30</strong>.
+    </p>
+    <p style="font-size:15px; color:#5c5550; line-height:1.6; margin:0 0 14px;" th:unless="${globalLock}">
+        En las últimas <span th:text="${windowHours}">24</span> horas se han bloqueado <strong th:text="${locks}">3</strong>
+        veces direcciones IP por fallar la contraseña o el código del portal del creador.
+    </p>
+    <p style="font-size:14px; color:#5c5550; line-height:1.6; margin:0 0 18px;">
+        Últimas IP: <span th:text="${ips}">1.2.3.4, 5.6.7.8</span>.
+    </p>
+    <div style="background:#faf7f4; border-left:4px solid #c5a880; padding:16px 18px; border-radius:8px; margin-bottom:18px;">
+        <p style="margin:0 0 6px; font-size:14px; font-weight:700; color:#3d3530;">Si no has sido tú</p>
+        <p style="margin:0; font-size:14px; line-height:1.6; color:#5c5550;">
+            Alguien conoce la ruta del portal. La contraseña y el código lo siguen protegiendo, pero conviene cambiar
+            CRM_ADMIN_PORTAL_PATH en el .env y reiniciar la app: la ruta vieja dejará de existir.
+        </p>
+    </div>
+    <p style="font-size:13px; color:#857b74; margin:0;">
+        Como mucho te llega un aviso así cada hora. <span th:text="${when}">17/12/2026 14:00</span>.
+    </p>
+</th:block>
+</body>
+</html>

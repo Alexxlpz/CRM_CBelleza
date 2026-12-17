@@ -3,15 +3,12 @@ package com.alexxlpz.crm_cbelleza.controllers;
 import com.alexxlpz.crm_cbelleza.booking.CenterTimeZones;
 import com.alexxlpz.crm_cbelleza.config.GoogleLoginSettings;
 import com.alexxlpz.crm_cbelleza.config.SiteModelAdvice;
-import com.alexxlpz.crm_cbelleza.entities.Center;
 import com.alexxlpz.crm_cbelleza.entities.LoyaltyMode;
-import com.alexxlpz.crm_cbelleza.exceptions.ApprovalLinkExpiredException;
 import com.alexxlpz.crm_cbelleza.exceptions.BusinessRuleException;
 import com.alexxlpz.crm_cbelleza.forms.CenterRegistrationForm;
 import com.alexxlpz.crm_cbelleza.forms.PhoneNumbers;
 import com.alexxlpz.crm_cbelleza.forms.PasswordPolicy;
 import com.alexxlpz.crm_cbelleza.mail.CenterOnboardingMailService;
-import com.alexxlpz.crm_cbelleza.security.AdminAccess;
 import com.alexxlpz.crm_cbelleza.security.AppUserDetails;
 import com.alexxlpz.crm_cbelleza.security.PublicFormLimiter;
 import com.alexxlpz.crm_cbelleza.services.CenterPhotoService;
@@ -20,14 +17,11 @@ import com.alexxlpz.crm_cbelleza.services.CenterRegistrationService.Registration
 import com.alexxlpz.crm_cbelleza.services.InvitationService;
 import com.alexxlpz.crm_cbelleza.services.InvitationService.Renewal;
 import com.alexxlpz.crm_cbelleza.services.OpeningHoursService;
-import com.alexxlpz.crm_cbelleza.services.TeamService;
-import com.alexxlpz.crm_cbelleza.services.UserService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -41,8 +35,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import java.util.List;
 
 /**
- * Alta de centros: el formulario público, la página donde administración publica el centro
- * y la invitación con la que cada trabajador pone su contraseña.
+ * Alta de centros: el formulario público y la invitación con la que cada trabajador pone su contraseña. El centro se
+ * publica o se rechaza en el portal del creador (AdminPortalController).
  */
 @Controller
 public class CenterRegistrationController {
@@ -57,32 +51,23 @@ public class CenterRegistrationController {
     private final CenterOnboardingMailService mailService;
     private final SiteModelAdvice site;
     private final GoogleLoginSettings google;
-    private final UserService userService;
     private final OpeningHoursService openingHours;
-    private final TeamService team;
     private final PublicFormLimiter limiter;
-    private final AdminAccess adminAccess;
 
     public CenterRegistrationController(CenterRegistrationService registrationService,
                                         InvitationService invitationService,
                                         CenterOnboardingMailService mailService,
                                         SiteModelAdvice site,
                                         GoogleLoginSettings google,
-                                        UserService userService,
                                         OpeningHoursService openingHours,
-                                        TeamService team,
-                                        PublicFormLimiter limiter,
-                                        AdminAccess adminAccess) {
-        this.adminAccess = adminAccess;
+                                        PublicFormLimiter limiter) {
         this.openingHours = openingHours;
-        this.team = team;
         this.limiter = limiter;
         this.registrationService = registrationService;
         this.invitationService = invitationService;
         this.mailService = mailService;
         this.site = site;
         this.google = google;
-        this.userService = userService;
     }
 
     @GetMapping({"/register-center", "/alta-centro"})
@@ -128,68 +113,6 @@ public class CenterRegistrationController {
         redirect.addFlashAttribute("registeredEmail", registration.owner().email());
         redirect.addFlashAttribute("registeredTeam", registration.invitees().size() - 1);
         return "redirect:/register-center";
-    }
-
-    @GetMapping("/register-center/approve/{token}")
-    public String approvalPage(@PathVariable String token, Model model, @AuthenticationPrincipal AppUserDetails viewer) {
-        adminAccess.require(viewer);
-        model.addAttribute("token", token);
-        try {
-            return approvalView(registrationService.pendingCenter(token), model);
-        } catch (ApprovalLinkExpiredException e) {
-            return expiredApproval(e, token, model);
-        }
-    }
-
-    /** Enlace caducado: se manda uno nuevo, siempre al correo de administración (CRM_ADMIN_EMAIL). */
-    @PostMapping("/register-center/approve/{token}/renew")
-    public String renewApproval(@PathVariable String token, Model model, @AuthenticationPrincipal AppUserDetails viewer) {
-        adminAccess.require(viewer);
-        CenterRegistrationService.ApprovalRenewal renewal;
-        try {
-            renewal = registrationService.renewApproval(token);
-        } catch (BusinessRuleException stillValid) {
-            return "redirect:/register-center/approve/" + token;
-        }
-        mailService.sendApprovalRenewed(renewal.centerName(), renewal.approvalToken(), site.siteUrl());
-        model.addAttribute("renewedCenter", renewal.centerName());
-        return "center-approval";
-    }
-
-    @PostMapping("/register-center/approve/{token}")
-    public String approve(@PathVariable String token, Model model, @AuthenticationPrincipal AppUserDetails viewer) {
-        adminAccess.require(viewer);
-        Center center;
-        try {
-            center = registrationService.publish(token);
-        } catch (ApprovalLinkExpiredException e) {
-            return expiredApproval(e, token, model);
-        }
-        mailService.sendPublished(center.getName(), center.getEmail(), site.siteUrl());
-        // Hasta ahora solo el responsable había recibido su enlace (ver TeamService.invitationsOnPublish)
-        team.invitationsOnPublish(center.getId()).forEach(invitee -> mailService.sendInvitationAsync(
-                invitee.name(), invitee.email(), invitee.centerName(), invitee.token(), site.siteUrl()));
-        model.addAttribute("justPublished", true);
-        return approvalView(center, model);
-    }
-
-    /** Rechaza el alta: el centro y las cuentas de su equipo se borran. */
-    @PostMapping("/register-center/approve/{token}/reject")
-    public String reject(@PathVariable String token, Model model, @AuthenticationPrincipal AppUserDetails viewer) {
-        adminAccess.require(viewer);
-        try {
-            model.addAttribute("rejectedCenter", registrationService.reject(token));
-        } catch (ApprovalLinkExpiredException e) {
-            return expiredApproval(e, token, model);
-        }
-        return "center-approval";
-    }
-
-    private static String expiredApproval(ApprovalLinkExpiredException e, String token, Model model) {
-        model.addAttribute("expiredCenter", e.getCenterName());
-        model.addAttribute("token", token);
-        model.addAttribute("approvalValidityDays", CenterRegistrationService.APPROVAL_VALIDITY_DAYS);
-        return "center-approval";
     }
 
     @GetMapping("/invitation/{token}")
@@ -253,16 +176,6 @@ public class CenterRegistrationController {
             model.addAttribute("errorMessage", e.getMessage());
         }
         return invitation(token, model);
-    }
-
-    private String approvalView(Center center, Model model) {
-        model.addAttribute("center", center);
-        model.addAttribute("team", userService.getWorkersByCenter(center.getId()));
-        model.addAttribute("mapUrl", "https://www.openstreetmap.org/?mlat=%s&mlon=%s#map=18/%s/%s"
-                .formatted(center.getLatitude(), center.getLongitude(), center.getLatitude(), center.getLongitude()));
-        model.addAttribute("timeZoneLabel", CenterTimeZones.OPTIONS.getOrDefault(center.getTimeZone(), center.getTimeZone()));
-        model.addAttribute("openingHoursLines", openingHours.forCenter(center.getId()).describe());
-        return "center-approval";
     }
 
     private String registrationPage(Model model) {

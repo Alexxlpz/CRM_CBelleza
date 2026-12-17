@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -21,7 +22,8 @@ public interface CenterRepository extends JpaRepository<Center, Long> {
     @Query("SELECT c FROM Center c WHERE c.id = :id")
     Optional<Center> findByIdForUpdate(@Param("id") Long id);
 
-    Optional<Center> findByApprovalTokenHash(String approvalTokenHash);
+    /** Altas pendientes de revisar en el portal del creador, de la más antigua a la más nueva. */
+    List<Center> findByPublishedFalseAndApprovalTokenHashIsNotNullOrderByRegisteredAtAscIdAsc();
 
     /** Centro de un enlace corto guardado ({@code /c/<slug>}, en minúsculas). */
     Optional<Center> findBySlug(String slug);

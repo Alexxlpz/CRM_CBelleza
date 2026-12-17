@@ -51,10 +51,10 @@ public class InquiryMailService {
 
     /** Lo que necesita el correo de una reseña denunciada (se envía en segundo plano, sin la reseña cargada). */
     public record ReviewReport(String centerName, String authorName, int rating, String comment, String reason,
-                               String reportedBy, String reviewUrl) {
+                               String reportedBy) {
     }
 
-    /** A administración: un centro ha denunciado una reseña. El enlace pide la sesión de administración (AdminAccess). */
+    /** A administración: un centro ha denunciado una reseña. Se revisa en el portal del creador (el correo no lleva enlace). */
     @Async
     public void sendReviewReport(ReviewReport report) {
         sendSafely(new EmailMessage(adminEmail, null, null,

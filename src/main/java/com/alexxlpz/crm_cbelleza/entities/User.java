@@ -60,6 +60,50 @@ public class User {
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
+    /** Cuándo se creó la cuenta (nula en las de antes de V45); la usa el portal del creador para «clientes nuevos». */
+    @Column(name = "created_at", updatable = false)
+    private LocalDateTime createdAt;
+
+    /**
+     * Cuándo la persona creó o activó su cuenta (contraseña o Google), V46. Un cliente que un centro apunta a mano tiene
+     * {@link #createdAt} desde ese día, pero esta fecha solo cuando activa la cuenta: el portal del creador lo cuenta
+     * como cliente nuevo entonces. Nula en las cuentas de antes de V45 y en las de clientes sin cuenta.
+     */
+    @Column(name = "registered_at")
+    private LocalDateTime registeredAt;
+
+    /** Si ya tenía contraseña o Google al leerla de la base de datos (para saber cuándo se activa). */
+    @Transient
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private boolean loadedWithAccount;
+
+    @PostLoad
+    void rememberAccount() {
+        loadedWithAccount = hasAccount();
+    }
+
+    @PrePersist
+    void stampCreation() {
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now();
+        }
+        if (registeredAt == null && hasAccount()) {
+            registeredAt = createdAt;
+        }
+    }
+
+    /**
+     * Un cliente apuntado a mano que pone su contraseña (invitación) o entra con Google: su cuenta empieza hoy. Las cuentas
+     * que ya la tenían al leerse no cambian (las de antes de V45 se quedan sin fecha).
+     */
+    @PreUpdate
+    void stampActivation() {
+        if (registeredAt == null && !loadedWithAccount && hasAccount()) {
+            registeredAt = LocalDateTime.now();
+        }
+    }
+
     /**
      * Si se ha comprobado que el correo es de esta persona (enlace de un correo de Cuquora o Google). El registro público
      * crea la cuenta sin comprobar: hasta entonces su contraseña no basta para quedarse con una cuenta que entre con Google.

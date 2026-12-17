@@ -1,5 +1,6 @@
 package com.alexxlpz.crm_cbelleza;
 
+import com.alexxlpz.crm_cbelleza.adminportal.PortalTestSessions;
 import com.alexxlpz.crm_cbelleza.dto.ClientSummaryDTO;
 import com.alexxlpz.crm_cbelleza.dto.PageOf;
 import com.alexxlpz.crm_cbelleza.entities.Appointment;
@@ -376,28 +377,32 @@ class AuditFixesTests {
         assertTrue(reported.isReportPending());
         assertFalse(reported.isHidden(), "sigue publicada hasta que administración decida");
         assertEquals("Publica el teléfono de otra clienta", reported.getReportReason());
+        // El correo avisa sin enlace: se revisa en el portal del creador, cuya ruta no viaja en ningún correo
         verify(emailGateway, timeout(5000)).send(argThat((EmailMessage m) -> TestUsers.ADMIN_EMAIL.equals(m.to())
                 && m.subject().contains("Reseña denunciada")
-                && m.htmlBody().contains("/admin/resenas/" + review.getId())));
+                && m.htmlBody().contains("portal del creador")
+                && !m.htmlBody().contains("/admin/resenas")
+                && !m.htmlBody().contains(PortalTestSessions.PATH)));
 
         // Dos veces no
         mvc.perform(post("/worker/reviews/" + review.getId() + "/report").param("reason", "Otra vez lo mismo, por favor")
                         .with(csrf()).with(TestUsers.as(users, TestUsers.WORKER_CENTER_1)))
                 .andExpect(flash().attribute("errorMessage", containsString("Ya la has denunciado")));
 
-        // La página de administración no existe para nadie más
+        // Solo el portal del creador decide: ninguna cuenta de Cuquora, y la página vieja ya no existe
+        String portal = PortalTestSessions.PATH + "/resenas/" + review.getId();
+        mvc.perform(post(portal + "/ocultar").with(csrf()).with(TestUsers.as(users, TestUsers.WORKER_CENTER_1)))
+                .andExpect(status().isNotFound());
         mvc.perform(get("/admin/resenas/" + review.getId()).with(TestUsers.as(users, TestUsers.WORKER_CENTER_1)))
                 .andExpect(status().isNotFound());
-        mvc.perform(post("/admin/resenas/" + review.getId() + "/ocultar").with(csrf())
-                        .with(TestUsers.as(users, TestUsers.WORKER_CENTER_1)))
-                .andExpect(status().isNotFound());
-        mvc.perform(get("/admin/resenas/" + review.getId()).with(TestUsers.asAdmin(users)))
+        var session = PortalTestSessions.signedIn();
+        mvc.perform(get(PortalTestSessions.PATH).session(session))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Publica el teléfono de otra clienta")))
-                .andExpect(content().string(containsString(center.getName())));
+                .andExpect(content().string(containsString(portal + "/ocultar")));
 
-        mvc.perform(post("/admin/resenas/" + review.getId() + "/ocultar").with(csrf()).with(TestUsers.asAdmin(users)))
-                .andExpect(redirectedUrl("/admin/resenas/" + review.getId()));
+        mvc.perform(post(portal + "/ocultar").param("periodo", "12m").session(session).with(csrf()))
+                .andExpect(redirectedUrl(PortalTestSessions.PATH + "?periodo=12m#resenas"));
         Review hidden = reviews.findById(review.getId()).orElseThrow();
         assertTrue(hidden.isHidden());
         assertFalse(hidden.isReportPending());
@@ -411,8 +416,10 @@ class AuditFixesTests {
                 .andExpect(content().string(containsString("600 000 000")))
                 .andExpect(content().string(containsString("Oculta por Cuquora")));
 
-        // Y se puede volver a publicar
-        mvc.perform(post("/admin/resenas/" + review.getId() + "/publicar").with(csrf()).with(TestUsers.asAdmin(users)))
+        // Ya revisada: no sale en el portal; se puede volver a publicar
+        mvc.perform(get(PortalTestSessions.PATH).session(session))
+                .andExpect(content().string(not(containsString(portal + "/ocultar"))));
+        mvc.perform(post(portal + "/mantener").session(session).with(csrf()))
                 .andExpect(flash().attribute("successMessage", containsString("sigue publicada")));
         assertFalse(reviews.findById(review.getId()).orElseThrow().isHidden());
     }

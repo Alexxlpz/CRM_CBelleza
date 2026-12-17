@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/head :: meta('Acceso - Cuquora')}"></th:block>
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <link rel="stylesheet" th:href="@{/css/auth.css}">
+    <script th:if="${awaitingCode}" th:src="@{/js/pages/verify-email.js}" defer></script>
+</head>
+<!--/* Portal del creador, paso 1 (correo y contraseña del .env) y paso 2 (código al correo). AdminPortalController.
+       Título neutro a propósito: quien llegue aquí por casualidad no ve de qué es. */-->
+<!--/*@thymesVar id="portalPath" type="java.lang.String"*/-->
+<body class="auth-page">
+    <div th:replace="~{fragments/navbar :: brand(false)}"></div>
+
+    <main class="auth-container">
+        <div class="auth-card" th:classappend="${awaitingCode} ? 'verify-card'">
+            <div class="verify-icon" aria-hidden="true" th:if="${awaitingCode}"><i class="lucide-mail-open"></i></div>
+            <div class="auth-header">
+                <h1 th:text="${awaitingCode} ? 'Revisa tu correo' : 'Acceso'">Acceso</h1>
+                <p th:if="${awaitingCode}">Escribe el código de <span th:text="${codeLength}">6</span> cifras que te acabamos de enviar.</p>
+            </div>
+
+            <div class="alert alert-error" role="alert" th:if="${errorMessage != null}">
+                <i class="lucide-alert-circle" aria-hidden="true"></i>
+                <span th:text="${errorMessage}">Correo o contraseña incorrectos.</span>
+            </div>
+            <div class="alert alert-success" role="status" th:if="${successMessage != null}">
+                <i class="lucide-check-circle-2" aria-hidden="true"></i>
+                <span th:text="${successMessage}">Te hemos enviado un código.</span>
+            </div>
+
+            <form th:unless="${awaitingCode}" th:action="${portalPath + '/entrar'}" method="post" autocomplete="on" novalidate>
+                <div class="form-group">
+                    <label for="portalEmail" class="form-label">Correo electrónico</label>
+                    <input type="email" id="portalEmail" name="email" class="form-control" autofocus required
+                           autocomplete="username" maxlength="254">
+                </div>
+                <div class="form-group">
+                    <label for="portalPassword" class="form-label">Contraseña</label>
+                    <div class="password-wrapper">
+                        <input type="password" id="portalPassword" name="password" class="form-control" required
+                               autocomplete="current-password" maxlength="200">
+                        <button type="button" class="password-toggle-btn" tabindex="-1" data-toggle-password="portalPassword"
+                                aria-label="Mostrar u ocultar contraseña" aria-pressed="false">
+                            <i class="lucide-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-block btn-lg">
+                    <i class="lucide-log-in" aria-hidden="true"></i>
+                    <span>Entrar</span>
+                </button>
+            </form>
+
+            <th:block th:if="${awaitingCode}">
+                <form th:action="${portalPath + '/codigo'}" method="post" id="codeForm" class="verify-form" novalidate>
+                    <label for="codeInput" class="visually-hidden">Código de 6 cifras</label>
+                    <div class="code-field" th:classappend="${errorMessage != null} ? 'is-wrong'" th:attr="data-length=${codeLength}">
+                        <input type="text" id="codeInput" name="code" class="code-input"
+                               inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*"
+                               th:maxlength="${codeLength}" required autofocus spellcheck="false" aria-describedby="codeHelp">
+                        <div class="code-slots" aria-hidden="true">
+                            <span class="code-slot" th:each="i : ${#numbers.sequence(1, codeLength)}"></span>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block btn-lg" id="codeSubmit">
+                        <i class="lucide-shield-check" aria-hidden="true"></i> <span>Entrar</span>
+                    </button>
+                    <p class="code-help" id="codeHelp">
+                        Caduca en 10 minutos. Te quedan <span th:text="${attemptsLeft}">5</span> intentos.
+                    </p>
+                </form>
+                <form th:action="${portalPath + '/salir'}" method="post" class="verify-form">
+                    <button type="submit" class="btn btn-ghost btn-block" tabindex="-1">
+                        <i class="lucide-arrow-left" aria-hidden="true"></i> Volver a escribir la contraseña
+                    </button>
+                </form>
+            </th:block>
+        </div>
+    </main>
+</body>
+</html>

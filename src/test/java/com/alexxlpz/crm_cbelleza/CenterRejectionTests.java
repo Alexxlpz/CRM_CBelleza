@@ -1,5 +1,6 @@
 package com.alexxlpz.crm_cbelleza;
 
+import com.alexxlpz.crm_cbelleza.adminportal.PortalTestSessions;
 import com.alexxlpz.crm_cbelleza.entities.Center;
 import com.alexxlpz.crm_cbelleza.entities.Role;
 import com.alexxlpz.crm_cbelleza.entities.User;
@@ -13,6 +14,7 @@ import com.alexxlpz.crm_cbelleza.repositories.TreatmentRepository;
 import com.alexxlpz.crm_cbelleza.repositories.UserRepository;
 import com.alexxlpz.crm_cbelleza.services.CenterRegistrationService;
 import com.alexxlpz.crm_cbelleza.services.ClientCardService;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -35,17 +37,20 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Rechazar un alta desde el enlace de administración: se borra el centro con su equipo y lo que hayan preparado.
- * Solo con la sesión de administración (AdminAccess, seguridad #17).
+ * Rechazar un alta desde el portal del creador: se borra el centro con su equipo y lo que hayan preparado. Solo con la
+ * sesión del portal: ninguna cuenta de Cuquora (tampoco la del correo de administración) puede hacerlo.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
 class CenterRejectionTests {
+
+    private static final String PATH = PortalTestSessions.PATH;
 
     @Autowired
     private MockMvc mvc;
@@ -71,18 +76,20 @@ class CenterRejectionTests {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private EntityManager entityManager;
+
     @Test
-    void approvalPageOffersToReject() throws Exception {
+    void thePortalOffersToRejectAPendingCenter() throws Exception {
         var registration = register();
-        mvc.perform(get("/register-center/approve/" + registration.approvalToken()).with(TestUsers.asAdmin(users)))
+        mvc.perform(get(PATH).session(PortalTestSessions.signedIn()))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("/register-center/approve/" + registration.approvalToken() + "/reject")))
+                .andExpect(content().string(containsString(PATH + "/altas/" + registration.centerId() + "/rechazar")))
                 .andExpect(content().string(containsString("Rechazar registro")));
     }
 
     @Test
     void rejectingDeletesTheCenterItsTeamAndWhatTheyPrepared() throws Exception {
-        var admin = TestUsers.asAdmin(users); // antes de contar: la cuenta de administración no es del centro
         long centersBefore = centers.count();
         long usersBefore = users.count();
         var registration = register();
@@ -105,10 +112,10 @@ class CenterRejectionTests {
         Long sofia = TestUsers.details(users, TestUsers.CLIENT).getId();
         jdbc.update("INSERT INTO client_cards (center_id, client_id) VALUES (?, ?)", centerId, sofia);
 
-        mvc.perform(post("/register-center/approve/" + registration.approvalToken() + "/reject").with(admin).with(csrf()))
-                .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Registro rechazado")))
-                .andExpect(content().string(containsString("Estudio Alba")));
+        MockHttpSession portal = PortalTestSessions.signedIn();
+        mvc.perform(post(PATH + "/altas/" + centerId + "/rechazar").session(portal).with(csrf()))
+                .andExpect(redirectedUrl(PATH + "#altas"))
+                .andExpect(flash().attribute("successMessage", containsString("Estudio Alba")));
 
         assertFalse(centers.existsById(centerId));
         assertTrue(users.findByEmailIgnoreCase("alba@estudioalba.es").isEmpty());
@@ -124,75 +131,48 @@ class CenterRejectionTests {
         }
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM account_invitations WHERE user_id = ?", Integer.class, ownerId));
 
-        // El enlace ya no vale: ni para verlo, ni para publicarlo, ni para rechazarlo otra vez
-        mvc.perform(get("/register-center/approve/" + registration.approvalToken()).with(TestUsers.asAdmin(users))).andExpect(status().isNotFound());
-        mvc.perform(post("/register-center/approve/" + registration.approvalToken()).with(TestUsers.asAdmin(users)).with(csrf())).andExpect(status().isNotFound());
-        mvc.perform(post("/register-center/approve/" + registration.approvalToken() + "/reject").with(TestUsers.asAdmin(users)).with(csrf()))
-                .andExpect(status().isNotFound());
+        // Ya no está: ni se publica ni se rechaza otra vez (aviso, no error), y la foto da 404.
+        // En la app cada petición abre su transacción; aquí todo va en la del test, así que se vacía la caché de JPA.
+        entityManager.clear();
+        mvc.perform(post(PATH + "/altas/" + centerId + "/publicar").session(portal).with(csrf()))
+                .andExpect(redirectedUrl(PATH + "#altas"))
+                .andExpect(flash().attribute("errorMessage", containsString("ya no está pendiente")));
+        mvc.perform(get(PATH + "/altas/" + centerId + "/foto").session(portal)).andExpect(status().isNotFound());
     }
 
     @Test
     void aPublishedCenterCannotBeRejected() throws Exception {
         var registration = register();
-        registrationService.publish(registration.approvalToken());
-        mvc.perform(post("/register-center/approve/" + registration.approvalToken() + "/reject").with(TestUsers.asAdmin(users)).with(csrf()))
-                .andExpect(status().isNotFound());
+        registrationService.publishPending(registration.centerId());
+        mvc.perform(post(PATH + "/altas/" + registration.centerId() + "/rechazar").session(PortalTestSessions.signedIn()).with(csrf()))
+                .andExpect(flash().attribute("errorMessage", containsString("ya no está pendiente")));
         assertTrue(centers.existsById(registration.centerId()));
     }
 
     @Test
-    void aWrongLinkRejectsNothing() throws Exception {
+    void anUnknownCenterRejectsNothing() throws Exception {
         long before = centers.count();
-        mvc.perform(post("/register-center/approve/no-es-un-token/reject").with(TestUsers.asAdmin(users)).with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(post(PATH + "/altas/999999/rechazar").session(PortalTestSessions.signedIn()).with(csrf()))
+                .andExpect(redirectedUrl(PATH + "#altas"));
         assertEquals(before, centers.count());
     }
 
-    // Seguridad #17: el enlace solo lleva a la página; publicar o rechazar pide la sesión de administración
-
     @Test
-    void withoutASessionTheLinkAsksToLogInAndComesBackAfterwards() throws Exception {
+    void noCuquoraAccountCanRejectEvenTheAdminOne() throws Exception {
         var registration = register();
-        String approve = "/register-center/approve/" + registration.approvalToken();
-        users.save(User.builder().name("Administración").email(TestUsers.ADMIN_EMAIL)
+        // La cuenta con el correo de administración (CRM_ADMIN_EMAIL) y comprobado ya no basta: solo el portal
+        User admin = users.save(User.builder().name("Administración").email(TestUsers.ADMIN_EMAIL)
                 .password(passwordEncoder.encode("Admin-Cuquora-1")).role(Role.CLIENT).build());
-
-        MockHttpSession session = new MockHttpSession();
-        mvc.perform(get(approve).session(session)).andExpect(redirectedUrl("/login"));
-        mvc.perform(post(approve + "/reject").with(csrf())).andExpect(redirectedUrl("/login"));
-        mvc.perform(post(approve).with(csrf())).andExpect(redirectedUrl("/login"));
-        assertTrue(centers.existsById(registration.centerId()));
-        assertFalse(centers.findById(registration.centerId()).orElseThrow().isPublished());
-
-        // Tras iniciar sesión vuelve a la página del centro
-        mvc.perform(post("/login").session(session).with(csrf())
-                        .param("identifier", TestUsers.ADMIN_EMAIL).param("password", "Admin-Cuquora-1"))
-                .andExpect(redirectedUrl("http://localhost" + approve));
-    }
-
-    @Test
-    void anyOtherAccountGetsNotFound() throws Exception {
-        var registration = register();
-        String approve = "/register-center/approve/" + registration.approvalToken();
-        for (var viewer : List.of(TestUsers.as(users, TestUsers.CLIENT), TestUsers.as(users, TestUsers.WORKER_CENTER_1))) {
-            mvc.perform(get(approve).with(viewer)).andExpect(status().isNotFound());
-            mvc.perform(get(approve + "/photo").with(viewer)).andExpect(status().isNotFound());
-            mvc.perform(post(approve + "/reject").with(viewer).with(csrf())).andExpect(status().isNotFound());
-            mvc.perform(post(approve).with(viewer).with(csrf())).andExpect(status().isNotFound());
+        for (var viewer : List.of(user(AppUserDetails.from(admin)), TestUsers.as(users, TestUsers.CLIENT),
+                TestUsers.as(users, TestUsers.WORKER_CENTER_1))) {
+            mvc.perform(get(PATH + "/altas/" + registration.centerId() + "/foto").with(viewer)).andExpect(status().isNotFound());
+            mvc.perform(post(PATH + "/altas/" + registration.centerId() + "/rechazar").with(viewer).with(csrf()))
+                    .andExpect(status().isNotFound());
+            mvc.perform(post(PATH + "/altas/" + registration.centerId() + "/publicar").with(viewer).with(csrf()))
+                    .andExpect(status().isNotFound());
         }
         assertTrue(centers.existsById(registration.centerId()));
         assertFalse(centers.findById(registration.centerId()).orElseThrow().isPublished());
-    }
-
-    @Test
-    void anUnverifiedAccountWithTheAdminEmailIsNotAdmin() throws Exception {
-        var registration = register();
-        // Como si alguien se registrara con el correo de administración sin poder abrir su buzón
-        User impostor = users.save(User.builder().name("Impostor").email(TestUsers.ADMIN_EMAIL)
-                .password(passwordEncoder.encode("Impostor-1")).role(Role.CLIENT).emailVerified(false).build());
-        mvc.perform(post("/register-center/approve/" + registration.approvalToken() + "/reject")
-                        .with(user(AppUserDetails.from(impostor))).with(csrf()))
-                .andExpect(status().isNotFound());
-        assertTrue(centers.existsById(registration.centerId()));
     }
 
     private CenterRegistrationService.Registration register() {

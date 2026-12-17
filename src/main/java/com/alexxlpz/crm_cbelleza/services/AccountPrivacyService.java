@@ -84,6 +84,7 @@ public class AccountPrivacyService {
     private final GoogleCalendarService googleCalendar;
     private final PasswordEncoder passwordEncoder;
     private final PersistentTokenRepository rememberMeTokens;
+    private final UserActivityService activity;
     private final ObjectMapper json;
     private final Clock clock;
 
@@ -96,7 +97,7 @@ public class AccountPrivacyService {
                                  AccountInvitationRepository invitations, NotificationDismissalRepository dismissals,
                                  UserPhotoRepository photos, BookingService booking, GoogleCalendarService googleCalendar,
                                  PasswordEncoder passwordEncoder, PersistentTokenRepository rememberMeTokens,
-                                 ObjectMapper json, Clock clock) {
+                                 UserActivityService activity, ObjectMapper json, Clock clock) {
         this.users = users;
         this.appointments = appointments;
         this.media = media;
@@ -116,6 +117,7 @@ public class AccountPrivacyService {
         this.googleCalendar = googleCalendar;
         this.passwordEncoder = passwordEncoder;
         this.rememberMeTokens = rememberMeTokens;
+        this.activity = activity;
         this.json = json;
         this.clock = clock;
     }
@@ -127,6 +129,8 @@ public class AccountPrivacyService {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("descargado", LocalDate.now(clock).toString());
         data.put("cuenta", account(client));
+        // Días en que usó la app con la sesión iniciada (solo la fecha), para las cifras del portal del creador
+        data.put("diasDeUso", activity.daysOf(clientId).stream().map(LocalDate::toString).toList());
 
         List<Appointment> clientAppointments = appointments.findByClientIdOrderByDateTimeDesc(clientId);
         Map<Long, Long> mediaCount = clientAppointments.isEmpty() ? Map.of()
@@ -178,6 +182,7 @@ public class AccountPrivacyService {
         emailConfirmations.deleteAll(emailConfirmations.findByUserId(clientId));
         invitations.deleteAll(invitations.findByUserId(clientId));
         dismissals.deleteByUserId(clientId);
+        activity.forget(clientId);
         photos.findById(clientId).ifPresent(photos::delete);
         // Antes de vaciar el correo: con él se buscan los dispositivos con «Recordar mi sesión»
         rememberMeTokens.removeUserTokens(AppUserDetails.usernameOf(client));
@@ -230,6 +235,9 @@ public class AccountPrivacyService {
         account.put("entraConGoogle", client.getGoogleId() != null);
         account.put("correoComprobado", client.isEmailVerified());
         account.put("avisosDeValoracionDesactivados", client.isReviewPromptsOff());
+        // Cuándo se creó la ficha (también si te apuntó un centro) y cuándo pusiste tu contraseña o entraste con Google
+        account.put("creadaEl", client.getCreatedAt() != null ? DATE_TIME.format(client.getCreatedAt()) : null);
+        account.put("cuentaActivadaEl", client.getRegisteredAt() != null ? DATE_TIME.format(client.getRegisteredAt()) : null);
         return account;
     }
 

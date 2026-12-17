@@ -18,6 +18,11 @@ services:
       COOKIE_SECURE: "false"
       FORWARD_HEADERS_STRATEGY: none
       SITE_URL: http://localhost:8090
+      # Portal del creador de prueba si el .env no trae el suyo: http://localhost:8090/portal-pruebas-cuquora
+      # (el código de acceso sale en los logs del contenedor, en el asunto del correo simulado)
+      CRM_ADMIN_PORTAL_PATH: ${CRM_ADMIN_PORTAL_PATH:-/portal-pruebas-cuquora}
+      CRM_ADMIN_PORTAL_EMAIL: ${CRM_ADMIN_PORTAL_EMAIL:-creador@cuquora.local}
+      CRM_ADMIN_PORTAL_PASSWORD: ${CRM_ADMIN_PORTAL_PASSWORD:-PortalPruebas2026!}
   product-api:
     container_name: cuquora_local_product_api
   db-setup:

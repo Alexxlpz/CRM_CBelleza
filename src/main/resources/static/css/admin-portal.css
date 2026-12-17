@@ -1,0 +1,783 @@
+/* ==========================================================================
+   Portal del creador (admin-portal/portal.html): cifras de toda Cuquora, altas pendientes, reseñas denunciadas
+   y registro de lo hecho.
+   Requiere common.css (tokens, botones, alertas y la escala pct-N) y public.css (approval-data).
+   ========================================================================== */
+
+.admin-portal {
+    width: 100%;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 32px 24px 80px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+/* ---- Cabecera: título, periodo y Salir ---- */
+.admin-portal-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.admin-portal-head h1 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.4px;
+    margin: 0 0 4px;
+}
+
+.admin-portal-head h1 i {
+    color: var(--primary-text);
+}
+
+.admin-portal-head p {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 14.5px;
+}
+
+.admin-portal-tools {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.admin-portal-spans {
+    display: inline-flex;
+    padding: 4px;
+    gap: 4px;
+    background: var(--surface-muted);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-pill);
+}
+
+.admin-portal-spans a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: var(--radius-pill);
+    color: var(--text-muted);
+    font-weight: 700;
+    font-size: 14px;
+    text-decoration: none;
+    transition: var(--transition);
+}
+
+.admin-portal-spans a:hover {
+    color: var(--text-main);
+}
+
+.admin-portal-spans a.is-active {
+    background: var(--surface);
+    color: var(--primary-text);
+    box-shadow: var(--shadow-soft);
+}
+
+/* ---- «Por revisar»: altas y reseñas que esperan una decisión ---- */
+.admin-todo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    padding: 12px 16px;
+    border-radius: var(--border-radius-lg);
+    background: var(--warning-bg);
+    color: var(--warning-text);
+    font-size: 14.5px;
+    font-weight: 700;
+}
+
+.admin-todo a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+/* ---- Cifras principales ---- */
+.admin-kpis {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.admin-kpi,
+.admin-panel {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: var(--border-radius-lg);
+    box-shadow: var(--shadow-soft);
+}
+
+.admin-kpi {
+    padding: 18px 20px;
+    min-width: 0;
+}
+
+.admin-kpi h2 {
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--text-muted);
+    margin: 0 0 8px;
+}
+
+.admin-kpi-value {
+    font-size: 34px;
+    font-weight: 800;
+    line-height: 1.1;
+    margin: 0 0 6px;
+    color: var(--text-main);
+}
+
+.admin-kpi-change {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 6px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.admin-kpi-change.is-up {
+    color: var(--success-text);
+}
+
+.admin-kpi-change.is-down {
+    color: var(--danger-text);
+}
+
+.admin-kpi-note {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+.admin-kpi-note a {
+    color: var(--primary-text);
+    font-weight: 700;
+}
+
+/* ---- Paneles ---- */
+.admin-panel {
+    padding: 22px 24px;
+    min-width: 0;
+}
+
+.admin-panel h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 18px;
+    font-weight: 800;
+    margin: 0 0 4px;
+}
+
+.admin-panel h2 i {
+    color: var(--primary-text);
+}
+
+.admin-panel-sub {
+    margin: 0 0 16px;
+    font-size: 13.5px;
+    color: var(--text-muted);
+}
+
+.admin-empty {
+    margin: 12px 0 0;
+    color: var(--text-muted);
+    font-size: 14.5px;
+}
+
+.admin-charts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+}
+
+/* ---- Gráfica de barras (alto en % de la barra más alta: clase pct-N) ---- */
+.admin-chart {
+    --chart-height: 150px;
+}
+
+.admin-chart-total {
+    margin: 0 0 12px;
+    font-size: 13.5px;
+    color: var(--text-muted);
+}
+
+.admin-chart-total strong {
+    color: var(--text-main);
+    font-size: 15px;
+}
+
+.admin-chart-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    margin: 0;
+    padding: 0 0 2px;
+    list-style: none;
+}
+
+.admin-chart-col {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.admin-chart-track {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    width: 100%;
+    max-width: 36px;
+    height: var(--chart-height);
+    border-bottom: 1px solid var(--border-soft);
+}
+
+.admin-chart-bar {
+    display: block;
+    width: 100%;
+    height: var(--pct, 0%);
+    min-height: 2px;
+    background: var(--chart-1);
+    border-radius: 4px 4px 0 0;
+}
+
+.admin-chart-bar.pct-0 {
+    background: var(--chart-soft);
+}
+
+/* Barra apilada: la parte de otro color (equipo, o apuntados antes por un centro) abajo, con su alto en % de la barra */
+.admin-chart-bar {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    overflow: hidden;
+}
+
+.admin-chart-part {
+    display: block;
+    width: 100%;
+    height: var(--pct, 0%);
+    background: var(--chart-2);
+}
+
+/* Día o mes de antes de que se midiera: sin barra y con la base punteada */
+.admin-chart-col.is-untracked .admin-chart-track {
+    border-bottom: 2px dotted var(--border-soft);
+}
+
+.admin-chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin: 12px 0 0;
+    font-size: 12.5px;
+    color: var(--text-muted);
+}
+
+.admin-chart-legend > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.admin-swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: var(--chart-1);
+}
+
+.admin-swatch--part {
+    background: var(--chart-2);
+}
+
+.admin-swatch--none {
+    background: transparent;
+    border: 2px dotted var(--border-soft);
+}
+
+.admin-footnote {
+    margin: -8px 0 0;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+.admin-panel-foot {
+    margin-top: 16px;
+}
+
+.admin-chart-value {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin-bottom: 2px;
+}
+
+/* La etiqueta puede salirse de su columna: con muchas barras solo se ve una de cada cinco */
+.admin-chart-label {
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+/* Muchas barras (30 días): sin el número encima y solo una etiqueta de cada cinco */
+.admin-chart--dense .admin-chart-bars {
+    gap: 2px;
+}
+
+.admin-chart--dense .admin-chart-value {
+    display: none;
+}
+
+.admin-chart--dense .admin-chart-col:not(:nth-child(5n + 1)) .admin-chart-label {
+    visibility: hidden;
+}
+
+/* ---- Altas pendientes ---- */
+.admin-pending {
+    border-top: 1px solid var(--border-soft);
+    padding-top: 18px;
+    margin-top: 18px;
+}
+
+.admin-pending-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px 20px;
+    margin-bottom: 14px;
+}
+
+.admin-pending-head h3 {
+    font-size: 17px;
+    font-weight: 800;
+    margin: 0 0 2px;
+    overflow-wrap: anywhere;
+}
+
+.admin-pending-head p {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--text-muted);
+}
+
+/* Rechazar a la izquierda de Publicar, como en la página del enlace del correo */
+.admin-pending-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.admin-pending .approval-data {
+    margin-bottom: 0;
+}
+
+/* Datos a la izquierda y la foto a la derecha (debajo en el móvil) */
+.admin-pending-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(180px, 300px);
+    gap: 20px 28px;
+    align-items: start;
+}
+
+.admin-pending-photo {
+    margin: 0;
+}
+
+.admin-pending-photo .approval-photo {
+    max-width: 100%;
+}
+
+.admin-pending-photo img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--border-radius-md);
+}
+
+/* ---- Reseñas denunciadas ---- */
+.admin-report {
+    border-top: 1px solid var(--border-soft);
+    padding-top: 18px;
+    margin-top: 18px;
+}
+
+.admin-report-text {
+    margin: 0 0 10px;
+    padding: 12px 16px;
+    border-left: 4px solid var(--chart-soft);
+    background: var(--surface-muted);
+    border-radius: 0 var(--border-radius-sm) var(--border-radius-sm) 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 14.5px;
+    line-height: 1.6;
+}
+
+.admin-report-reply,
+.admin-report-reason {
+    margin: 0 0 6px;
+    font-size: 14px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+
+/* Solo el texto que escribió el centro respeta sus saltos de línea (no la sangría de la plantilla) */
+.admin-report-reason span,
+.admin-report-reply span {
+    white-space: pre-wrap;
+}
+
+/* ---- Centros sin citas ---- */
+.admin-risk {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 12px;
+}
+
+.admin-risk li {
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-soft);
+}
+
+.admin-risk li:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+
+.admin-risk-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    overflow-wrap: anywhere;
+}
+
+.admin-risk p {
+    margin: 2px 0 0;
+    font-size: 13.5px;
+    color: var(--text-muted);
+}
+
+.admin-risk-contact {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+}
+
+.admin-risk-contact a {
+    color: var(--primary-text);
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.admin-tag {
+    display: inline-flex;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+    background: var(--success-bg);
+    color: var(--success-text);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+/* ---- Registro del portal ---- */
+.admin-log {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+}
+
+.admin-log li {
+    display: grid;
+    grid-template-columns: 20px 130px minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 10px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--border-soft);
+    font-size: 14px;
+}
+
+.admin-log li:last-child {
+    border-bottom: 0;
+}
+
+.admin-log i {
+    color: var(--primary-text);
+}
+
+.admin-log li.is-warning i {
+    color: var(--danger-text);
+}
+
+.admin-log time,
+.admin-log-ip {
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.admin-log-what {
+    overflow-wrap: anywhere;
+}
+
+.approval-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 4px;
+}
+
+/* ---- Tabla de centros ---- */
+.admin-table-wrap {
+    overflow-x: auto;
+}
+
+.admin-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14.5px;
+}
+
+.admin-table th,
+.admin-table td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border-soft);
+}
+
+.admin-table thead th {
+    font-size: 12.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+    color: var(--text-muted);
+    font-weight: 700;
+}
+
+.admin-table tbody th {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+
+.admin-table .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---- Repartos (estados, origen) ---- */
+.admin-shares {
+    list-style: none;
+    margin: 12px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 12px;
+}
+
+.admin-shares li {
+    display: grid;
+    grid-template-columns: minmax(110px, 38%) 1fr auto;
+    align-items: center;
+    gap: 12px;
+    font-size: 14px;
+}
+
+.admin-share-label {
+    overflow-wrap: anywhere;
+}
+
+.admin-share-track {
+    height: 10px;
+    background: var(--surface-muted);
+    border-radius: var(--radius-pill);
+    overflow: hidden;
+}
+
+.admin-share-fill {
+    display: block;
+    height: 100%;
+    width: var(--pct, 0%);
+    background: var(--chart-1);
+    border-radius: var(--radius-pill);
+}
+
+.admin-share-count {
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.admin-share-count strong {
+    color: var(--text-main);
+}
+
+/* ---- Media pantalla y móvil ---- */
+@media (max-width: 1100px) {
+    .admin-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 860px) {
+    .admin-charts,
+    .admin-pending-body {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .admin-pending-photo {
+        max-width: 360px;
+    }
+}
+
+@media (max-width: 600px) {
+    .admin-portal {
+        padding: 20px 16px 60px;
+        gap: 16px;
+    }
+
+    .admin-portal-head h1 {
+        font-size: 23px;
+    }
+
+    .admin-portal-tools {
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    .admin-kpis {
+        gap: 12px;
+    }
+
+    .admin-kpi {
+        padding: 14px 16px;
+    }
+
+    .admin-kpi-value {
+        font-size: 28px;
+    }
+
+    .admin-panel {
+        padding: 18px 16px;
+    }
+
+    .admin-pending-actions,
+    .admin-pending-actions form {
+        width: 100%;
+    }
+
+    .admin-pending-actions form {
+        flex: 1 1 0;
+    }
+
+    .admin-pending-actions .btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    /* La tabla de centros, en tarjetas: cada fila con su etiqueta delante */
+    .admin-table thead {
+        display: none;
+    }
+
+    .admin-table,
+    .admin-table tbody,
+    .admin-table tr,
+    .admin-table th,
+    .admin-table td {
+        display: block;
+    }
+
+    .admin-table tr {
+        padding: 12px 0;
+        border-bottom: 1px solid var(--border-soft);
+    }
+
+    .admin-table th,
+    .admin-table td {
+        border: 0;
+        padding: 2px 0;
+    }
+
+    .admin-table td {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        color: var(--text-muted);
+    }
+
+    .admin-table td::before {
+        content: attr(data-label);
+    }
+
+    .admin-table .num {
+        text-align: right;
+    }
+
+    .admin-table td,
+    .admin-table td.num {
+        color: var(--text-main);
+    }
+
+    .admin-table td::before {
+        color: var(--text-muted);
+    }
+
+    .admin-shares li {
+        grid-template-columns: 1fr auto;
+    }
+
+    .admin-share-track {
+        grid-column: 1 / -1;
+        order: 3;
+    }
+
+    .admin-chart--dense .admin-chart-col:not(:nth-child(10n + 1)) .admin-chart-label {
+        visibility: hidden;
+    }
+
+    /* Registro: hora e IP debajo de lo que pasó */
+    .admin-log li {
+        grid-template-columns: 20px minmax(0, 1fr);
+        gap: 2px 10px;
+    }
+
+    .admin-log time,
+    .admin-log-what,
+    .admin-log-ip {
+        grid-column: 2;
+    }
+
+    .admin-log i {
+        grid-row: 1 / span 3;
+    }
+
+    .admin-log time,
+    .admin-log-ip {
+        font-size: 12.5px;
+    }
+}

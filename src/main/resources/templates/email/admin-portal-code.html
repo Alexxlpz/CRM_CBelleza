@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{email/layout :: layout('Código de acceso', 'Portal del creador', ~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <!--/* Sin enlace al portal: la ruta es secreta y no viaja en ningún correo (AdminPortalAuth) */-->
+    <p style="font-size:15px; color:#5c5550; line-height:1.6; margin:0 0 18px;">
+        Alguien ha escrito la contraseña del portal del creador. Si has sido tú, este es el código para terminar de entrar:
+    </p>
+    <p style="margin:0 0 18px; text-align:center;">
+        <span th:text="${code}" style="display:inline-block; padding:14px 22px; background:#f4ede6; border-radius:12px; font-family:'SFMono-Regular', Menlo, Consolas, monospace; font-size:32px; font-weight:700; letter-spacing:8px; color:#3d3530;">123456</span>
+    </p>
+    <p style="font-size:13px; color:#857b74; text-align:center; margin:0 0 22px;">
+        Caduca en <span th:text="${validityMinutes}">10</span> minutos. Pedido desde la IP <span th:text="${ip}">1.2.3.4</span>
+        el <span th:text="${when}">17/12/2026 13:20</span>.
+    </p>
+    <p style="font-size:13px; color:#857b74; margin:0;">
+        Si no has sido tú, alguien conoce la ruta y la contraseña del portal: cámbialas en el .env
+        (CRM_ADMIN_PORTAL_PATH y CRM_ADMIN_PORTAL_PASSWORD) y reinicia la app.
+    </p>
+</th:block>
+</body>
+</html>

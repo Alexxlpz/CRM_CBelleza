@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/head :: meta('Portal del creador - Cuquora')}"></th:block>
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="no-referrer">
+    <link rel="stylesheet" th:href="@{/css/public.css}">
+    <link rel="stylesheet" th:href="@{/css/admin-portal.css}">
+</head>
+<!--/* Portal del creador (AdminPortalController): cifras de toda Cuquora, altas de centros pendientes, reseñas
+       denunciadas y registro de lo hecho. Ninguna página, menú ni correo enlaza aquí: se entra escribiendo la ruta de
+       CRM_ADMIN_PORTAL_PATH. Cada formulario lleva el periodo que se está mirando para volver a él (E8). */-->
+<!--/*@thymesVar id="portalPath" type="java.lang.String"*/-->
+<!--/*@thymesVar id="stats" type="com.alexxlpz.crm_cbelleza.adminportal.AdminStatsService.Stats"*/-->
+<!--/*@thymesVar id="pending" type="java.util.List<com.alexxlpz.crm_cbelleza.adminportal.AdminPortalController.PendingCenter>"*/-->
+<!--/*@thymesVar id="reports" type="java.util.List<com.alexxlpz.crm_cbelleza.services.ReviewService.ReportedReview>"*/-->
+<!--/*@thymesVar id="actions" type="java.util.List<com.alexxlpz.crm_cbelleza.adminportal.AdminActionLog.Entry>"*/-->
+<body>
+    <div th:replace="~{fragments/navbar :: brand(false)}"></div>
+
+    <main class="admin-portal" th:with="periodo=${stats.span.code()}">
+        <header class="admin-portal-head">
+            <div>
+                <h1><i class="lucide-line-chart" aria-hidden="true"></i> Portal del creador</h1>
+                <p>Toda Cuquora, del <span th:text="${#temporals.format(stats.from, 'd MMM yyyy')}">18 nov 2026</span>
+                    al <span th:text="${#temporals.format(stats.to, 'd MMM yyyy')}">17 dic 2026</span>.</p>
+            </div>
+            <div class="admin-portal-tools">
+                <nav class="admin-portal-spans" aria-label="Periodo">
+                    <a th:each="option : ${spans}" th:href="${portalPath + '?periodo=' + option.code()}"
+                       th:text="${option.label()}" th:classappend="${option == stats.span} ? 'is-active'"
+                       th:attr="aria-current=${option == stats.span} ? 'page' : null">30 días</a>
+                </nav>
+                <a class="btn btn-secondary btn-sm" th:href="${portalPath + '/csv?periodo=' + periodo}" download>
+                    <i class="lucide-download" aria-hidden="true"></i> CSV
+                </a>
+                <form th:action="${portalPath + '/salir'}" method="post">
+                    <button type="submit" class="btn btn-secondary btn-sm">
+                        <i class="lucide-log-out" aria-hidden="true"></i> Salir
+                    </button>
+                </form>
+            </div>
+        </header>
+
+        <div th:replace="~{fragments/alerts :: flash}"></div>
+
+        <div class="alert alert-warning" role="alert" th:if="${lockedUntil != null}">
+            <i class="lucide-shield-alert" aria-hidden="true"></i>
+            <span>Demasiados intentos fallidos: nadie puede entrar en el portal hasta las
+                <strong th:text="${#temporals.format(lockedUntil, 'HH:mm')}">14:30</strong> (tú sigues dentro).
+                Si no has sido tú, cambia la ruta del portal en el .env.</span>
+        </div>
+
+        <!-- Lo que espera una decisión -->
+        <nav class="admin-todo" aria-label="Por revisar" th:if="${!#lists.isEmpty(pending) or !#lists.isEmpty(reports)}">
+            <i class="lucide-bell" aria-hidden="true"></i>
+            <span>Por revisar:</span>
+            <a href="#altas" th:unless="${#lists.isEmpty(pending)}"
+               th:text="${#lists.size(pending) == 1 ? '1 alta de centro' : #lists.size(pending) + ' altas de centros'}">1 alta de centro</a>
+            <a href="#resenas" th:unless="${#lists.isEmpty(reports)}"
+               th:text="${#lists.size(reports) == 1 ? '1 reseña denunciada' : #lists.size(reports) + ' reseñas denunciadas'}">2 reseñas denunciadas</a>
+        </nav>
+
+        <!-- Cifras principales -->
+        <section class="admin-kpis" aria-label="Cifras principales">
+            <article class="admin-kpi">
+                <h2>Clientes nuevos</h2>
+                <p class="admin-kpi-value" th:text="${stats.newClients.value}">12</p>
+                <p class="admin-kpi-change" th:replace="~{:: change(${stats.newClients}, ${stats.span.previousLabel()})}"></p>
+                <p class="admin-kpi-note">Crearon o activaron su cuenta<th:block th:if="${stats.newFromManual > 0}">;
+                    <span th:text="${stats.newFromManual}">2</span> los había apuntado antes un centro</th:block>.
+                    <span th:text="${stats.clientAccounts}">80</span> cuentas de cliente en total.</p>
+            </article>
+            <article class="admin-kpi">
+                <h2>Usuarios activos hoy</h2>
+                <p class="admin-kpi-value" th:text="${stats.activeToday}">9</p>
+                <p class="admin-kpi-note"><span th:text="${stats.activeTodayClients()}">7</span> clientes y
+                    <span th:text="${stats.activeTodayWorkers}">2</span> del equipo.</p>
+                <p class="admin-kpi-note">Últimos 7 días: <strong th:text="${stats.weeklyActive}">30</strong> ·
+                    últimos 30: <strong th:text="${stats.monthlyActive}">60</strong>.</p>
+            </article>
+            <article class="admin-kpi">
+                <h2>Citas pedidas</h2>
+                <p class="admin-kpi-value" th:text="${stats.appointments.value}">120</p>
+                <p class="admin-kpi-change" th:replace="~{:: change(${stats.appointments}, ${stats.span.previousLabel()})}"></p>
+                <p class="admin-kpi-note"><span th:text="${stats.onlineAppointments.value}">70</span> desde la web;
+                    <span th:text="${stats.completedVisits.value}">90</span> visitas completadas.</p>
+            </article>
+            <article class="admin-kpi">
+                <h2>Centros</h2>
+                <p class="admin-kpi-value" th:text="${stats.publishedCenters}">6</p>
+                <p class="admin-kpi-note">publicados; <span th:text="${stats.activeCenters}">4</span> con citas en los últimos
+                    <span th:text="${activeCenterDays}">30</span> días.</p>
+                <p class="admin-kpi-note"><span th:text="${stats.centerRequests.value}">2</span> altas pedidas en el periodo<th:block
+                        th:if="${stats.pendingCenters > 0}">; <a href="#altas"><span th:text="${stats.pendingCenters}">1</span> por revisar</a></th:block>.</p>
+            </article>
+            <article class="admin-kpi">
+                <h2>Apuntados por los centros</h2>
+                <p class="admin-kpi-value" th:text="${stats.manualClients.value}">5</p>
+                <p class="admin-kpi-change" th:replace="~{:: change(${stats.manualClients}, ${stats.span.previousLabel()})}"></p>
+                <p class="admin-kpi-note">Clientes sin cuenta que un centro añade a su cartera (aunque luego la activen).</p>
+            </article>
+            <article class="admin-kpi">
+                <h2>Trabajadores</h2>
+                <p class="admin-kpi-value" th:text="${stats.workerAccounts}">14</p>
+                <p class="admin-kpi-note">Con cuenta activa en centros publicados.</p>
+            </article>
+        </section>
+
+        <!-- Gráficas -->
+        <div class="admin-charts">
+            <section class="admin-panel" aria-labelledby="newClientsTitle">
+                <h2 id="newClientsTitle"><i class="lucide-user-plus" aria-hidden="true"></i> Clientes nuevos</h2>
+                <p class="admin-panel-sub" th:text="${stats.span.byMonth()} ? 'Por mes' : 'Por día'">Por día</p>
+                <div th:replace="~{:: chart(${stats.newClientsSeries}, false, 'Se registraron solos', 'Los había apuntado un centro')}"></div>
+            </section>
+            <section class="admin-panel" aria-labelledby="activeTitle">
+                <h2 id="activeTitle"><i class="lucide-activity" aria-hidden="true"></i> Usuarios activos</h2>
+                <p class="admin-panel-sub" th:text="${stats.span.byMonth()} ? 'Cuentas distintas en cada mes' : 'Cuentas que usaron la app cada día'">Por día</p>
+                <div th:replace="~{:: chart(${stats.activeSeries}, true, 'Clientes', 'Equipo')}"></div>
+            </section>
+        </div>
+        <p class="admin-footnote">
+            Los días van en hora del servidor (<span th:text="${stats.serverZone}">Europe/Madrid</span>): una visita a las
+            20:00 en Chile cuenta para el día siguiente.<th:block th:if="${stats.trackedSinceLabel() != null}"> Las altas
+            de cuenta y los días de uso se cuentan desde el <span th:text="${stats.trackedSinceLabel()}">17 de diciembre de 2026</span>;
+            lo de antes sale como «sin datos».</th:block>
+        </p>
+
+        <!-- Altas pendientes -->
+        <section class="admin-panel" id="altas" aria-labelledby="pendingTitle">
+            <h2 id="pendingTitle"><i class="lucide-store" aria-hidden="true"></i> Altas de centros pendientes</h2>
+            <p class="admin-panel-sub">Comprueba el CIF o NIF y que el local existe (mapa y foto) antes de publicarlo.</p>
+            <p class="admin-empty" th:if="${#lists.isEmpty(pending)}">No hay ningún centro esperando revisión.</p>
+            <article class="admin-pending" th:each="item : ${pending}" th:with="center=${item.center}">
+                <header class="admin-pending-head">
+                    <div>
+                        <h3 th:text="${center.name}">Centro Nuevo</h3>
+                        <p th:if="${center.registeredAt != null}">Pedida el <span th:text="${#temporals.format(center.registeredAt, 'dd/MM/yyyy HH:mm')}">14/12/2026</span></p>
+                    </div>
+                    <div class="admin-pending-actions">
+                        <form th:action="${portalPath + '/altas/' + center.id + '/rechazar'}" method="post"
+                              data-confirm="Se borrarán el centro, las cuentas de su equipo y lo que hayan preparado. No se puede deshacer."
+                              th:attr="data-confirm-title=${'¿Rechazar ' + center.name + '?'}" data-confirm-button="Rechazar registro">
+                            <input type="hidden" name="periodo" th:value="${periodo}">
+                            <button type="submit" class="btn btn-danger">
+                                <i class="lucide-x" aria-hidden="true"></i> Rechazar
+                            </button>
+                        </form>
+                        <form th:action="${portalPath + '/altas/' + center.id + '/publicar'}" method="post"
+                              data-confirm="Saldrá en el buscador y en el mapa, y avisaremos al centro y a su equipo por correo."
+                              th:attr="data-confirm-title=${'¿Publicar ' + center.name + '?'}" data-confirm-button="Publicar centro"
+                              data-confirm-tone="default">
+                            <input type="hidden" name="periodo" th:value="${periodo}">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="lucide-check" aria-hidden="true"></i> Publicar
+                            </button>
+                        </form>
+                    </div>
+                </header>
+                <div class="admin-pending-body">
+                    <dl class="approval-data">
+                        <dt>CIF / NIF</dt>
+                        <dd th:text="${center.taxId}">B12345678</dd>
+                        <dt>Dirección</dt>
+                        <dd>
+                            <span th:text="${center.address}">Calle Mayor 12, 28013 Madrid</span>
+                            <th:block th:if="${item.mapUrl != null}">· <a th:href="${item.mapUrl}" target="_blank" rel="noopener noreferrer">Ver el pin en el mapa</a></th:block>
+                        </dd>
+                        <dt>Zona horaria</dt>
+                        <dd th:text="${item.timeZone}">España (península)</dd>
+                        <dt>Teléfono</dt>
+                        <dd th:text="${center.phone}">+34 912 345 678</dd>
+                        <dt>Correo</dt>
+                        <dd th:text="${center.email}">info@tucentro.com</dd>
+                        <dt>Cabinas</dt>
+                        <dd th:text="${center.cabins}">2</dd>
+                        <dt>Horario</dt>
+                        <dd>
+                            <ul class="approval-list">
+                                <li th:each="line : ${item.hours}" th:text="${line}">Lunes a viernes: 09:00 - 20:00</li>
+                            </ul>
+                        </dd>
+                        <dt>Tarjeta de puntos</dt>
+                        <dd th:text="${center.loyaltyEnabled ? center.loyaltyRewardPoints + ' puntos: ' + center.loyaltyRewardText : 'No'}">No</dd>
+                        <dt>Equipo</dt>
+                        <dd>
+                            <ul class="approval-list">
+                                <li th:each="worker : ${item.team}">
+                                    <span th:text="${worker.name}">Nombre</span> · <span th:text="${worker.email}">correo</span><th:block th:if="${center.isOwnedBy(worker.id)}"> · dueño</th:block>
+                                </li>
+                            </ul>
+                        </dd>
+                    </dl>
+                    <figure class="admin-pending-photo">
+                        <div class="center-photo approval-photo" th:if="${item.hasPhoto()}">
+                            <img th:src="${portalPath + '/altas/' + center.id + '/foto'}" th:alt="${'Foto de ' + center.name}" alt="Foto del centro" loading="lazy">
+                        </div>
+                        <figcaption class="admin-empty" th:unless="${item.hasPhoto()}">Sin foto</figcaption>
+                    </figure>
+                </div>
+            </article>
+        </section>
+
+        <!-- Reseñas denunciadas -->
+        <section class="admin-panel" id="resenas" aria-labelledby="reportsTitle">
+            <h2 id="reportsTitle"><i class="lucide-flag" aria-hidden="true"></i> Reseñas denunciadas</h2>
+            <p class="admin-panel-sub">Siguen publicadas hasta que decidas. Oculta solo las que incumplen las normas (insultos, datos de otras personas, algo que no pasó).</p>
+            <p class="admin-empty" th:if="${#lists.isEmpty(reports)}">No hay ninguna reseña denunciada pendiente.</p>
+            <article class="admin-report" th:each="report : ${reports}">
+                <header class="admin-pending-head">
+                    <div>
+                        <h3><span th:text="${report.centerName()}">Centro</span> · <span th:text="${report.authorName()}">Sofía M.</span></h3>
+                        <p><span th:text="${report.rating() == 1 ? '1 estrella' : report.rating() + ' estrellas'}">1 estrella</span>
+                            · <span th:text="${report.treatmentName()}">Limpieza facial</span>
+                            · <span th:text="${#temporals.format(report.createdAt(), 'dd/MM/yyyy')}">10/12/2026</span></p>
+                    </div>
+                    <div class="admin-pending-actions">
+                        <form th:action="${portalPath + '/resenas/' + report.id() + '/mantener'}" method="post">
+                            <input type="hidden" name="periodo" th:value="${periodo}">
+                            <button type="submit" class="btn btn-secondary">
+                                <i class="lucide-message-square" aria-hidden="true"></i> Dejar publicada
+                            </button>
+                        </form>
+                        <form th:action="${portalPath + '/resenas/' + report.id() + '/ocultar'}" method="post"
+                              data-confirm="Dejará de salir en la ficha del centro y de contar en su nota. La clienta no recibe ningún aviso."
+                              th:attr="data-confirm-title=${'¿Ocultar la reseña de ' + report.authorName() + '?'}" data-confirm-button="Ocultar reseña">
+                            <input type="hidden" name="periodo" th:value="${periodo}">
+                            <button type="submit" class="btn btn-danger">
+                                <i class="lucide-eye-off" aria-hidden="true"></i> Ocultar
+                            </button>
+                        </form>
+                    </div>
+                </header>
+                <blockquote class="admin-report-text" th:text="${report.comment() != null ? report.comment() : 'Solo estrellas, sin comentario.'}">Comentario</blockquote>
+                <p class="admin-report-reply" th:if="${report.reply() != null}"><strong>Respuesta del centro:</strong> <span th:text="${report.reply()}">Respuesta</span></p>
+                <p class="admin-report-reason">
+                    <strong>Motivo de la denuncia<th:block th:if="${report.reportedBy() != null}"> (<span th:text="${report.reportedBy()}">Carlos</span>, <span th:text="${#temporals.format(report.reportedAt(), 'dd/MM/yyyy')}">12/12/2026</span>)</th:block>:</strong>
+                    <span th:text="${report.reportReason()}">Motivo</span>
+                </p>
+            </article>
+        </section>
+
+        <div class="admin-charts">
+            <!-- Embudo de las cuentas nuevas -->
+            <section class="admin-panel" aria-labelledby="funnelTitle" th:with="f=${stats.funnel}">
+                <h2 id="funnelTitle"><i class="lucide-filter" aria-hidden="true"></i> De cuenta nueva a visita</h2>
+                <p class="admin-panel-sub">Cuentas de cliente creadas en el periodo (que siguen activas) y hasta dónde han llegado.</p>
+                <p class="admin-empty" th:if="${f.registered == 0}">Ninguna cuenta nueva en el periodo.</p>
+                <ul class="admin-shares" th:unless="${f.registered == 0}">
+                    <li th:replace="~{:: step('Cuentas nuevas', ${f.registered}, 100)}"></li>
+                    <li th:replace="~{:: step('Correo confirmado', ${f.confirmed}, ${f.percent(f.confirmed)})}"></li>
+                    <li th:replace="~{:: step('Con alguna cita', ${f.booked}, ${f.percent(f.booked)})}"></li>
+                    <li th:replace="~{:: step('Con una visita completada', ${f.visited}, ${f.percent(f.visited)})}"></li>
+                </ul>
+                <p class="admin-kpi-note admin-panel-foot"><span th:text="${stats.unconfirmedAccounts}">4</span> cuentas de cliente,
+                    de cualquier fecha, siguen sin confirmar el correo: no pueden pedir cita hasta hacerlo.</p>
+            </section>
+
+            <!-- Centros sin citas -->
+            <section class="admin-panel" id="riesgo" aria-labelledby="riskTitle">
+                <h2 id="riskTitle"><i class="lucide-alert-triangle" aria-hidden="true"></i> Centros sin citas</h2>
+                <p class="admin-panel-sub">Publicados sin ninguna cita pedida ni con fecha en los últimos <span th:text="${riskDays}">14</span> días: a quién escribir.</p>
+                <p class="admin-empty" th:if="${#lists.isEmpty(stats.atRisk)}">Todos los centros publicados tienen citas.</p>
+                <ul class="admin-risk" th:unless="${#lists.isEmpty(stats.atRisk)}">
+                    <li th:each="center : ${stats.atRisk}">
+                        <div class="admin-risk-name">
+                            <strong th:text="${center.name()}">Centro</strong>
+                            <span class="admin-tag" th:if="${center.recent()}">Alta reciente</span>
+                        </div>
+                        <p th:text="${center.lastAppointmentAt() != null ? 'Última cita pedida el ' + #temporals.format(center.lastAppointmentAt(), 'dd/MM/yyyy') : 'Nunca ha tenido citas'}">Última cita pedida el 20/11/2026</p>
+                        <p class="admin-risk-contact">
+                            <a th:if="${center.phone() != null}" th:href="${'tel:' + center.phone()}" th:text="${center.phone()}">+34 600 000 000</a>
+                            <a th:if="${center.email() != null}" th:href="${'mailto:' + center.email()}" th:text="${center.email()}">info@centro.es</a>
+                        </p>
+                    </li>
+                </ul>
+            </section>
+        </div>
+
+        <!-- Centros -->
+        <section class="admin-panel" aria-labelledby="centersTitle">
+            <h2 id="centersTitle"><i class="lucide-trophy" aria-hidden="true"></i> Clientes que trae cada centro</h2>
+            <p class="admin-panel-sub">Un centro trae a un cliente cuando su primera cita completada en Cuquora fue allí (solo clientes con cuenta).
+                «Por la web»: esa primera cita se pidió desde la web, no la apuntó el centro. «Repiten»: de sus clientes con alguna visita, los que han vuelto.</p>
+            <p class="admin-empty" th:if="${#lists.isEmpty(stats.centers)}">Todavía no hay centros publicados.</p>
+            <div class="admin-table-wrap" th:unless="${#lists.isEmpty(stats.centers)}">
+                <table class="admin-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">Centro</th>
+                        <th scope="col" class="num">Traídos en el periodo</th>
+                        <th scope="col" class="num">Por la web</th>
+                        <th scope="col" class="num">Traídos en total</th>
+                        <th scope="col" class="num">Repiten</th>
+                        <th scope="col" class="num">Citas pedidas</th>
+                        <th scope="col">Última cita pedida</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="row : ${stats.centers}">
+                        <th scope="row" th:text="${row.name}">Centro Histórico</th>
+                        <td class="num" data-label="Traídos en el periodo" th:text="${row.broughtInSpan}">3</td>
+                        <td class="num" data-label="Por la web" th:text="${row.broughtOnlineInSpan}">2</td>
+                        <td class="num" data-label="Traídos en total" th:text="${row.broughtTotal}">20</td>
+                        <td class="num" data-label="Repiten"
+                            th:text="${row.visitedClients == 0 ? '-' : row.repeatClients + ' de ' + row.visitedClients + ' (' + row.repeatPercent() + ' %)'}">8 de 20 (40 %)</td>
+                        <td class="num" data-label="Citas pedidas" th:text="${row.appointmentsInSpan}">40</td>
+                        <td data-label="Última cita pedida" th:text="${row.lastAppointmentAt != null ? #temporals.format(row.lastAppointmentAt, 'dd/MM/yyyy') : 'Ninguna'}">15/12/2026</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <div class="admin-charts">
+            <section class="admin-panel" aria-labelledby="statusTitle">
+                <h2 id="statusTitle"><i class="lucide-calendar-check" aria-hidden="true"></i> Estado de las citas pedidas</h2>
+                <p class="admin-panel-sub">Cómo están ahora las citas pedidas en el periodo (las pendientes y las confirmadas aún no han pasado).</p>
+                <div th:replace="~{:: shares(${stats.statuses}, 'No se ha pedido ninguna cita en el periodo.')}"></div>
+            </section>
+            <section class="admin-panel" aria-labelledby="sourceTitle">
+                <h2 id="sourceTitle"><i class="lucide-compass" aria-hidden="true"></i> De dónde vienen las reservas web</h2>
+                <p class="admin-panel-sub">Citas pedidas desde la web en el periodo, por cómo llegó la persona.</p>
+                <div th:replace="~{:: shares(${stats.sources}, 'Ninguna reserva desde la web en el periodo.')}"></div>
+            </section>
+        </div>
+
+        <!-- Registro -->
+        <section class="admin-panel" id="registro" aria-labelledby="logTitle">
+            <h2 id="logTitle"><i class="lucide-history" aria-hidden="true"></i> Registro del portal</h2>
+            <p class="admin-panel-sub">Entradas, altas, reseñas y cierres por intentos fallidos (los 30 últimos; se guardan un año).
+                Si ves una entrada que no es tuya, cambia la ruta y la contraseña del portal en el .env.
+                La sesión se cierra sola tras <span th:text="${idleMinutes}">30</span> minutos sin actividad.</p>
+            <p class="admin-empty" th:if="${#lists.isEmpty(actions)}">Todavía no hay nada.</p>
+            <ol class="admin-log" th:unless="${#lists.isEmpty(actions)}">
+                <li th:each="entry : ${actions}" th:classappend="${entry.action().warning()} ? 'is-warning'">
+                    <i th:class="${entry.action().icon()}" aria-hidden="true"></i>
+                    <time th:datetime="${#temporals.format(entry.at(), 'yyyy-MM-dd''T''HH:mm')}"
+                          th:text="${#temporals.format(entry.at(), 'dd/MM/yyyy HH:mm')}">17/12/2026 14:00</time>
+                    <span class="admin-log-what">
+                        <strong th:text="${entry.action().label()}">Centro publicado</strong><th:block th:if="${entry.target() != null}"> ·
+                        <span th:text="${entry.target()}">Estudio Alba</span></th:block>
+                    </span>
+                    <span class="admin-log-ip" th:if="${entry.ip() != null}" th:text="${'IP ' + entry.ip()}">IP 1.2.3.4</span>
+                </li>
+            </ol>
+        </section>
+    </main>
+
+    <!--/* Fragmentos de esta página */-->
+    <th:block th:if="${false}">
+        <p th:fragment="change(figure, previousLabel)" class="admin-kpi-change"
+           th:classappend="${figure.up()} ? 'is-up' : (${figure.down()} ? 'is-down' : '')">
+            <i th:class="${figure.up()} ? 'lucide-trending-up' : (${figure.down()} ? 'lucide-trending-down' : 'lucide-minus')" aria-hidden="true"></i>
+            <span th:if="${figure.comparable()}" th:text="${(figure.up() ? '+' : '') + figure.change() + ' frente a ' + previousLabel}">+3 frente a los 30 días anteriores</span>
+            <span th:unless="${figure.comparable()}" th:text="${'Sin datos de ' + previousLabel}">Sin datos de los 30 días anteriores</span>
+        </p>
+
+        <!--/* average: los activos no se suman (la misma persona cuenta cada día), se da la media de los días o meses
+               que ya se medían. partLabel: la parte de otro color (equipo, o apuntados antes por un centro). */-->
+        <div th:fragment="chart(series, average, restLabel, partLabel)" class="admin-chart" th:classappend="${#lists.size(series.points) > 12} ? 'admin-chart--dense'">
+            <p class="admin-chart-total" th:if="${!series.hasData()}">Sin datos todavía.</p>
+            <th:block th:if="${series.hasData()}">
+                <p class="admin-chart-total" th:unless="${average}"><strong th:text="${series.total()}">40</strong> en total · máximo <span th:text="${series.max()}">5</span></p>
+                <p class="admin-chart-total" th:if="${average}"><strong th:text="${series.average()}">9</strong> de media · máximo <span th:text="${series.max()}">15</span></p>
+            </th:block>
+            <ol class="admin-chart-bars">
+                <li th:each="point : ${series.points}" class="admin-chart-col" th:classappend="${!point.tracked()} ? 'is-untracked'"
+                    th:attr="aria-label=${point.tracked() ? point.longLabel + ': ' + point.value + ' (' + point.rest() + ' ' + #strings.toLowerCase(restLabel) + ', ' + point.part + ' ' + #strings.toLowerCase(partLabel) + ')' : point.longLabel + ': sin datos'}">
+                    <span class="admin-chart-track" aria-hidden="true">
+                        <span class="admin-chart-value" th:text="${point.tracked()} ? ${point.value} : '·'">3</span>
+                        <span class="admin-chart-bar" th:if="${point.tracked()}" th:classappend="${'pct-' + series.height(point)}"><span
+                              class="admin-chart-part" th:if="${point.part > 0}" th:classappend="${'pct-' + series.partHeight(point)}"></span></span>
+                    </span>
+                    <span class="admin-chart-label" aria-hidden="true" th:text="${point.label}">17 dic</span>
+                </li>
+            </ol>
+            <p class="admin-chart-legend" aria-hidden="true">
+                <span><i class="admin-swatch"></i><span th:text="${restLabel}">Clientes</span></span>
+                <span><i class="admin-swatch admin-swatch--part"></i><span th:text="${partLabel}">Equipo</span></span>
+                <span th:if="${series.hasUntracked()}"><i class="admin-swatch admin-swatch--none"></i>Sin datos</span>
+            </p>
+        </div>
+
+        <div th:fragment="shares(rows, emptyText)">
+            <p class="admin-empty" th:if="${#lists.isEmpty(rows)}" th:text="${emptyText}">Nada en el periodo.</p>
+            <ul class="admin-shares" th:unless="${#lists.isEmpty(rows)}">
+                <li th:each="row : ${rows}">
+                    <span class="admin-share-label" th:text="${row.label}">Completada</span>
+                    <span class="admin-share-track" aria-hidden="true"><span class="admin-share-fill" th:classappend="${'pct-' + row.percent}"></span></span>
+                    <span class="admin-share-count"><strong th:text="${row.count}">30</strong> · <span th:text="${row.percent + ' %'}">40 %</span></span>
+                </li>
+            </ul>
+        </div>
+
+        <li th:fragment="step(label, count, percent)">
+            <span class="admin-share-label" th:text="${label}">Correo confirmado</span>
+            <span class="admin-share-track" aria-hidden="true"><span class="admin-share-fill" th:classappend="${'pct-' + percent}"></span></span>
+            <span class="admin-share-count"><strong th:text="${count}">10</strong> · <span th:text="${percent + ' %'}">83 %</span></span>
+        </li>
+    </th:block>
+</body>
+</html>

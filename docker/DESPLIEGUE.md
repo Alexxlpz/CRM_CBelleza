@@ -26,6 +26,7 @@ No hace falta abrir puertos en el router ni en el servidor.
 - `APP_DB_PASSWORD`: `openssl rand -hex 24`. Es la contraseña del usuario propio de la app en PostgreSQL (`cuquora_app`),
   dueño solo de las tablas de Cuquora (no es superusuario). Lo crea y lo revisa `db-setup` en cada arranque.
 - `LEGAL_OWNER_NAME`, `LEGAL_OWNER_NIF`, `LEGAL_OWNER_ADDRESS` (LSSI).
+- `CRM_ADMIN_PORTAL_PATH`, `CRM_ADMIN_PORTAL_EMAIL` (tu correo personal) y `CRM_ADMIN_PORTAL_PASSWORD` (12 caracteres o más): el portal del creador, el único sitio donde se publican las altas de centros y se moderan las reseñas denunciadas. Son obligatorias: sin ellas la app no arranca. La ruta no la enlaces ni la pegues en ningún sitio.
 - `SEED_DEMO_DATA=false` y **sin** `SPRING_PROFILES_ACTIVE`, `COOKIE_SECURE` ni `FORWARD_HEADERS_STRATEGY` (los valores de producción ya vienen por defecto).
 
 ## 3. Correo (Brevo)
@@ -52,7 +53,7 @@ Si algo falta en el `.env`, la app no arranca y el log dice qué variable correg
 
 ## 6. Después
 - Copia de seguridad cada noche: `crontab -e` → `0 3 * * * cd /ruta/a/CRM_CBelleza && sh docker/backup-db.sh` (en un Synology, con el Programador de tareas: ver el paso 6 del apartado 7). Si `pg_dump` falla, el script sale con error y no borra ninguna copia. Para guardar también una copia en otro disco: `BACKUP_COPY_DIR=/otra/carpeta sh docker/backup-db.sh`. Para cifrarla: `BACKUP_KEY_FILE=/ruta/a/la/clave` (ver el paso 6 del apartado 7).
-- Da de alta tu primer centro desde `/alta-centro`; el enlace «Publicar» llega a `CRM_ADMIN_EMAIL`.
+- Da de alta tu primer centro desde `/alta-centro`: `CRM_ADMIN_EMAIL` recibe el aviso y lo publicas desde el portal del creador (la ruta de `CRM_ADMIN_PORTAL_PATH`).
 - Google Search Console: añade el dominio y envía `https://cuquora.com/sitemap.xml`.
 - Imprime de nuevo los carteles con QR: el QR lleva la dirección de `SITE_URL`.
 - Para actualizar con git: `git pull` y `docker compose up -d --build` (las migraciones de Flyway se aplican solas al arrancar).

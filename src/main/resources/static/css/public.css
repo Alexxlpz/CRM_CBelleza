@@ -225,7 +225,7 @@
     max-width: 70ch;
 }
 
-/* ---- Revisión de un centro antes de publicarlo (center-approval.html) ---- */
+/* ---- Fichas de datos con título y botones (recordatorio de cita, altas del portal del creador) ---- */
 .approval-title {
     font-size: 24px;
     font-weight: 800;
@@ -286,18 +286,12 @@
     }
 }
 
-/* Rechazar justo a la izquierda de publicar */
+/* Botones en fila (attendance.html) */
 .approval-actions {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-start;
     gap: 12px;
-}
-
-.approval-team {
-    list-style: none;
-    margin: 0;
-    padding: 0;
 }
 
 .center-lead-box--spaced {
@@ -899,7 +893,7 @@
     }
 }
 
-/* Foto del centro en la vista previa del alta y en la revisión */
+/* Foto del centro en la vista previa del alta y en el portal del creador */
 .registration-preview-photo {
     margin-bottom: 14px;
 }

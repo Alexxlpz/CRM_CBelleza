@@ -1,5 +1,6 @@
 package com.alexxlpz.crm_cbelleza;
 
+import com.alexxlpz.crm_cbelleza.adminportal.PortalTestSessions;
 import com.alexxlpz.crm_cbelleza.services.CenterService;
 import com.alexxlpz.crm_cbelleza.entities.Center;
 import com.alexxlpz.crm_cbelleza.entities.LoyaltyMode;
@@ -157,15 +158,18 @@ class CenterRegistrationTests {
         assertThrows(ResourceNotFoundException.class, () -> bookingService.requestBooking(
                 clientId, center.getId(), treatment.getId(), LocalDateTime.now().plusDays(7).withHour(10).withMinute(0)));
 
-        // Administración lo publica desde el enlace del correo
-        String approve = "/register-center/approve/" + registration.approvalToken();
-        mvc.perform(get(approve).with(TestUsers.asAdmin(users))).andExpect(status().isOk()).andExpect(content().string(containsString("B12345674")));
-        mvc.perform(post(approve).with(TestUsers.asAdmin(users)).with(csrf())).andExpect(status().isOk());
+        // Se publica desde el portal del creador
+        var portal = PortalTestSessions.signedIn();
+        mvc.perform(get(PortalTestSessions.PATH).session(portal)).andExpect(status().isOk()).andExpect(content().string(containsString("B12345674")));
+        mvc.perform(post(PortalTestSessions.PATH + "/altas/" + center.getId() + "/publicar").session(portal).with(csrf()))
+                .andExpect(redirectedUrl(PortalTestSessions.PATH + "#altas"));
         assertTrue(centers.findById(center.getId()).orElseThrow().isPublished());
         mvc.perform(get("/api/centers").param("size", "50"))
                 .andExpect(content().string(containsString("Estudio Alba")));
-        // El enlace solo vale una vez
-        mvc.perform(post(approve).with(TestUsers.asAdmin(users)).with(csrf())).andExpect(status().isNotFound());
+        // Ya no está pendiente: ni se vuelve a publicar ni se puede rechazar
+        mvc.perform(post(PortalTestSessions.PATH + "/altas/" + center.getId() + "/rechazar").session(portal).with(csrf()))
+                .andExpect(redirectedUrl(PortalTestSessions.PATH + "#altas"));
+        assertTrue(centers.existsById(center.getId()));
     }
 
     @Test
@@ -214,45 +218,22 @@ class CenterRegistrationTests {
     }
 
     @Test
-    void approvalLinkExpiresAfterThirtyDaysAndANewOneCanBeRequested() throws Exception {
-        Registration registration = registrationService.register(form("hola@estudioalba.es", List.of(), List.of()));
-        Center center = centers.findById(registration.centerId()).orElseThrow();
-        center.setApprovalRequestedAt(LocalDateTime.now().minusDays(CenterRegistrationService.APPROVAL_VALIDITY_DAYS).minusMinutes(1));
-        centers.save(center);
-        String approve = "/register-center/approve/" + registration.approvalToken();
-
-        // Caducado: ni se ve, ni se publica, ni se rechaza; la foto da 404
-        mvc.perform(get(approve).with(TestUsers.asAdmin(users))).andExpect(status().isOk())
-                .andExpect(content().string(containsString("Enlace caducado")))
-                .andExpect(content().string(not(containsString("B12345674"))));
-        mvc.perform(post(approve).with(TestUsers.asAdmin(users)).with(csrf())).andExpect(content().string(containsString("Enlace caducado")));
-        mvc.perform(post(approve + "/reject").with(TestUsers.asAdmin(users)).with(csrf())).andExpect(content().string(containsString("Enlace caducado")));
-        mvc.perform(get(approve + "/photo").with(TestUsers.asAdmin(users))).andExpect(status().isNotFound());
-        assertFalse(centers.findById(center.getId()).orElseThrow().isPublished());
-
-        // Se pide otro (llega al correo de administración) y el viejo deja de servir, también para pedir más
-        mvc.perform(post(approve + "/renew").with(TestUsers.asAdmin(users)).with(csrf()))
-                .andExpect(content().string(containsString("Enlace enviado")));
-        Center renewed = centers.findById(center.getId()).orElseThrow();
-        assertFalse(renewed.isPublished());
-        assertTrue(renewed.getApprovalRequestedAt().isAfter(LocalDateTime.now().minusMinutes(1)));
-        mvc.perform(get(approve).with(TestUsers.asAdmin(users))).andExpect(status().isNotFound());
-        mvc.perform(post(approve + "/renew").with(TestUsers.asAdmin(users)).with(csrf())).andExpect(status().isNotFound());
-    }
-
-    @Test
-    void aValidApprovalLinkCannotBeSwappedForANewOne() throws Exception {
-        Registration registration = registrationService.register(form("hola@estudioalba.es", List.of(), List.of()));
-        String approve = "/register-center/approve/" + registration.approvalToken();
-        mvc.perform(post(approve + "/renew").with(TestUsers.asAdmin(users)).with(csrf()));
-        // Sigue valiendo el mismo enlace
-        mvc.perform(get(approve).with(TestUsers.asAdmin(users))).andExpect(status().isOk()).andExpect(content().string(containsString("B12345674")));
-    }
-
-    @Test
     void unknownLinksAnswerNotFound() throws Exception {
         mvc.perform(get("/invitation/no-existe")).andExpect(status().isNotFound());
-        mvc.perform(get("/register-center/approve/no-existe").with(TestUsers.asAdmin(users))).andExpect(status().isNotFound());
+    }
+
+    /** Los enlaces «Revisar y publicar» de los correos de antes del 17 dic 2026 ya no llevan a ninguna parte. */
+    @Test
+    void oldApprovalLinksFromEmailsNoLongerExist() throws Exception {
+        Registration registration = registrationService.register(form("hola@estudioalba.es", List.of(), List.of()));
+        String old = "/register-center/approve/cualquier-token";
+        var cuquoraAdmin = TestUsers.as(users, "carlos@cbelleza.com");
+        mvc.perform(get(old).with(cuquoraAdmin)).andExpect(status().isNotFound());
+        mvc.perform(post(old).with(cuquoraAdmin).with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(post(old + "/reject").with(cuquoraAdmin).with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(get(old + "/photo").with(cuquoraAdmin)).andExpect(status().isNotFound());
+        assertFalse(centers.findById(registration.centerId()).orElseThrow().isPublished());
+        assertTrue(centers.existsById(registration.centerId()));
     }
 
     @Test
