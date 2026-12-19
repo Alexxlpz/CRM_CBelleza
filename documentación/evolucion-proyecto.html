@@ -99,7 +99,7 @@
                     </div>
                     <div class="hero-meta-item">
                         <span>Commits Registrados:</span>
-                        <strong>117 commits (hasta el 12 dic 2026; 0.10.0-beta + cambios sin publicar)</strong>
+                        <strong>123 commits (hasta el 18 dic 2026; 0.10.0-beta + cambios sin publicar)</strong>
                     </div>
                     <div class="hero-meta-item">
                         <span>Metodología:</span>
@@ -122,10 +122,10 @@
                 </div>
 
                 <div class="stats">
-                    <div><b>117</b><span>commits</span></div>
+                    <div><b>123</b><span>commits</span></div>
                     <div><b>10</b><span>fases</span></div>
-                    <div><b>40</b><span>migraciones de base de datos</span></div>
-                    <div><b>604</b><span>tests (12 dic)</span></div>
+                    <div><b>46</b><span>migraciones de base de datos</span></div>
+                    <div><b>714</b><span>tests (17 dic)</span></div>
                     <div><b>0.10.0</b><span>beta, en cuquora.com</span></div>
                 </div>
 
@@ -1594,6 +1594,78 @@
                                 <li>Tarjeta en el panel con lo que le falta a un centro nuevo: carta, foto, equipo, compartir el enlace y una reserva de prueba (QR en el ordenador). Cada paso se va al hacerlo (<code>V40</code>).</li>
                                 <li>«Dónde poner tu enlace» con los pasos para Google, Instagram y WhatsApp Business en Ajustes → Reservas.</li>
                                 <li>Los apartados de Ajustes a los que se llega por un enlace ya no quedan bajo la barra de arriba. 604 tests.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- 14 dic: plazo para anular -->
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-content">
+                            <div class="timeline-header">
+                                <span class="commit-hash">6687124</span>
+                                <span class="commit-date">📅 14 de Diciembre, 2026</span>
+                                <span class="commit-author">👤 alejandro</span>
+                            </div>
+                            <h4>Plazo para anular desde la web</h4>
+                            <ul class="text-secondary" style="margin-left: 1.5rem; font-size: 0.88rem;">
+                                <li>El dueño elige en Ajustes → Reservas cuántas horas antes pueden las clientas anular ellas mismas una cita confirmada: hasta que empiece, 2, 12, 24 o 48 h (<code>V41</code>). Por defecto no cambia nada para los centros que ya existían.</li>
+                                <li>Pasado el plazo, «Mis citas» y la página «No puedo ir» enseñan el teléfono del centro en vez de anular; las solicitudes pendientes siempre se pueden retirar y el centro siempre puede anular desde la agenda.</li>
+                                <li>Arreglados dos tests que fallaban según el orden de ejecución. 621 tests.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- 15 dic: correo con código y origen de reservas -->
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-content">
+                            <div class="timeline-header">
+                                <span class="commit-hash">e0a1f33</span>
+                                <span class="commit-date">📅 15 de Diciembre, 2026</span>
+                                <span class="commit-author">👤 alejandro</span>
+                            </div>
+                            <h4>Confirmar el correo con un código y de dónde vienen las reservas</h4>
+                            <ul class="text-secondary" style="margin-left: 1.5rem; font-size: 0.88rem;">
+                                <li>Tras registrarse, la clienta recibe un código de 6 cifras (10 minutos, 5 intentos, reenvío limitado) y no puede pedir cita hasta confirmarlo; el correo lleva además un botón (<code>V42</code>).</li>
+                                <li>Cada cita pedida por internet guarda su origen (Instagram, Google, WhatsApp, Facebook, TikTok, cartel QR, buscador, «Volver a reservar» o enlace directo) con <code>?desde=</code> o el <em>Referer</em>; «Análisis» gana una tarjeta y un bloque en el CSV (<code>V43</code>).</li>
+                                <li>661 tests.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- 16 dic: horario especial -->
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-content">
+                            <div class="timeline-header">
+                                <span class="commit-hash">64b9458</span>
+                                <span class="commit-date">📅 16 de Diciembre, 2026</span>
+                                <span class="commit-author">👤 alejandro</span>
+                            </div>
+                            <h4>Horario especial por día</h4>
+                            <ul class="text-secondary" style="margin-left: 1.5rem; font-size: 0.88rem;">
+                                <li>El dueño añade en Ajustes → Centro días con otro horario (Nochebuena, Navidad, abrir un domingo): uno suelto o un rango de hasta 62 días, con nombre opcional, cerrado o con uno o dos tramos (<code>V44</code>).</li>
+                                <li>Manda sobre el horario semanal en la reserva, las solicitudes, la agenda, «Abierto ahora», «Primer hueco» y la ocupación del análisis; la ficha pública los enseña y los marca para buscadores.</li>
+                                <li>Si un día ya tenía horario especial, una ventana enseña el antes y el después y pide «Aceptar»; el mismo aviso de citas fuera de horario que el horario semanal. 678 tests.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- 17-18 dic: portal del creador -->
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-content">
+                            <div class="timeline-header">
+                                <span class="commit-hash">361a173 · 2c95041</span>
+                                <span class="commit-date">📅 17 y 18 de Diciembre, 2026</span>
+                                <span class="commit-author">👤 alejandro</span>
+                            </div>
+                            <h4>Portal oculto del creador</h4>
+                            <ul class="text-secondary" style="margin-left: 1.5rem; font-size: 0.88rem;">
+                                <li>Ruta secreta (<code>CRM_ADMIN_PORTAL_PATH</code>), sin enlaces en páginas, menús, correos, <code>robots.txt</code> ni logs, con su propio acceso (cuenta del <code>.env</code> y un código de 6 cifras al correo) y bloqueos por intentos fallidos con aviso por correo.</li>
+                                <li>Estadísticas de toda Cuquora a 7 días, 30 días o 12 meses frente al periodo anterior (clientas nuevas, activas, centros, citas, embudo, repetidoras, orígenes) con exportación a CSV, y registro de acciones (<code>V45</code> y <code>V46</code>).</li>
+                                <li>Las altas de centros y las reseñas denunciadas se deciden solo ahí: se quitan las páginas de enlace por correo, <code>AdminAccess</code> y el controlador de reseñas de administración. Obligatorio en producción. 714 tests.</li>
                             </ul>
                         </div>
                     </div>
