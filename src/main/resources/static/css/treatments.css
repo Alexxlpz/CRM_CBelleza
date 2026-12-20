@@ -95,7 +95,7 @@
 }
 
 .treatment-item-type {
-    font-size: 11.5px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--text-muted);
     background: var(--surface-muted);
@@ -108,7 +108,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 11.5px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--primary-text);
     background: rgba(var(--primary-rgb), 0.15);
@@ -129,7 +129,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 11.5px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--text-muted);
 }
@@ -354,7 +354,7 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    font-size: 11.5px;
+    font-size: var(--fs-xs);
     font-weight: 700;
     color: var(--text-muted);
 }

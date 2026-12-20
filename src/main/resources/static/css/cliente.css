@@ -187,7 +187,7 @@
     color: var(--primary-text);
     padding: 2px 8px;
     border-radius: 12px;
-    font-size: 11px;
+    font-size: var(--fs-xs);
     font-weight: 700;
 }
 
@@ -454,7 +454,7 @@
 }
 
 .treatment-card-desc {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--text-muted);
     line-height: 1.4;
     flex: 1;
@@ -481,7 +481,7 @@
 }
 
 .treatment-card-duration {
-    font-size: 11px;
+    font-size: var(--fs-xs);
     color: var(--text-muted);
     background: rgba(0,0,0,0.04);
     padding: 2px 6px;
@@ -503,7 +503,7 @@
     border-radius: var(--radius-pill);
     background: rgba(var(--secondary-rgb), 0.3);
     color: var(--danger-text);
-    font-size: 11px;
+    font-size: var(--fs-xs);
     line-height: 18px;
     text-align: center;
 }
@@ -543,17 +543,18 @@
     position: absolute;
     top: -6px;
     right: -6px;
-    min-width: 16px;
-    height: 16px;
-    padding: 0 4px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
     display: none;
     align-items: center;
     justify-content: center;
     border: 2px solid var(--surface);
-    border-radius: 50%;
+    border-radius: 999px;
     background: var(--brand-solid);
     color: var(--on-primary);
-    font-size: 10px;
+    /* Solo cifras: excepción al mínimo de 12 px (StyleRulesTests) */
+    font-size: 11px;
     font-weight: 700;
     line-height: 1;
     z-index: 1;

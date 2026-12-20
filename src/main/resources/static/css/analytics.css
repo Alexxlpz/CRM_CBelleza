@@ -790,7 +790,7 @@ a.changes-list-name:hover {
     }
 
     .bar-chart-label {
-        font-size: 10.5px;
+        font-size: var(--fs-xs);
     }
 
     /* Doce meses no caben con nombre: solo la inicial (el nombre completo sigue en el detalle y en la tabla) */
@@ -980,7 +980,7 @@ a.changes-list-name:hover {
     .team-table td::before {
         content: attr(data-label);
         display: block;
-        font-size: 11.5px;
+        font-size: var(--fs-xs);
         font-weight: 600;
         color: var(--text-muted);
     }

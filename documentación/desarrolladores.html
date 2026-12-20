@@ -1846,6 +1846,10 @@
                         <div><p>Es lo esperado: H2 en memoria se borra en cada reinicio, también los de devtools al compilar. Para que duren, usa el entorno 2 (contenedores).</p></div>
                     </details>
                     <details>
+                        <summary>Falla <code>StyleRulesTests</code> por un <code>font-size</code></summary>
+                        <div><p>Ningún texto de la interfaz baja de 12 px: usa <code>var(--fs-xs)</code> de <code>tokens.css</code>. Solo el número de la campana (<code>.bell-badge</code>) puede ir a 11 px; <code>poster.css</code>, <code>admin-portal.css</code> y <code>@media print</code> no se miran. Lo que se pulsa con el dedo mide al menos 44 px: el bloque «Zonas de toque de 44 px» al final de <code>common.css</code> (solo <code>pointer: coarse</code>) es el sitio para añadir un enlace o botón nuevo.</p></div>
+                    </details>
+                    <details>
                         <summary>Un estilo o un script no hace nada</summary>
                         <div><p>Casi siempre es la CSP: un <code>style=</code> o un <code>&lt;script&gt;</code> en la plantilla se bloquea en silencio. Mira la consola del navegador y muévelo a su fichero.</p></div>
                     </details>

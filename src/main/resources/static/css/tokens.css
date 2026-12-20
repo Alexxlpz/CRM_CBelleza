@@ -47,6 +47,9 @@
     --text-main: #2b2825;
     --text-muted: #6b6159;           /* 5,6:1 sobre blanco y 5,1:1 sobre crema */
     --text-soft: #8f857c;            /* solo para texto no esencial / deshabilitado */
+    /* Tamaño mínimo de cualquier texto de la interfaz (etiquetas, chips, ejes). Nada por debajo:
+       lo comprueba StyleRulesTests. Única excepción, el número de la campana (11 px). */
+    --fs-xs: 12px;
 
     /* ---- Estados ---- */
     --success: #8fa89b;
