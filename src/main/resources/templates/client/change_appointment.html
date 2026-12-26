@@ -34,7 +34,7 @@
             </div>
 
             <form th:action="@{/client/appointments/{id}/cambiar(id=${appointment.id})}" method="post" id="bookingForm" novalidate
-                  th:attr="data-changing=${appointment.id}">
+                  th:attr="data-changing=${appointment.id},data-center-now=${centerNow},data-min-notice=${center.minNoticeHours}">
                 <input type="hidden" name="centerId" th:value="${center.id}">
                 <input type="radio" name="treatmentId" th:value="${treatment.id}" checked hidden
                        th:attr="data-duration=${appointment.durationMinutes},data-workers=${treatment.doneByIds(workers)},data-name=${treatment.name}">
@@ -55,6 +55,10 @@
                     </p>
                     <p class="booking-mode" th:unless="${appointment.status.name() == 'CONFIRMED'}">
                         <i class="lucide-hourglass" aria-hidden="true"></i> Tu solicitud sigue pendiente: el centro la revisará con la nueva hora.
+                    </p>
+                    <p class="booking-mode" th:if="${center.minNoticeHours > 0}">
+                        <i class="lucide-clock" aria-hidden="true"></i>
+                        <span th:text="${'Este centro acepta reservas con al menos ' + center.minNoticeHours + ' h de antelación.'}">Este centro acepta reservas con al menos 2 h de antelación.</span>
                     </p>
                     <button type="submit" class="btn btn-primary btn-lg btn-block">
                         <i class="lucide-check-circle" aria-hidden="true"></i> Guardar el cambio

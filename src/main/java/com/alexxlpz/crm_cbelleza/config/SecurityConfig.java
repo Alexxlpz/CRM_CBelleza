@@ -10,6 +10,8 @@ import com.alexxlpz.crm_cbelleza.adminportal.AdminPortalSettings;
 import com.alexxlpz.crm_cbelleza.security.LoginAttemptService;
 import com.alexxlpz.crm_cbelleza.security.LoginFailureHandler;
 import com.alexxlpz.crm_cbelleza.security.LoginThrottleFilter;
+import com.alexxlpz.crm_cbelleza.security.PublicApiLimitFilter;
+import com.alexxlpz.crm_cbelleza.security.PublicApiLimiter;
 import com.alexxlpz.crm_cbelleza.security.RememberMe;
 import com.alexxlpz.crm_cbelleza.security.RoleAwareAccessDeniedHandler;
 import com.alexxlpz.crm_cbelleza.security.RoleBasedAuthenticationSuccessHandler;
@@ -17,6 +19,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.server.RequestPath;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authorization.AuthorizationDecision;
@@ -34,6 +37,7 @@ import org.springframework.security.web.authentication.rememberme.PersistentToke
 import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.util.ServletRequestPathUtils;
@@ -125,6 +129,7 @@ public class SecurityConfig {
                                                    GoogleLoginFailureHandler googleFailureHandler,
                                                    PersistentTokenBasedRememberMeServices rememberMeServices,
                                                    AdminPortalSettings adminPortal,
+                                                   PublicApiLimiter apiLimiter,
                                                    @Value("${spring.h2.console.enabled:false}") boolean h2ConsoleEnabled,
                                                    ApplicationContext context)
             throws Exception {
@@ -158,7 +163,14 @@ public class SecurityConfig {
                 .successHandler(successHandler)
                 .failureHandler(failureHandler)
                 .permitAll());
-        http.addFilterBefore(new LoginThrottleFilter(loginAttempts), UsernamePasswordAuthenticationFilter.class);
+        // El freno reconoce el login igual que formLogin (mismo constructor de comparadores): así /%6Cogin, que Spring
+        // Security también procesa como el login, pasa por él (las rutas con «;», «//» o «/./» las rechaza el cortafuegos)
+        var loginRequest = http.getSharedObject(PathPatternRequestMatcher.Builder.class).matcher(HttpMethod.POST, "/login");
+        http.addFilterBefore(new LoginThrottleFilter(loginAttempts, loginRequest), UsernamePasswordAuthenticationFilter.class);
+        // Freno por IP a la API pública del buscador y del selector de hora (PublicApiLimiter): 429 en JSON
+        var matchers = http.getSharedObject(PathPatternRequestMatcher.Builder.class);
+        http.addFilterBefore(new PublicApiLimitFilter(apiLimiter, matchers.matcher("/api/centers/*/availability"),
+                matchers.matcher("/api/centers/**")), UsernamePasswordAuthenticationFilter.class);
 
         // Sin credenciales de Google no se registra nada: /oauth2/** y /login/oauth2/** responden 404
         if (google.isEnabled()) {

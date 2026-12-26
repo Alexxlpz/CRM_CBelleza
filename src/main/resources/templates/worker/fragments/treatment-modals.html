@@ -103,7 +103,7 @@
                 </div>
                 <span class="form-hint">El precio y la duración nuevos valen para las citas que se pidan desde ahora. Las que ya están pedidas no cambian.</span>
                 <div class="ui-modal-actions">
-                    <button type="button" class="btn btn-secondary" data-modal-close tabindex="-1">Cancelar</button>
+                    <button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button>
                     <button type="submit" class="btn btn-primary"><i class="lucide-save" aria-hidden="true"></i> Guardar</button>
                 </div>
             </form>
@@ -111,12 +111,12 @@
                 <form id="treatmentHideForm" th:action="@{/worker/treatments/0/hide}" method="post"
                       data-confirm="Deja de salir en la carta, en la ficha del centro y al dar cita. Las citas que ya tiene siguen igual y lo puedes volver a mostrar desde «Ocultos»."
                       data-confirm-title="¿Ocultar el tratamiento?" data-confirm-button="Ocultar">
-                    <button type="submit" class="btn btn-secondary btn-sm" tabindex="-1"><i class="lucide-eye-off" aria-hidden="true"></i> Ocultar de la carta</button>
+                    <button type="submit" class="btn btn-secondary btn-sm"><i class="lucide-eye-off" aria-hidden="true"></i> Ocultar de la carta</button>
                 </form>
                 <form id="treatmentDeleteForm" th:action="@{/worker/treatments/0/delete}" method="post"
                       data-confirm="Se borra para siempre, con su oferta. No tiene citas, así que no se pierde nada del historial."
                       data-confirm-title="¿Borrar el tratamiento?" data-confirm-button="Borrar">
-                    <button type="submit" class="btn btn-danger-soft btn-sm" tabindex="-1"><i class="lucide-trash-2" aria-hidden="true"></i> Borrar</button>
+                    <button type="submit" class="btn btn-danger-soft btn-sm"><i class="lucide-trash-2" aria-hidden="true"></i> Borrar</button>
                 </form>
                 <p class="form-hint treatment-edit-note" id="treatmentDeleteNote" hidden></p>
             </div>
@@ -135,7 +135,7 @@
                 </label>
                 <span class="form-hint">Sin marcar a nadie, lo hace todo el equipo. Al reservar, el cliente solo elige entre quienes lo hacen y solo ve las horas en que alguno está libre.</span>
                 <div class="ui-modal-actions">
-                    <button type="button" class="btn btn-secondary" data-modal-close tabindex="-1">Cancelar</button>
+                    <button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button>
                     <button type="submit" class="btn btn-primary"><i class="lucide-save" aria-hidden="true"></i> Guardar</button>
                 </div>
             </form>
@@ -158,7 +158,7 @@
                        aria-describedby="offerEndsHint">
                 <span class="form-hint" id="offerEndsHint">Vale para las citas que se pidan hasta ese día, aunque sean para más adelante. Déjalo vacío para quitarla a mano.</span>
                 <div class="ui-modal-actions">
-                    <button type="button" class="btn btn-secondary" data-modal-close tabindex="-1">Cancelar</button>
+                    <button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button>
                     <button type="submit" class="btn btn-primary"><i class="lucide-save" aria-hidden="true"></i> Guardar oferta</button>
                 </div>
             </form>

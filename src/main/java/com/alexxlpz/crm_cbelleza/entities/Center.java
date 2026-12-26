@@ -86,6 +86,30 @@ public class Center {
     @Builder.Default
     private int clientCancelHours = 0;
 
+    /**
+     * Horas que tiene el centro para contestar una solicitud desde que se pide (nunca más tarde de 2 h antes de la cita,
+     * ver {@code BookingService.responseDeadline}); después se rechaza sola y se avisa a la clienta.
+     */
+    @Column(name = "request_response_hours", nullable = false)
+    @Builder.Default
+    private int requestResponseHours = 12;
+
+    /**
+     * Si el plazo para contestar sale de lo que tarda de verdad el equipo (ResponseTimeService, por defecto) o de
+     * {@link #requestResponseHours}, elegido a mano.
+     */
+    @Column(name = "request_response_auto", nullable = false)
+    @Builder.Default
+    private boolean requestResponseAuto = true;
+
+    /**
+     * Antelación mínima, en horas, para pedir o cambiar una cita desde la web; 0 = sin mínimo. El equipo no la tiene en
+     * la agenda. Los centros dados de alta desde V48 nacen con 2 (CenterRegistrationService).
+     */
+    @Column(name = "min_notice_hours", nullable = false)
+    @Builder.Default
+    private int minNoticeHours = 0;
+
     /** Normas del centro para las clientas (avisar si no puede venir, llegar antes...); nulo = sin normas. */
     @Column(name = "booking_rules", length = 1000)
     private String bookingRules;

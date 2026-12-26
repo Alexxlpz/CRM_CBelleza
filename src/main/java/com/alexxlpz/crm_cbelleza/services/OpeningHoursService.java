@@ -60,14 +60,16 @@ public class OpeningHoursService {
     private final CenterSpecialHoursRepository specialHours;
     private final CenterRepository centers;
     private final BookingProperties properties;
+    private final AgendaCache agendaCache;
     private final Clock clock;
 
     public OpeningHoursService(CenterOpeningPeriodRepository periods, CenterSpecialHoursRepository specialHours,
-                               CenterRepository centers, BookingProperties properties, Clock clock) {
+                               CenterRepository centers, BookingProperties properties, AgendaCache agendaCache, Clock clock) {
         this.periods = periods;
         this.specialHours = specialHours;
         this.centers = centers;
         this.properties = properties;
+        this.agendaCache = agendaCache;
         this.clock = clock;
     }
 
@@ -158,6 +160,8 @@ public class OpeningHoursService {
 
     /** Guarda los días especiales (sustituyen a lo que hubiera esas fechas). */
     public void saveSpecialDays(Long centerId, List<SpecialDay> days) {
+        // Los borrados de deleteDay no pasan por Hibernate: los huecos guardados se tiran a mano
+        agendaCache.centerChanged(centerId);
         Center center = centers.getReferenceById(centerId);
         for (SpecialDay day : days) {
             specialHours.deleteDay(centerId, day.date());
@@ -175,6 +179,7 @@ public class OpeningHoursService {
 
     /** Quita el horario especial de una fecha. */
     public void removeSpecialDay(Long centerId, LocalDate date) {
+        agendaCache.centerChanged(centerId);
         specialHours.deleteDay(centerId, date);
     }
 
@@ -259,6 +264,7 @@ public class OpeningHoursService {
     }
 
     public void save(Long centerId, OpeningHours hours) {
+        agendaCache.centerChanged(centerId);
         Center center = centers.getReferenceById(centerId);
         periods.deleteByCenterId(centerId);
         periods.flush();

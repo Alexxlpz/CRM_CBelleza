@@ -71,6 +71,10 @@
                                 <span th:text="${req.treatmentName}">Exfoliación</span>
                                 <span class="today-worker"><span class="today-sep" aria-hidden="true">·</span><span th:text="${req.workerName != null} ? ${req.workerName} : (${req.isDoneBy(currentWorkerId)} ? 'Sin asignar: al aceptarla, contigo si estás libre' : 'Sin asignar: al aceptarla, con quien haga este servicio')">Sin asignar</span></span>
                             </p>
+                            <!--/* Plazo del centro para contestar (Ajustes > Reservas) y hasta cuándo se puede aceptar (RequestDeadlineText) */-->
+                            <p class="request-due" th:if="${req.dueText != null}">
+                                <i class="lucide-timer" aria-hidden="true"></i> <span th:text="${req.dueText}">Contestadla antes de hoy a las 14:30. Si no, avisamos a la clienta y se rechaza sola mañana a las 08:00.</span>
+                            </p>
                             <p class="today-contact" th:if="${req.clientPhone != null}">
                                 <th:block th:replace="~{fragments/tel :: buttons(${req.clientPhone}, ${req.whatsAppUrl}, ${req.clientName})}"></th:block>
                             </p>
@@ -224,11 +228,11 @@
 
             <section class="month-summary" aria-labelledby="monthSummaryTitle" th:if="${isCenterOwner}">
                 <div class="month-summary-title">
-                    <h2 id="monthSummaryTitle" th:text="${monthReport.headline}">Octubre hasta hoy</h2>
-                    <p th:text="${monthReport.comparisonLabel != null} ? ${monthReport.comparisonLabel} : ${monthReport.noComparisonText}">Comparado con el 1-18 sept</p>
+                    <h2 id="monthSummaryTitle" th:text="${monthSummary.headline}">Octubre hasta hoy</h2>
+                    <p th:text="${monthSummary.comparisonLabel != null} ? ${monthSummary.comparisonLabel} : ${monthSummary.noComparisonText}">Comparado con el 1-18 sept</p>
                 </div>
                 <ul class="month-summary-figures">
-                    <li th:each="kpi : ${monthKpis}">
+                    <li th:each="kpi : ${monthSummary.kpis}">
                         <span class="kpi-label" th:text="${kpi.label}">Ingresos</span>
                         <span class="kpi-value" th:text="${kpi.displayValue()}">1.240 €</span>
                         <span class="kpi-change" th:if="${kpi.changeLabel() != null}"

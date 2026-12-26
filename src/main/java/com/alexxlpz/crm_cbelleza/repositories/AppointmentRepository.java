@@ -1,5 +1,6 @@
 package com.alexxlpz.crm_cbelleza.repositories;
 
+import com.alexxlpz.crm_cbelleza.dto.AppointmentRow;
 import com.alexxlpz.crm_cbelleza.entities.Appointment;
 import com.alexxlpz.crm_cbelleza.entities.AppointmentStatus;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -36,6 +37,63 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     List<Appointment> findByCenterIdAndDateTimeGreaterThanEqualAndDateTimeLessThanOrderByDateTimeDesc(
             Long centerId, LocalDateTime from, LocalDateTime to);
 
+    /** Fecha de la cita más antigua del centro (de cualquier estado), o null si no tiene ninguna. */
+    @Query("select min(a.dateTime) from Appointment a where a.center.id = :centerId")
+    LocalDateTime findFirstDateTime(@Param("centerId") Long centerId);
+
+    /**
+     * Citas con cliente en estado guardado {@code statuses} entre dos horas (ambas incluidas), en unas pocas columnas: el
+     * resumen del mes del panel del dueño cuenta visitas sin cargar las citas.
+     */
+    @Query("select new com.alexxlpz.crm_cbelleza.dto.AppointmentRow(a.client.id, a.dateTime, a.price, a.status,"
+            + " a.durationMinutes, t.duration) from Appointment a join a.treatment t where a.center.id = :centerId"
+            + " and a.client is not null and a.status in :statuses and a.dateTime >= :from and a.dateTime <= :to")
+    List<AppointmentRow> findVisitRows(@Param("centerId") Long centerId,
+                                       @Param("statuses") Collection<AppointmentStatus> statuses,
+                                       @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    /**
+     * Lo mismo antes de {@code before}. Con {@code CONFIRMED} son las confirmadas que ya empezaron y el programador aún no
+     * ha marcado como completadas (normalmente ninguna o muy pocas: lo hace cada minuto).
+     */
+    @Query("select new com.alexxlpz.crm_cbelleza.dto.AppointmentRow(a.client.id, a.dateTime, a.price, a.status,"
+            + " a.durationMinutes, t.duration) from Appointment a join a.treatment t where a.center.id = :centerId"
+            + " and a.client is not null and a.status in :statuses and a.dateTime < :before")
+    List<AppointmentRow> findVisitRowsBefore(@Param("centerId") Long centerId,
+                                             @Param("statuses") Collection<AppointmentStatus> statuses,
+                                             @Param("before") LocalDateTime before);
+
+    /**
+     * Historial de cada cliente en el centro, agrupado en la base de datos (para no cargar todas las citas): [id, nombre,
+     * fecha de borrado de la cuenta, número de citas, primera, última, suma de lo cobrado], de las citas con estado
+     * guardado {@code status}.
+     */
+    @Query("select c.id, c.name, c.deletedAt, count(a), min(a.dateTime), max(a.dateTime), sum(a.price)"
+            + " from Appointment a join a.client c where a.center.id = :centerId and a.status = :status"
+            + " group by c.id, c.name, c.deletedAt")
+    List<Object[]> summarizeByClient(@Param("centerId") Long centerId, @Param("status") AppointmentStatus status);
+
+    /** Clientes con alguna cita del centro después de {@code after} en estado guardado {@code statuses}. */
+    @Query("select distinct a.client.id from Appointment a where a.center.id = :centerId and a.client is not null"
+            + " and a.dateTime > :after and a.status in :statuses")
+    List<Long> findClientIdsWithAppointmentsAfter(@Param("centerId") Long centerId, @Param("after") LocalDateTime after,
+                                                  @Param("statuses") Collection<AppointmentStatus> statuses);
+
+    /**
+     * Citas pedidas desde la web (con origen) entre dos momentos, por el día en que se pidieron (o su fecha, en las muy
+     * antiguas que no lo apuntaron): [origen, cuándo se pidió].
+     */
+    @Query("select a.bookingSource, coalesce(a.createdAt, a.dateTime) from Appointment a where a.center.id = :centerId"
+            + " and a.bookingSource is not null and coalesce(a.createdAt, a.dateTime) >= :from"
+            + " and coalesce(a.createdAt, a.dateTime) < :to")
+    List<Object[]> findSourcesRequestedBetween(@Param("centerId") Long centerId, @Param("from") LocalDateTime from,
+                                               @Param("to") LocalDateTime to);
+
+    /** Cuándo se pidió la primera cita del centro con origen apuntado, o null si no hay ninguna. */
+    @Query("select min(coalesce(a.createdAt, a.dateTime)) from Appointment a where a.center.id = :centerId"
+            + " and a.bookingSource is not null")
+    LocalDateTime findFirstSourcedRequest(@Param("centerId") Long centerId);
+
     /** Primera visita en el centro de cada cliente dado: [id del cliente, fecha]. Marca «Cliente nuevo» en la agenda. */
     @Query("select a.client.id, min(a.dateTime) from Appointment a where a.center.id = :centerId"
             + " and a.client.id in :clientIds and a.status in :statuses group by a.client.id")
@@ -54,21 +112,51 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     List<Object[]> countByClientAndStatus(@Param("centerId") Long centerId, @Param("clientIds") Collection<Long> clientIds,
                                           @Param("status") AppointmentStatus status);
 
-    /**
-     * Lo que necesita la campana del equipo: las citas de hoy en adelante y las que han cambiado desde {@code changedSince}
-     * (sin cargar todo el historial del centro en cada página).
+    /*
+     * Campana del equipo (NotificationService), en cada página de /worker: solo lo que puede salir en ella y en unas
+     * pocas columnas, sin cargar citas enteras.
      */
-    @EntityGraph(attributePaths = {"treatment", "client"})
-    @Query("select a from Appointment a where a.center.id = :centerId and (a.dateTime >= :from or a.lastChangeAt >= :changedSince)")
-    List<Appointment> findForNotifications(@Param("centerId") Long centerId, @Param("from") LocalDateTime from,
-                                           @Param("changedSince") LocalDateTime changedSince);
 
-    /** Ids de los clientes con alguna visita (estado guardado {@code statuses}) antes de {@code before}, la más reciente primero. */
+    /**
+     * Citas del centro que han cambiado desde {@code since}, la más tardía primero: [qué cambió, fecha de la cita, nombre
+     * del cliente (null si no tiene cuenta), tratamiento]. Las busca el índice (center_id, last_change_at).
+     */
+    @Query("select a.lastChange, a.dateTime, c.name, t.name from Appointment a left join a.client c left join a.treatment t"
+            + " where a.center.id = :centerId and a.lastChangeAt >= :since and a.lastChange is not null"
+            + " order by a.dateTime desc, a.id desc")
+    List<Object[]> findRecentChanges(@Param("centerId") Long centerId, @Param("since") LocalDateTime since);
+
+    /**
+     * Citas del centro en estado guardado {@code status} posteriores a {@code after}: una fila con [cuántas, la fecha de
+     * la primera, el plazo para contestar que vence antes (null si ninguna lo tiene)].
+     */
+    @Query("select count(a), min(a.dateTime), min(a.responseDueAt) from Appointment a where a.center.id = :centerId"
+            + " and a.status = :status and a.dateTime > :after")
+    List<Object[]> summarizeAfter(@Param("centerId") Long centerId, @Param("status") AppointmentStatus status,
+                                  @Param("after") LocalDateTime after);
+
+    /** Citas del centro (con o sin cliente) en estado guardado {@code status} en [desde, hasta), en unas pocas columnas. */
+    @Query("select new com.alexxlpz.crm_cbelleza.dto.AppointmentRow(a.client.id, a.dateTime, a.price, a.status,"
+            + " a.durationMinutes, t.duration) from Appointment a join a.treatment t where a.center.id = :centerId"
+            + " and a.status = :status and a.dateTime >= :from and a.dateTime < :to")
+    List<AppointmentRow> findRowsBetween(@Param("centerId") Long centerId, @Param("status") AppointmentStatus status,
+                                         @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    /**
+     * Clientes con alguna visita (estado guardado {@code statuses}) antes de {@code before} cuya ficha del centro no
+     * tiene seguro algo escrito: sin ficha, vacía o que solo se sabe leyéndola. {@code surelyFilled} es la expresión de
+     * {@link com.alexxlpz.crm_cbelleza.services.ClientCardJson#SURELY_FILLED}: la base de datos la mira sin enviar el
+     * contenido de las fichas.
+     */
     @Query("select a.client.id from Appointment a where a.center.id = :centerId and a.client is not null"
-            + " and a.status in :statuses and a.dateTime < :before group by a.client.id order by max(a.dateTime) desc")
-    List<Long> findVisitClientIdsBefore(@Param("centerId") Long centerId,
-                                        @Param("statuses") Collection<AppointmentStatus> statuses,
-                                        @Param("before") LocalDateTime before);
+            + " and a.status in :statuses and a.dateTime < :before and not exists (select 1 from ClientCard cc"
+            + " where cc.center.id = :centerId and cc.client.id = a.client.id"
+            + " and function('regexp_like', cc.dataJson, :surelyFilled) = true)"
+            + " group by a.client.id")
+    List<Long> findVisitClientIdsWithoutFilledCard(@Param("centerId") Long centerId,
+                                                   @Param("statuses") Collection<AppointmentStatus> statuses,
+                                                   @Param("before") LocalDateTime before,
+                                                   @Param("surelyFilled") String surelyFilled);
 
     @EntityGraph(attributePaths = {"treatment", "center", "worker"})
     List<Appointment> findByClientIdOrderByDateTimeDesc(Long clientId);
@@ -98,6 +186,14 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     List<Appointment> findByCenterIdAndStatusInAndDateTimeAfterOrderByDateTimeAsc(
             Long centerId, Collection<AppointmentStatus> statuses, LocalDateTime dateTime);
 
+    /**
+     * Citas del centro en un estado desde {@code dateTime}, de la más cercana a la más lejana («Por aprobar» del panel),
+     * con el cliente, el profesional, el tratamiento y el centro en la misma consulta (antes, una por cliente).
+     */
+    @EntityGraph(attributePaths = {"treatment", "client", "worker", "center"})
+    List<Appointment> findByCenterIdAndStatusAndDateTimeAfterOrderByDateTimeAscIdAsc(
+            Long centerId, AppointmentStatus status, LocalDateTime dateTime);
+
     @EntityGraph(attributePaths = {"treatment", "client", "worker", "center"})
     Optional<Appointment> findByIdAndCenterId(Long id, Long centerId);
 
@@ -119,6 +215,42 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     @EntityGraph(attributePaths = {"treatment", "client", "worker", "center"})
     List<Appointment> findByStatusAndProposalExpiresAtBefore(AppointmentStatus status, LocalDateTime moment);
+
+    /** Solicitudes cuyo plazo para contestar vence antes de {@code moment} (cada una en la hora de su centro). */
+    @EntityGraph(attributePaths = {"center"})
+    List<Appointment> findByStatusAndResponseDueAtBefore(AppointmentStatus status, LocalDateTime moment);
+
+    /** Solicitudes que vencen en un rango y de las que aún no se ha avisado al centro (correo de «vencen pronto»). */
+    @EntityGraph(attributePaths = {"treatment", "client", "center"})
+    List<Appointment> findByStatusAndResponseReminderSentAtIsNullAndResponseDueAtBetween(AppointmentStatus status,
+                                                                                         LocalDateTime from, LocalDateTime to);
+
+    /**
+     * Apunta que se ha avisado al centro de que la solicitud vence pronto, en su propia transacción y solo si nadie lo ha
+     * hecho antes y sigue pendiente. Devuelve 1 si lo ha apuntado esta llamada y 0 si no.
+     */
+    @Transactional
+    @Modifying
+    @Query("update Appointment a set a.responseReminderSentAt = :sentAt where a.id = :id"
+            + " and a.responseReminderSentAt is null and a.status = :status")
+    int markResponseReminderSent(@Param("id") Long id, @Param("sentAt") LocalDateTime sentAt,
+                                 @Param("status") AppointmentStatus status);
+
+    /** Solicitudes con el plazo en un rango y de las que aún no se ha avisado de que lo pasaron (sendOverdueNotices). */
+    @EntityGraph(attributePaths = {"treatment", "client", "center"})
+    List<Appointment> findByStatusAndOverdueNoticeSentAtIsNullAndResponseDueAtBetween(AppointmentStatus status,
+                                                                                      LocalDateTime from, LocalDateTime to);
+
+    /** Como {@link #markResponseReminderSent}, para el aviso de plazo pasado: 1 si lo apunta esta llamada. */
+    @Transactional
+    @Modifying
+    @Query("update Appointment a set a.overdueNoticeSentAt = :sentAt where a.id = :id"
+            + " and a.overdueNoticeSentAt is null and a.status = :status")
+    int markOverdueNoticeSent(@Param("id") Long id, @Param("sentAt") LocalDateTime sentAt,
+                              @Param("status") AppointmentStatus status);
+
+    /** Solicitudes del centro aún por contestar (su hora no ha pasado). */
+    long countByCenterIdAndStatusAndDateTimeAfter(Long centerId, AppointmentStatus status, LocalDateTime dateTime);
 
     /** Citas confirmadas sin recordatorio enviado en un rango de fechas (recordatorio de 24 h). */
     @EntityGraph(attributePaths = {"treatment", "client", "worker", "center"})
@@ -198,4 +330,9 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     /** Con el centro: cada cita se compara con la hora local de su centro. */
     @EntityGraph(attributePaths = {"treatment", "center"})
     List<Appointment> findByStatusAndDateTimeBefore(AppointmentStatus status, LocalDateTime dateTime);
+
+    /** Minutos que tardó el centro en contestar cada solicitud pedida desde {@code since} (ResponseTimeService). */
+    @Query("select a.responseMinutes from Appointment a where a.center.id = :centerId and a.responseMinutes is not null"
+            + " and a.createdAt >= :since")
+    List<Integer> findResponseMinutes(@Param("centerId") Long centerId, @Param("since") LocalDateTime since);
 }

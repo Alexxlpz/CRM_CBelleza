@@ -8,6 +8,7 @@ import com.alexxlpz.crm_cbelleza.repositories.AppointmentMediaRepository;
 import com.alexxlpz.crm_cbelleza.repositories.AppointmentRepository;
 import com.alexxlpz.crm_cbelleza.repositories.TreatmentRepository;
 import com.alexxlpz.crm_cbelleza.repositories.UserRepository;
+import com.alexxlpz.crm_cbelleza.services.ClientCardService;
 import com.alexxlpz.crm_cbelleza.services.AppointmentMediaService;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
@@ -57,6 +58,8 @@ class AppointmentMediaTests {
     @Autowired
     private AppointmentRepository appointments;
     @Autowired
+    private ClientCardService clientCards;
+    @Autowired
     private AppointmentMediaRepository media;
 
     private User carlos;
@@ -68,6 +71,8 @@ class AppointmentMediaTests {
         carlos = users.findByEmailIgnoreCase(TestUsers.WORKER_CENTER_1).orElseThrow();
         sofia = users.findByNameIgnoreCase(TestUsers.CLIENT).orElseThrow();
         treatment = treatments.findByCenterId(carlos.getCenter().getId()).getFirst();
+        // Sofía ya dio al reservar su consentimiento para los datos de salud (lo que se prueba en DataProtectionTests)
+        clientCards.recordConsentFromClient(carlos.getCenter().getId(), sofia.getId());
     }
 
     private Appointment confirmedAt(LocalDateTime dateTime) {

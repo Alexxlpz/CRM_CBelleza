@@ -18,6 +18,14 @@ public interface InventoryRepository extends JpaRepository<Inventory, Long> {
     @EntityGraph(attributePaths = {"product"})
     List<Inventory> findByCenterId(Long centerId);
 
+    /**
+     * Productos del centro agotados o en su aviso de stock bajo ({@link Inventory#isLowStock()}): [nombre, stock], para
+     * la campana del equipo sin cargar todo el inventario.
+     */
+    @Query("select p.name, i.stock from Inventory i join i.product p where i.center.id = :centerId and (i.stock = 0"
+            + " or (i.stock > 0 and i.lowStockAlert is not null and i.stock <= i.lowStockAlert)) order by i.id")
+    List<Object[]> findStockAlerts(@Param("centerId") Long centerId);
+
     Optional<Inventory> findByCenterIdAndProductId(Long centerId, Long productId);
 
     Optional<Inventory> findByIdAndCenterId(Long id, Long centerId);

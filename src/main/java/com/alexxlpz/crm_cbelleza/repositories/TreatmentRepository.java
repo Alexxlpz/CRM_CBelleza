@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -21,9 +22,12 @@ public interface TreatmentRepository extends JpaRepository<Treatment, Long> {
     /** Tratamientos que salen en la carta (sin los ocultos). */
     long countByCenterIdAndHiddenFalse(Long centerId);
 
-    /** Tratamientos con oferta y en la carta (también vencidas: quien llama decide con el «hoy» de cada centro). */
-    @Query("SELECT t FROM Treatment t WHERE t.offerPrice IS NOT NULL AND t.hidden = false")
-    List<Treatment> findByOfferPriceIsNotNull();
+    /**
+     * Tratamientos con oferta y en la carta de esos centros (también vencidas: quien llama decide con el «hoy» de cada
+     * centro), por orden de alta.
+     */
+    @Query("SELECT t FROM Treatment t WHERE t.offerPrice IS NOT NULL AND t.hidden = false AND t.center.id IN :centerIds ORDER BY t.id")
+    List<Treatment> findOffersOfCenters(@Param("centerIds") Collection<Long> centerIds);
 
     Optional<Treatment> findByIdAndCenterId(Long id, Long centerId);
 

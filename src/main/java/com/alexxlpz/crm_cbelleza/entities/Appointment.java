@@ -22,6 +22,11 @@ import java.util.Locale;
 @JsonIgnoreProperties({"hibernateLazyInitializer", "handler"})
 public class Appointment {
     public static final int TREATMENT_SUMMARY_MAX_LENGTH = 2000;
+    /** Duración de una cita sin duración guardada ni tratamiento con duración. */
+    public static final int DEFAULT_DURATION_MINUTES = 60;
+
+    /** Margen con la cita que deja el último momento para aceptar una solicitud (ver getResponseFinalAt). */
+    public static final int FINAL_ANSWER_MARGIN_HOURS = 2;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -110,6 +115,29 @@ public class Appointment {
     @Column(name = "proposal_expires_at")
     private LocalDateTime proposalExpiresAt;
 
+    /**
+     * Una solicitud (PENDING) que nadie contesta se rechaza sola a esta hora (hora local del centro) y se avisa a la
+     * clienta. Nula en lo que no es una solicitud y en las solicitudes anteriores a V48 que ya habían pasado.
+     */
+    @Column(name = "response_due_at")
+    private LocalDateTime responseDueAt;
+
+    /** Cuándo se avisó al centro de que la solicitud vence pronto (un solo correo por solicitud y plazo). */
+    @Column(name = "response_reminder_sent_at")
+    private LocalDateTime responseReminderSentAt;
+
+    /** Cuándo se avisó a la clienta y al centro de que había pasado {@link #responseDueAt} sin respuesta. */
+    @Column(name = "overdue_notice_sent_at")
+    private LocalDateTime overdueNoticeSentAt;
+
+    /** Desde cuándo espera esta solicitud respuesta del centro (hora del servidor); nulo si no espera. */
+    @Column(name = "awaiting_since")
+    private LocalDateTime awaitingSince;
+
+    /** Minutos que tardó el centro en contestar la solicitud (o todo el plazo, si venció sin respuesta). */
+    @Column(name = "response_minutes")
+    private Integer responseMinutes;
+
     @Column(name = "reminder_sent_at")
     private LocalDateTime reminderSentAt;
 
@@ -173,13 +201,36 @@ public class Appointment {
             return durationMinutes;
         }
         try {
-            if (treatment != null && treatment.getDuration() != null && treatment.getDuration() > 0) {
-                return treatment.getDuration();
+            if (treatment != null) {
+                return durationOf(null, treatment.getDuration());
             }
         } catch (Exception ignored) {
             // Sin sesión para leer el tratamiento: se usa la duración por defecto
         }
-        return 60;
+        return DEFAULT_DURATION_MINUTES;
+    }
+
+    /**
+     * La misma regla que {@link #getDurationMinutes()} para las consultas que leen solo unas columnas de la cita (sin
+     * cargarla): la guardada en la cita, si no la del tratamiento y si no {@value #DEFAULT_DURATION_MINUTES} minutos.
+     */
+    public static int durationOf(Integer ownMinutes, Integer treatmentMinutes) {
+        if (ownMinutes != null && ownMinutes > 0) {
+            return ownMinutes;
+        }
+        return treatmentMinutes != null && treatmentMinutes > 0 ? treatmentMinutes : DEFAULT_DURATION_MINUTES;
+    }
+
+    /**
+     * {@link #statusAt} para quien solo tiene el estado guardado, la hora y la duración: una confirmada que ya ha
+     * terminado a la hora {@code now} (del centro) se lee como completada.
+     */
+    public static AppointmentStatus statusAt(AppointmentStatus stored, LocalDateTime dateTime, int durationMinutes,
+                                             LocalDateTime now) {
+        if (stored == AppointmentStatus.CONFIRMED && dateTime != null && !now.isBefore(dateTime.plusMinutes(durationMinutes))) {
+            return AppointmentStatus.COMPLETED;
+        }
+        return stored;
     }
 
     public void recordChange(AppointmentChange change, LocalDateTime at) {
@@ -220,6 +271,28 @@ public class Appointment {
      * «Ahora» en la hora local del centro, que es en la que se guarda {@link #dateTime}. Si el centro no se puede
      * leer (cita sin centro o fuera de la sesión de Hibernate), la hora del servidor (TZ=Europe/Madrid en Docker).
      */
+    /**
+     * Hasta cuándo puede el centro aceptar esta solicitud (hora del centro): {@value #FINAL_ANSWER_MARGIN_HOURS} h antes
+     * de la cita, aunque haya pasado {@link #responseDueAt}; si se pidió con menos margen, su plazo (la hora de la cita).
+     * Entonces se rechaza sola. Nulo si no es una solicitud con plazo.
+     */
+    public LocalDateTime getResponseFinalAt() {
+        if (responseDueAt == null || dateTime == null) {
+            return null;
+        }
+        LocalDateTime latest = dateTime.minusHours(FINAL_ANSWER_MARGIN_HOURS);
+        return latest.isAfter(responseDueAt) ? latest : responseDueAt;
+    }
+
+    /** Solicitud que ha pasado su plazo sin respuesta pero aún se puede aceptar (la clienta ya lo sabe). */
+    public boolean isResponseOverdue() {
+        if (status != AppointmentStatus.PENDING || responseDueAt == null) {
+            return false;
+        }
+        LocalDateTime now = centerNow();
+        return !responseDueAt.isAfter(now) && getResponseFinalAt().isAfter(now);
+    }
+
     private LocalDateTime centerNow() {
         try {
             if (center != null) {

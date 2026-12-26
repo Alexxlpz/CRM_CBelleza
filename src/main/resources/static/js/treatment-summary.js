@@ -1,7 +1,9 @@
 /*
  * Modal «Resumen del tratamiento» (fragments/treatment-summary.html), compartido por la agenda y la ficha
- * del cliente. TreatmentSummary.open({ id, context, summary, alert, price, listPrice, media }) lo abre con los datos de
- * la cita y, al guardar, llama a onSaved con la cita devuelta por el servidor (mismo formato que la agenda).
+ * del cliente. TreatmentSummary.open({ id, context, summary, alert, price, listPrice, media, consentMissing }) lo abre
+ * con los datos de la cita y, al guardar, llama a onSaved con la cita devuelta por el servidor (mismo formato que la agenda).
+ * consentMissing: la clienta tiene cuenta y no ha dado su consentimiento al centro; sale la casilla y, sin marcarla, no
+ * se guarda un resumen nuevo ni se suben fotos o vídeos (el precio sí), como en la ficha técnica.
  * Las fotos y vídeos se guardan al elegirlos (sin esperar a «Guardar resumen») y también llaman a onSaved, con
  * { media: true } como segundo argumento (el modal sigue abierto).
  * TreatmentSummary.mediaHtml(media) pinta las miniaturas en la agenda y la ficha; al pulsarlas se ven en grande.
@@ -12,6 +14,11 @@
     const MAX_MEDIA = 6;
     const MAX_PHOTO_MB = 8;
     const MAX_VIDEO_MB = 30;
+    // Los mismos que ClientCardService.SUMMARY_CONSENT_REQUIRED y MEDIA_CONSENT_REQUIRED
+    const SUMMARY_CONSENT_MESSAGE = 'Para guardar el resumen marca «La clienta ha dado su consentimiento»: puede llevar datos de salud, '
+        + 'como reacciones o alergias. Si no lo da, deja el resumen vacío; el precio se guarda igual.';
+    const MEDIA_CONSENT_MESSAGE = 'Para añadir fotos o vídeos marca antes «La clienta ha dado su consentimiento»: '
+        + 'pueden mostrar datos de salud, como una reacción.';
     const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
     /** Miniaturas de solo lectura (agenda y ficha del cliente). */
@@ -26,10 +33,10 @@
             ? `<video src="${url}#t=0.1" preload="metadata" muted playsinline></video><span class="summary-media-play"><i class="lucide-play" aria-hidden="true"></i></span>`
             : `<img src="${url}" alt="" loading="lazy">`;
         const remove = editable
-            ? `<button type="button" class="summary-media-remove" tabindex="-1" data-media-remove="${escapeHtml(item.id)}" aria-label="Quitar"><i class="lucide-trash-2" aria-hidden="true"></i></button>`
+            ? `<button type="button" class="summary-media-remove" data-media-remove="${escapeHtml(item.id)}" aria-label="Quitar"><i class="lucide-trash-2" aria-hidden="true"></i></button>`
             : '';
         return `<div class="summary-media-item">
-                <button type="button" class="summary-media-view" tabindex="-1" data-media-id="${escapeHtml(item.id)}" data-media-view="${url}" data-media-video="${item.video}"
+                <button type="button" class="summary-media-view" data-media-id="${escapeHtml(item.id)}" data-media-view="${url}" data-media-video="${item.video}"
                         aria-label="${item.video ? 'Ver vídeo' : 'Ver foto'}">${preview}</button>${remove}</div>`;
     }
 
@@ -95,7 +102,12 @@
     const mediaAdd = document.getElementById('treatmentSummaryMediaAdd');
     const mediaInput = document.getElementById('treatmentSummaryMediaInput');
     const mediaAddLabel = mediaAdd.querySelector('span');
+    const consentBox = document.getElementById('treatmentSummaryConsentBox');
+    const consent = document.getElementById('treatmentSummaryConsent');
     let current = null;
+
+    /** Falta el consentimiento y no se ha marcado la casilla. */
+    const consentPending = () => current?.consentMissing && !consent.checked;
 
     function renderMedia(media) {
         current.media = media || [];
@@ -117,9 +129,18 @@
             return;
         }
         const saved = await response.json();
+        current.consentMissing = Boolean(saved.healthConsentMissing);
         renderMedia(saved.media);
         current.onSaved?.(saved, { media: true });
     }
+
+    // Sin el consentimiento ni se abre el selector de ficheros: se dice qué falta
+    mediaAdd.addEventListener('click', e => {
+        if (!consentPending()) return;
+        e.preventDefault();
+        showError(MEDIA_CONSENT_MESSAGE);
+        consent.focus();
+    });
 
     mediaInput.addEventListener('change', async () => {
         const file = mediaInput.files[0];
@@ -136,6 +157,7 @@
         setUploading(true);
         const body = new FormData();
         body.append('file', file);
+        if (current.consentMissing) body.append('healthConsent', String(consent.checked));
         try {
             await sendMedia(`/worker/appointments/${encodeURIComponent(current.id)}/media`, body);
         } catch (err) {
@@ -165,10 +187,12 @@
         error.hidden = !message;
     }
 
-    function open({ id, context, summary, alert, price: charged, listPrice, media }, onSaved) {
-        current = { id, onSaved };
+    function open({ id, context, summary, alert, price: charged, listPrice, media, consentMissing }, onSaved) {
+        current = { id, onSaved, summary: summary || '', alert: Boolean(alert), consentMissing: Boolean(consentMissing) };
         renderMedia(media);
         setUploading(false);
+        consentBox.hidden = !current.consentMissing;
+        consent.checked = false;
         document.getElementById('treatmentSummaryContext').textContent = context || '';
         text.value = summary || '';
         alertBox.checked = Boolean(alert);
@@ -190,12 +214,20 @@
             price.focus();
             return showError('Escribe el precio cobrado, entre 0 y 10.000 €.');
         }
+        // Como en el servidor: un resumen nuevo o cambiado (o marcarlo como aviso) pide el consentimiento
+        const writesHealthData = summary !== '' && (summary !== current.summary.trim() || (alertBox.checked && !current.alert));
+        if (writesHealthData && consentPending()) {
+            consent.focus();
+            return showError(SUMMARY_CONSENT_MESSAGE);
+        }
+        const fields = { summary, alert: String(alertBox.checked), price: amount };
+        if (current.consentMissing) fields.healthConsent = String(consent.checked);
         submit.disabled = true;
         try {
             const response = await fetch(`/worker/appointments/${encodeURIComponent(current.id)}/summary`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: new URLSearchParams({ summary, alert: String(alertBox.checked), price: amount })
+                body: new URLSearchParams(fields)
             });
             if (!response.ok) {
                 return showError(await Cuquora.errorMessage(response, 'No se ha podido guardar el resumen. Inténtalo de nuevo.'));

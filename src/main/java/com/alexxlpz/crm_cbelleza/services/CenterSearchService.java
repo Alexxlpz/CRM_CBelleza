@@ -34,9 +34,9 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class CenterSearchService {
 
-    private static final Comparator<CenterSummaryDTO> BY_DISTANCE_THEN_NAME = Comparator
-            .comparing(CenterSummaryDTO::distanceKm, Comparator.nullsLast(Comparator.naturalOrder()))
-            .thenComparing(CenterSummaryDTO::name, String.CASE_INSENSITIVE_ORDER);
+    private static final Comparator<Found> BY_DISTANCE_THEN_NAME = Comparator
+            .comparing(Found::distanceKm, Comparator.nullsLast(Comparator.naturalOrder()))
+            .thenComparing(found -> found.center().getName(), String.CASE_INSENSITIVE_ORDER);
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("H:mm");
     private static final Locale SPANISH = Locale.forLanguageTag("es");
@@ -65,40 +65,50 @@ public class CenterSearchService {
     }
 
     public List<CenterSummaryDTO> search(CenterSearchCriteria criteria) {
-        // Una sola consulta para las ofertas de todos los centros; cada una se filtra con el «hoy» de su centro
-        Map<Long, List<Treatment>> offeredByCenter = treatmentRepository.findByOfferPriceIsNotNull().stream()
-                .collect(Collectors.groupingBy(t -> t.getCenter().getId()));
         boolean onlyWithOffers = Boolean.TRUE.equals(criteria.withOffers());
         boolean onlyOpen = Boolean.TRUE.equals(criteria.openNow());
         boolean onlyTopRated = Boolean.TRUE.equals(criteria.topRated());
 
-        List<Center> centers = centerRepository.findAll().stream()
-                .filter(Center::isPublished)
+        // Solo los publicados (y, con el mapa, los del recuadro) salen de la base de datos; el texto se busca aquí
+        List<Center> centers = publishedCandidates(criteria).stream()
                 .filter(insideBoundingBox(criteria))
                 .filter(matchesText(criteria.searchName(), true))
                 .filter(matchesText(criteria.searchLocation(), false))
                 .filter(offersTreatment(criteria.searchTreatment()))
                 .toList();
+        if (centers.isEmpty()) {
+            return List.of();
+        }
+        List<Long> ids = centers.stream().map(Center::getId).toList();
 
-        // Horarios y cierres de todos los centros encontrados, también en una consulta cada uno
-        Map<Long, OpeningHours> hoursByCenter = openingHours.forCenters(centers.stream().map(Center::getId).toList());
-        Map<Long, List<Closure>> closuresByCenter = centerClosures();
-        Map<Long, CenterRating> ratings = reviewService.ratings();
+        // Ofertas, horarios y cierres de los centros encontrados, en una consulta cada uno; las ofertas se filtran con
+        // el «hoy» de su centro
+        Map<Long, List<Treatment>> offeredByCenter = treatmentRepository.findOffersOfCenters(ids).stream()
+                .collect(Collectors.groupingBy(t -> t.getCenter().getId()));
+        Map<Long, OpeningHours> hoursByCenter = openingHours.forCenters(ids);
+        Map<Long, List<Closure>> closuresByCenter = centerClosures(ids);
 
-        List<CenterSummaryDTO> sorted = centers.stream()
+        List<Found> sorted = centers.stream()
                 .map(center -> {
                     LocalDateTime now = CenterClock.now(clock, center);
                     OpenState state = hoursByCenter.get(center.getId())
                             .stateAt(now, closuresByCenter.getOrDefault(center.getId(), List.of()));
-                    return CenterSummaryDTO.of(center, distanceFrom(criteria, center),
+                    return new Found(center, distanceFrom(criteria, center),
                             activeOffers(center, offeredByCenter.getOrDefault(center.getId(), List.of())),
-                            state.open(), hoursLabel(state, now), ratings.getOrDefault(center.getId(), CenterRating.NONE));
+                            state.open(), hoursLabel(state, now));
                 })
-                .filter(dto -> !onlyWithOffers || !dto.offers().isEmpty())
-                .filter(dto -> !onlyOpen || dto.openNow())
-                .filter(dto -> !onlyTopRated || (dto.rating() != null && dto.rating() >= CenterSearchCriteria.TOP_RATED))
+                .filter(found -> !onlyWithOffers || !found.offers().isEmpty())
+                .filter(found -> !onlyOpen || found.openNow())
                 .sorted(BY_DISTANCE_THEN_NAME)
                 .toList();
+
+        // La nota solo hace falta de todos con «4 o más»; si no, solo la de la página que se devuelve
+        Map<Long, CenterRating> ratings = Map.of();
+        if (onlyTopRated) {
+            ratings = reviewService.ratings(sorted.stream().map(found -> found.center().getId()).toList());
+            Map<Long, CenterRating> all = ratings;
+            sorted = sorted.stream().filter(found -> isTopRated(found.toDto(all))).toList();
+        }
 
         int size = criteria.sizeOrDefault();
         // En long: una página enorme (?page=999999999) no debe dar la vuelta a negativo
@@ -107,17 +117,57 @@ public class CenterSearchService {
             return List.of();
         }
         int from = (int) offset;
-        // El primer hueco necesita la agenda de cada centro: solo para los de esta página
-        Map<Long, Center> byId = centers.stream().collect(Collectors.toMap(Center::getId, center -> center));
-        Map<Long, String> slugs = centerService.shortSlugs();
-        return sorted.subList(from, Math.min(from + size, sorted.size())).stream()
-                .map(dto -> {
-                    Center center = byId.get(dto.id());
-                    return dto.withFirstSlotAndSlug(availability.firstFreeSlot(center, hoursByCenter.get(center.getId()))
+        List<Found> page = sorted.subList(from, Math.min(from + size, sorted.size()));
+        List<Long> pageIds = page.stream().map(found -> found.center().getId()).toList();
+        if (!onlyTopRated) {
+            ratings = reviewService.ratings(pageIds);
+        }
+        Map<Long, String> slugs = shortSlugs(page);
+        // El primer hueco necesita la agenda de cada centro: solo para los de esta página (y se guarda un rato)
+        Map<Long, CenterRating> pageRatings = ratings;
+        return page.stream()
+                .map(found -> {
+                    Center center = found.center();
+                    return found.toDto(pageRatings).withFirstSlotAndSlug(availability.firstFreeSlot(center, hoursByCenter.get(center.getId()))
                             .map(slot -> firstSlotLabel(slot, CenterClock.now(clock, center)))
                             .orElse(null), slugs.get(center.getId()));
                 })
                 .toList();
+    }
+
+    /** Centro encontrado, antes de saber su nota, su primer hueco y su enlace (que solo se buscan para la página). */
+    private record Found(Center center, Double distanceKm, List<CenterSummaryDTO.Offer> offers, boolean openNow, String hoursLabel) {
+
+        CenterSummaryDTO toDto(Map<Long, CenterRating> ratings) {
+            return CenterSummaryDTO.of(center, distanceKm, offers, openNow, hoursLabel,
+                    ratings.getOrDefault(center.getId(), CenterRating.NONE));
+        }
+    }
+
+    private static boolean isTopRated(CenterSummaryDTO dto) {
+        return dto.rating() != null && dto.rating() >= CenterSearchCriteria.TOP_RATED;
+    }
+
+    /**
+     * Los centros publicados; con un recuadro del mapa, solo los de dentro (la comprobación exacta se repite después,
+     * así que un recuadro raro, como uno con {@code NaN}, se busca entre todos).
+     */
+    private List<Center> publishedCandidates(CenterSearchCriteria c) {
+        if (!c.hasBoundingBox() || !Double.isFinite(c.north()) || !Double.isFinite(c.south())
+                || !Double.isFinite(c.east()) || !Double.isFinite(c.west())) {
+            return centerRepository.findByPublishedTrueOrderByIdAsc();
+        }
+        return c.west() <= c.east()
+                ? centerRepository.findPublishedInside(c.north(), c.south(), c.west(), c.east())
+                : centerRepository.findPublishedInsideAcrossAntimeridian(c.north(), c.south(), c.west(), c.east());
+    }
+
+    /** Enlace corto de los centros de la página: el guardado (todos lo tienen desde que arranca la app) o el que tocaría. */
+    private Map<Long, String> shortSlugs(List<Found> page) {
+        if (page.stream().anyMatch(found -> found.center().getSlug() == null)) {
+            return centerService.shortSlugs();
+        }
+        return page.stream().collect(Collectors.toMap(found -> found.center().getId(), found -> found.center().getSlug()));
     }
 
     /** «hoy a las 17:30», «mañana a las 9:00», «el jueves a las 10:00», «el 5 de noviembre a las 10:00». */
@@ -137,12 +187,12 @@ public class CenterSearchService {
     }
 
     /**
-     * Cierres de todo el centro (festivos, vacaciones) de aquí a dos semanas, por centro. Las horas de los bloqueos
+     * Cierres de todo el centro (festivos, vacaciones) de aquí a dos semanas de esos centros. Las horas de los bloqueos
      * son locales de cada centro: la ventana se amplía un día por cada lado para cubrir cualquier zona horaria.
      */
-    private Map<Long, List<Closure>> centerClosures() {
+    private Map<Long, List<Closure>> centerClosures(List<Long> centerIds) {
         LocalDateTime now = LocalDateTime.now(clock);
-        return agendaBlocks.findCenterClosuresBetween(now.minusDays(1), now.plusDays(16)).stream()
+        return agendaBlocks.findCenterClosuresBetween(centerIds, now.minusDays(1), now.plusDays(16)).stream()
                 .collect(Collectors.groupingBy(b -> b.getCenter().getId(),
                         Collectors.mapping(b -> new Closure(b.getStartsAt(), b.getEndsAt()), Collectors.toList())));
     }

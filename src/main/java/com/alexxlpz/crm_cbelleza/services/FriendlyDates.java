@@ -43,6 +43,11 @@ public final class FriendlyDates {
         return LONG_DAYS[date.getDayOfWeek().getValue() - 1] + " " + date.getDayOfMonth() + " de " + LONG_MONTHS[date.getMonthValue() - 1];
     }
 
+    /** «jueves 24 de diciembre a las 10:30» (sin año). */
+    public static String longDateTime(LocalDateTime dateTime) {
+        return longDate(dateTime.toLocalDate()) + " a las " + TIME.format(dateTime);
+    }
+
     /** «jue 24 dic» (sin año). */
     public static String shortDate(LocalDate date) {
         return DAYS[date.getDayOfWeek().getValue() - 1] + " " + date.getDayOfMonth() + " " + MONTHS[date.getMonthValue() - 1];

@@ -69,14 +69,14 @@
                       method="post" class="verify-resend">
                     <input type="hidden" name="volver" th:value="${back}" th:if="${back != null}">
                     <span>¿No te ha llegado?</span>
-                    <button type="submit" class="btn btn-ghost btn-sm" id="resendButton" tabindex="-1"
+                    <button type="submit" class="btn btn-ghost btn-sm" id="resendButton"
                             th:attr="data-resend-in=${status.resendInSeconds()}">
                         <i class="lucide-rotate-ccw" aria-hidden="true"></i> <span data-resend-label>Reenviar código</span>
                     </button>
                 </form>
 
                 <details class="verify-change" th:open="${emailError != null}">
-                    <summary tabindex="-1">¿No es tu correo? Cámbialo</summary>
+                    <summary>¿No es tu correo? Cámbialo</summary>
                     <form th:action="@{/client/verificar-correo/cambiar-correo}" method="post" novalidate>
                         <input type="hidden" name="volver" th:value="${back}" th:if="${back != null}">
                         <div class="form-group">
@@ -99,7 +99,7 @@
             <div class="auth-divider"><span>o</span></div>
 
             <div class="verify-later">
-                <a th:href="${laterUrl}" class="btn btn-ghost btn-sm" tabindex="-1">Hacerlo más tarde</a>
+                <a th:href="${laterUrl}" class="btn btn-ghost btn-sm">Hacerlo más tarde</a>
                 <p>Podrás mirar centros, pero para pedir cita tendrás que confirmar tu correo.</p>
             </div>
         </div>

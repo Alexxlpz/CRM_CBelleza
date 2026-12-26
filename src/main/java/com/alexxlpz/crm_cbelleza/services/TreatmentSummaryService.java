@@ -29,23 +29,32 @@ public class TreatmentSummaryService {
     private final AppointmentRepository appointmentRepository;
     private final CenterRepository centerRepository;
     private final UserRepository userRepository;
+    private final ClientCardService clientCards;
     private final Clock clock;
 
     public TreatmentSummaryService(AppointmentRepository appointmentRepository,
                                    CenterRepository centerRepository,
                                    UserRepository userRepository,
+                                   ClientCardService clientCards,
                                    Clock clock) {
         this.appointmentRepository = appointmentRepository;
         this.centerRepository = centerRepository;
         this.userRepository = userRepository;
+        this.clientCards = clientCards;
         this.clock = clock;
     }
 
     /**
      * Guarda el resumen (texto vacío = lo borra) y, si llega, el precio cobrado. Solo en citas confirmadas que ya han
      * empezado: es cuando se sabe qué se ha hecho y cuánto se ha cobrado.
+     * <p>
+     * El resumen puede llevar datos de salud (reacciones, alergias: art. 9 RGPD), así que sigue la regla de la ficha
+     * técnica: si la clienta tiene cuenta y no ha dado su consentimiento al centro, hace falta {@code healthConsent}
+     * (quien la atiende marca que lo ha dado) para escribir un resumen nuevo o cambiarlo. El precio se guarda siempre,
+     * y un resumen anterior que no se toca tampoco lo pide (si no, no se podría corregir el precio de esa cita).
      */
-    public void save(Long centerId, Long appointmentId, Long workerId, String summary, boolean alert, Double price) {
+    public void save(Long centerId, Long appointmentId, Long workerId, String summary, boolean alert, Double price,
+                     boolean healthConsent) {
         Appointment appointment = appointmentRepository.findByIdAndCenterId(appointmentId, centerId)
                 .orElseThrow(() -> new ResourceNotFoundException("La cita no existe en tu centro."));
         LocalDateTime now = CenterClock.now(clock, appointment.getCenter());
@@ -59,10 +68,20 @@ public class TreatmentSummaryService {
         if (text.isEmpty() && alert) {
             throw new BusinessRuleException("Escribe el resumen para poder marcarlo como aviso.");
         }
-        if (price != null) {
-            if (price.isNaN() || price < 0 || price > Appointment.MAX_PRICE) {
-                throw new BusinessRuleException("El precio cobrado tiene que estar entre 0 y 10.000 €.");
+        if (price != null && (price.isNaN() || price < 0 || price > Appointment.MAX_PRICE)) {
+            throw new BusinessRuleException("El precio cobrado tiene que estar entre 0 y 10.000 €.");
+        }
+        User client = appointment.getClient();
+        boolean writesHealthData = !text.isEmpty()
+                && (!text.equals(appointment.getTreatmentSummary()) || (alert && !appointment.isTreatmentAlert()));
+        if (clientCards.isHealthConsentMissing(centerId, client)) {
+            if (healthConsent) {
+                clientCards.recordConsentFromTeam(centerId, client, workerId);
+            } else if (writesHealthData) {
+                throw new BusinessRuleException(ClientCardService.SUMMARY_CONSENT_REQUIRED);
             }
+        }
+        if (price != null) {
             appointment.setPrice(Math.round(price * 100) / 100.0);
         }
         User author = userRepository.getReferenceById(workerId);

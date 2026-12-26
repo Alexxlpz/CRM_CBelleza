@@ -7,6 +7,7 @@ import com.alexxlpz.crm_cbelleza.entities.User;
 import com.alexxlpz.crm_cbelleza.repositories.AppointmentRepository;
 import com.alexxlpz.crm_cbelleza.repositories.TreatmentRepository;
 import com.alexxlpz.crm_cbelleza.repositories.UserRepository;
+import com.alexxlpz.crm_cbelleza.services.ClientCardService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,6 +47,8 @@ class TreatmentSummaryTests {
     private TreatmentRepository treatments;
     @Autowired
     private AppointmentRepository appointments;
+    @Autowired
+    private ClientCardService clientCards;
 
     private User carlos;
     private User sofia;
@@ -56,6 +59,8 @@ class TreatmentSummaryTests {
         carlos = users.findByEmailIgnoreCase(TestUsers.WORKER_CENTER_1).orElseThrow();
         sofia = users.findByNameIgnoreCase(TestUsers.CLIENT).orElseThrow();
         treatment = treatments.findByCenterId(carlos.getCenter().getId()).getFirst();
+        // Sofía ya dio al reservar su consentimiento para los datos de salud (lo que se prueba en DataProtectionTests)
+        clientCards.recordConsentFromClient(carlos.getCenter().getId(), sofia.getId());
     }
 
     private Appointment confirmedAt(LocalDateTime dateTime) {

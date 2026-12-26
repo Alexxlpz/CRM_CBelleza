@@ -38,6 +38,17 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('clientAlerts').hidden = items.length === 0;
     }
 
+    // El consentimiento marcado en el resumen es el mismo de la ficha técnica: la página lo refleja sin recargar
+    function markConsentGiven() {
+        document.querySelectorAll('[data-summary-consent-missing]').forEach(b => { b.dataset.summaryConsentMissing = 'false'; });
+        const cardConsent = document.getElementById('healthConsentInput');
+        if (cardConsent) {
+            cardConsent.checked = true;
+            cardConsent.defaultChecked = true;
+        }
+        document.querySelector('.consent-missing')?.remove();
+    }
+
     document.querySelectorAll('[data-summary-id]').forEach(button => button.addEventListener('click', () => {
         TreatmentSummary.open({
             id: button.dataset.summaryId,
@@ -46,8 +57,10 @@ document.addEventListener('DOMContentLoaded', () => {
             alert: button.dataset.summaryAlert === 'true',
             price: button.dataset.summaryPrice,
             listPrice: button.dataset.summaryListPrice,
-            media: TreatmentSummary.mediaIn(button.closest('.history-item').querySelector('.treatment-summary'))
+            media: TreatmentSummary.mediaIn(button.closest('.history-item').querySelector('.treatment-summary')),
+            consentMissing: button.dataset.summaryConsentMissing === 'true'
         }, (saved, { media } = {}) => {
+            if (!saved.healthConsentMissing) markConsentGiven();
             button.closest('.history-item').querySelector('.treatment-summary')?.remove();
             button.insertAdjacentHTML('beforebegin', summaryHtml(saved));
             button.dataset.summaryText = saved.treatmentSummary || '';

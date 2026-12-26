@@ -316,6 +316,11 @@ document.addEventListener('DOMContentLoaded', function () {
             <div class="agenda-item-detail agenda-attendance">
                 <i class="lucide-mail-question" aria-hidden="true"></i><span>Recordatorio enviado: aún no ha contestado</span>
             </div>` : '';
+        // Plazo para contestar la solicitud (Ajustes > Reservas) y hasta cuándo se puede aceptar: lo escribe el servidor
+        const responseDue = app.status === 'PENDING' && app.responseText ? `
+            <div class="agenda-item-detail">
+                <i class="lucide-timer" aria-hidden="true"></i><span>${esc(app.responseText)}</span>
+            </div>` : '';
         const newClient = app.isNewClient
             ? '<span class="badge-new-client"><i class="lucide-sparkles" aria-hidden="true"></i> Nuevo Cliente</span>' : '';
         const clientCardLink = (app.status === 'CONFIRMED' || app.status === 'COMPLETED' || app.status === 'NO_SHOW') && client.id && !client.deleted ? `
@@ -440,6 +445,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 <span class="agenda-phone-links"><span>Teléfono: ${Cuquora.telLink(client.phone || app.guestPhone)}</span>${Cuquora.whatsAppLink(app.whatsAppUrl, client.name || app.guestName)}</span>
             </div>
             ${attendance}
+            ${responseDue}
             <div class="agenda-item-detail">
                 <i class="lucide-sparkles" aria-hidden="true"></i>
                 <span>Profesional: ${esc(app.worker ? app.worker.name : 'Pendiente de asignación')}</span>
@@ -474,7 +480,8 @@ document.addEventListener('DOMContentLoaded', function () {
                 alert: app.treatmentAlert,
                 price: app.price,
                 listPrice: app.treatment?.price,
-                media: app.media
+                media: app.media,
+                consentMissing: app.healthConsentMissing
             }, () => reload());
         }
 

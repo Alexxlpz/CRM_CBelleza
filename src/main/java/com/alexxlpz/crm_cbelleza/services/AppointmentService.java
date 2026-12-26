@@ -39,6 +39,7 @@ public class AppointmentService {
     private final TreatmentSummaryService summaryService;
     private final AppointmentMediaService mediaService;
     private final ClientAllergyService allergyService;
+    private final ClientCardService clientCards;
     private final Clock clock;
 
     public AppointmentService(AppointmentRepository appointmentRepository,
@@ -47,6 +48,7 @@ public class AppointmentService {
                               TreatmentSummaryService summaryService,
                               AppointmentMediaService mediaService,
                               ClientAllergyService allergyService,
+                              ClientCardService clientCards,
                               Clock clock) {
         this.appointmentRepository = appointmentRepository;
         this.visitAnalyzer = visitAnalyzer;
@@ -54,6 +56,7 @@ public class AppointmentService {
         this.summaryService = summaryService;
         this.mediaService = mediaService;
         this.allergyService = allergyService;
+        this.clientCards = clientCards;
         this.clock = clock;
     }
 
@@ -175,6 +178,7 @@ public class AppointmentService {
         AppointmentCalendarDTO dto = calendarMapper.toDto(appointment, summaryService.centerNow(centerId), alerts, noShows,
                 mediaService.forAppointment(centerId, appointmentId));
         dto.setClientAllergies(allergyService.of(centerId, clientId));
+        dto.setHealthConsentMissing(clientCards.isHealthConsentMissing(centerId, appointment.getClient()));
         return dto;
     }
 
@@ -251,6 +255,7 @@ public class AppointmentService {
         Map<Long, List<AppointmentMedia>> media = mediaService.byAppointment(centerId,
                 appointments.stream().map(Appointment::getId).toList());
         Map<Long, String> allergies = allergyService.byClient(centerId, clientIds);
+        Set<Long> withConsent = clientCards.withHealthConsent(centerId, clientIds);
         return appointments.stream()
                 .map(app -> {
                     if (app.getClient() == null) {
@@ -260,6 +265,7 @@ public class AppointmentService {
                     AppointmentCalendarDTO dto = calendarMapper.toDto(app, now, alerts.getOrDefault(clientId, List.of()),
                             noShows.getOrDefault(clientId, 0L).intValue(), media.getOrDefault(app.getId(), List.of()));
                     dto.setClientAllergies(allergies.get(clientId));
+                    dto.setHealthConsentMissing(app.getClient().hasAccount() && !withConsent.contains(clientId));
                     return dto;
                 })
                 .toList();

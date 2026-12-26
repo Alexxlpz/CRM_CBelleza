@@ -38,6 +38,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -69,6 +70,13 @@ public class BookingService {
     public static final int MAX_UPCOMING_BOOKINGS = 10;
     /** Largo máximo de la nota del centro al cliente (columna {@code worker_message}). */
     public static final int MAX_MESSAGE = 500;
+    /**
+     * Una solicitud vence como muy tarde estas horas antes de la cita ({@link #responseDeadline}): así la clienta aún
+     * tiene tiempo de buscar otra hora.
+     */
+    public static final int RESPONSE_MARGIN_HOURS = Appointment.FINAL_ANSWER_MARGIN_HOURS;
+    /** Nota que queda en una solicitud que nadie contestó a tiempo: la ve el equipo en el historial de la clienta. */
+    public static final String REQUEST_EXPIRED_NOTE = "Nadie la contestó a tiempo: se rechazó sola y se avisó a la clienta.";
 
     private final AppointmentRepository appointmentRepository;
     private final CenterRepository centerRepository;
@@ -78,6 +86,7 @@ public class BookingService {
     private final LoyaltyService loyaltyService;
     private final AgendaAvailabilityService availability;
     private final OpeningHoursService openingHours;
+    private final ResponseTimeService responseTimes;
     private final ApplicationEventPublisher events;
     private final Clock clock;
     private final int proposalHours;
@@ -91,6 +100,7 @@ public class BookingService {
                           LoyaltyService loyaltyService,
                           AgendaAvailabilityService availability,
                           OpeningHoursService openingHours,
+                          ResponseTimeService responseTimes,
                           ApplicationEventPublisher events,
                           Clock clock,
                           @Value("${crm.booking.proposal-hours:48}") int proposalHours,
@@ -104,6 +114,7 @@ public class BookingService {
         this.loyaltyService = loyaltyService;
         this.availability = availability;
         this.openingHours = openingHours;
+        this.responseTimes = responseTimes;
         this.events = events;
         this.clock = clock;
         this.proposalHours = proposalHours;
@@ -144,6 +155,7 @@ public class BookingService {
         if (start.isBefore(now)) {
             throw new BusinessRuleException("No se puede reservar una fecha pasada.");
         }
+        ensureMinNotice(center, start, now);
         ensureWithinBookingWindow(start, now);
         Treatment treatment = treatmentRepository.findByIdAndCenterId(treatmentId, centerId)
                 .orElseThrow(() -> new BusinessRuleException("El tratamiento seleccionado no pertenece a este centro."));
@@ -191,6 +203,9 @@ public class BookingService {
                 .workerMessage("")
                 .createdAt(LocalDateTime.now(clock))
                 .bookingSource(source)
+                // Una solicitud tiene plazo para que el centro la conteste; si nadie lo hace, se rechaza sola
+                .responseDueAt(confirmed ? null : responseDeadline(now, start, responseTimes.hoursFor(center)))
+                .awaitingSince(confirmed ? null : LocalDateTime.now(clock))
                 .build();
         appointment.recordChange(change, LocalDateTime.now(clock));
         Appointment saved = save(appointment, change);
@@ -358,6 +373,10 @@ public class BookingService {
         if (!start.isAfter(now)) {
             throw new BusinessRuleException("Elige una hora que no haya pasado.");
         }
+        // Si solo cambia el profesional, la hora no es nueva: la antelación mínima no cuenta
+        if (!start.equals(appointment.getDateTime())) {
+            ensureMinNotice(center, start, now);
+        }
         ensureWithinBookingWindow(start, now);
         Treatment treatment = appointment.getTreatment();
         if (!openingHours.forCenter(center.getId()).fits(start, appointment.getDurationMinutes())) {
@@ -385,6 +404,10 @@ public class BookingService {
             appointment.setPreviousDateTime(appointment.getDateTime());
             appointment.setDateTime(start);
             appointment.forgetReminder();
+            if (!confirmed) {
+                // Es otra solicitud para el centro: plazo nuevo para contestarla, contado desde ahora
+                awaitResponse(appointment, center, now);
+            }
         }
         appointment.setWorker(worker);
         appointment.recordChange(AppointmentChange.RESCHEDULED_BY_CLIENT, LocalDateTime.now(clock));
@@ -488,6 +511,7 @@ public class BookingService {
                 : defaultWorker(centerId, appointment, agenda, List.of(slot), approverId));
         ensureFits(agenda, new AgendaSnapshot.Request(appointment.getDateTime(), duration(appointment), worker.getId(), appointment.getId(), false));
 
+        recordResponseTime(appointment);
         appointment.setStatus(AppointmentStatus.CONFIRMED);
         appointment.setWorker(worker);
         appointment.setWorkerMessage(note(message));
@@ -506,6 +530,7 @@ public class BookingService {
             throw new BusinessRuleException("Esta cita ya no está pendiente.");
         }
         String note = note(message);
+        recordResponseTime(appointment);
         appointment.setStatus(AppointmentStatus.REJECTED);
         appointment.setWorkerMessage(note);
         clearProposal(appointment);
@@ -566,6 +591,7 @@ public class BookingService {
         appointment.getProposals().clear();
         times.forEach(time -> appointment.getProposals().add(
                 AppointmentProposal.builder().appointment(appointment).dateTime(time).build()));
+        recordResponseTime(appointment);
         appointment.setWorker(worker);
         appointment.setStatus(AppointmentStatus.PROPOSED);
         appointment.setProposalExpiresAt(expires);
@@ -577,12 +603,13 @@ public class BookingService {
     /** El centro retira su propuesta: la solicitud vuelve a estar pendiente a la hora que pidió el cliente. */
     @Transactional
     public void withdrawProposal(Long centerId, Long appointmentId) {
-        lockCenter(centerId);
+        Center center = lockCenter(centerId);
         Appointment appointment = findInCenter(centerId, appointmentId);
         if (appointment.getStatus() != AppointmentStatus.PROPOSED) {
             throw new BusinessRuleException("Esta cita no tiene ninguna propuesta abierta.");
         }
         appointment.setStatus(AppointmentStatus.PENDING);
+        awaitResponse(appointment, center, CenterClock.now(clock, center));
         clearProposal(appointment);
         appointment.recordChange(AppointmentChange.PROPOSAL_WITHDRAWN, LocalDateTime.now(clock));
         save(appointment, AppointmentChange.PROPOSAL_WITHDRAWN);
@@ -735,7 +762,8 @@ public class BookingService {
                 continue;
             }
             if (app.getStatus() == AppointmentStatus.PENDING) {
-                // Las que ya han pasado se quedan como «Sin respuesta»: no se avisa de nada al cliente
+                // Las que ya han pasado se quedan como estén: con plazo, el programador ya las rechazó (o lo hará) y avisó
+                // a la clienta; las de antes de V48 sin plazo se quedan como «Sin respuesta»
                 if (app.overlaps(start, end) && app.getDateTime().isAfter(CenterClock.now(clock, app.getCenter()))) {
                     rejected.add(app);
                 }
@@ -908,6 +936,77 @@ public class BookingService {
         return expired.size();
     }
 
+    /**
+     * Centros con alguna solicitud que ya no se puede aceptar ({@link Appointment#getResponseFinalAt()}, hora de cada
+     * centro). El programador rechaza después las de cada uno con {@link #expireRequests(Long)}, cada centro en su propia
+     * transacción.
+     */
+    @Transactional(readOnly = true)
+    public List<Long> centersWithExpiredRequests() {
+        // Un día de margen al buscar: cada centro guarda sus horas en su zona horaria
+        return appointmentRepository.findByStatusAndResponseDueAtBefore(AppointmentStatus.PENDING,
+                        LocalDateTime.now(clock).plusDays(1)).stream()
+                .filter(app -> isPastFinalAnswer(app, CenterClock.now(clock, app.getCenter())))
+                .map(app -> app.getCenter().getId())
+                .distinct()
+                .toList();
+    }
+
+    /**
+     * Rechaza las solicitudes del centro que nadie ha contestado y ya no se pueden aceptar: {@value #RESPONSE_MARGIN_HOURS} h
+     * antes de la cita ({@link Appointment#getResponseFinalAt()}). Al pasar su plazo ({@code responseDueAt}) solo se avisa
+     * (AppointmentMailService.sendOverdueNotices): así una cita que el centro aún podía coger no se pierde por un rato sin
+     * mirar el móvil. Quedan rechazadas con {@link #REQUEST_EXPIRED_NOTE} y la clienta recibe un correo para que pida otra
+     * hora. Con el centro bloqueado, como todo cambio de cita: si alguien del equipo la acepta a la vez, uno espera al otro
+     * y no se pisan. Devuelve cuántas.
+     */
+    @Transactional
+    public int expireRequests(Long centerId) {
+        Center center = lockCenter(centerId);
+        LocalDateTime now = CenterClock.now(clock, center);
+        List<Appointment> expired = appointmentRepository.findByCenterIdAndStatus(centerId, AppointmentStatus.PENDING).stream()
+                .filter(app -> isPastFinalAnswer(app, now))
+                .toList();
+        for (Appointment appointment : expired) {
+            // Cuenta como lo que más tardó el centro: todo lo que esperó (ResponseTimeService sube el plazo siguiente)
+            recordResponseTime(appointment);
+            appointment.setStatus(AppointmentStatus.REJECTED);
+            appointment.setWorkerMessage(REQUEST_EXPIRED_NOTE);
+            appointment.recordChange(AppointmentChange.REQUEST_EXPIRED, LocalDateTime.now(clock));
+            save(appointment, AppointmentChange.REQUEST_EXPIRED);
+        }
+        return expired.size();
+    }
+
+    /**
+     * Hasta cuándo puede el centro contestar una solicitud pedida en {@code requestedAt} para las {@code start} (hora del
+     * centro): {@code hours} horas, pero nunca más tarde de {@value #RESPONSE_MARGIN_HOURS} h antes de la cita, para que
+     * a la clienta le dé tiempo a buscar otra hora. Si al pedirla ya faltaban menos de {@value #RESPONSE_MARGIN_HOURS} h
+     * (centros sin antelación mínima o con 1 h), vence a la hora de la cita: hasta entonces el centro aún puede aceptarla.
+     */
+    public static LocalDateTime responseDeadline(LocalDateTime requestedAt, LocalDateTime start, int hours) {
+        LocalDateTime latest = start.minusHours(RESPONSE_MARGIN_HOURS);
+        if (!latest.isAfter(requestedAt)) {
+            return start;
+        }
+        return earliest(requestedAt.plusHours(hours), latest);
+    }
+
+    /** Horas que tiene el centro para contestar una solicitud que se pide ahora (automático o elegido a mano). */
+    public int responseHours(Center center) {
+        return responseTimes.hoursFor(center);
+    }
+
+    /** «Ahora» en la hora del centro, al minuto: el selector de la reserva lo usa en vez de la hora del navegador. */
+    public LocalDateTime centerNow(Center center) {
+        return CenterClock.now(clock, center).truncatedTo(ChronoUnit.MINUTES);
+    }
+
+    /** Mensaje cuando una hora no respeta la antelación mínima del centro. */
+    public static String minNoticeMessage(int hours) {
+        return "Este centro acepta reservas con al menos " + hours + " h de antelación. Elige una hora más adelante.";
+    }
+
     /* =====================================================================
        Ayudas
        ===================================================================== */
@@ -957,6 +1056,7 @@ public class BookingService {
             if (removed && other.getProposals().isEmpty()) {
                 other.setStatus(AppointmentStatus.PENDING);
                 other.setProposalExpiresAt(null);
+                awaitResponse(other, center, CenterClock.now(clock, center));
                 other.recordChange(AppointmentChange.PROPOSAL_WITHDRAWN, LocalDateTime.now(clock));
                 save(other, AppointmentChange.PROPOSAL_WITHDRAWN);
             } else if (removed) {
@@ -1047,6 +1147,45 @@ public class BookingService {
             throw new BusinessRuleException("La hora de esta solicitud ya ha pasado y no se puede aceptar. "
                     + "Si el cliente sigue interesado, ponle una cita nueva.");
         }
+    }
+
+    /**
+     * Antelación mínima del centro para pedir o cambiar una cita desde la web ({@link Center#getMinNoticeHours()}). El
+     * equipo no la tiene: pone y mueve citas desde la agenda cuando quiera.
+     */
+    private static void ensureMinNotice(Center center, LocalDateTime start, LocalDateTime now) {
+        int hours = center.getMinNoticeHours();
+        if (hours > 0 && start.isBefore(now.plusHours(hours))) {
+            throw new BusinessRuleException(minNoticeMessage(hours));
+        }
+    }
+
+    /**
+     * La solicitud empieza (o vuelve a empezar) a esperar respuesta del centro en {@code now} (hora del centro): plazo
+     * nuevo y sin el aviso de «vence pronto» enviado.
+     */
+    private void awaitResponse(Appointment appointment, Center center, LocalDateTime now) {
+        appointment.setResponseDueAt(responseDeadline(now, appointment.getDateTime(), responseTimes.hoursFor(center)));
+        appointment.setResponseReminderSentAt(null);
+        appointment.setOverdueNoticeSentAt(null);
+        appointment.setAwaitingSince(LocalDateTime.now(clock));
+    }
+
+    /**
+     * El centro contesta una solicitud que esperaba respuesta (la acepta, la rechaza o propone otra hora) o vence sin
+     * respuesta: se apunta cuánto tardó, para calcular el plazo automático (ResponseTimeService). Las propuestas que
+     * contesta la clienta y las solicitudes de antes de V50 (sin {@code awaitingSince}) no cuentan.
+     */
+    private void recordResponseTime(Appointment appointment) {
+        if (appointment.getStatus() == AppointmentStatus.PENDING && appointment.getAwaitingSince() != null) {
+            long minutes = ChronoUnit.MINUTES.between(appointment.getAwaitingSince(), LocalDateTime.now(clock));
+            appointment.setResponseMinutes((int) Math.max(0, minutes));
+        }
+        appointment.setAwaitingSince(null);
+    }
+
+    private static boolean isPastFinalAnswer(Appointment appointment, LocalDateTime now) {
+        return appointment.getResponseFinalAt() != null && !appointment.getResponseFinalAt().isAfter(now);
     }
 
     private static void ensureFits(AgendaSnapshot agenda, AgendaSnapshot.Request request) {

@@ -43,14 +43,17 @@ public class AppointmentMediaService {
     private final AppointmentMediaDataRepository mediaData;
     private final AppointmentRepository appointments;
     private final UserRepository users;
+    private final ClientCardService clientCards;
     private final Clock clock;
 
     public AppointmentMediaService(AppointmentMediaRepository media, AppointmentMediaDataRepository mediaData,
-                                   AppointmentRepository appointments, UserRepository users, Clock clock) {
+                                   AppointmentRepository appointments, UserRepository users, ClientCardService clientCards,
+                                   Clock clock) {
         this.media = media;
         this.mediaData = mediaData;
         this.appointments = appointments;
         this.users = users;
+        this.clientCards = clientCards;
         this.clock = clock;
     }
 
@@ -58,14 +61,23 @@ public class AppointmentMediaService {
     public record MediaFile(String contentType, byte[] data) {
     }
 
-    /** Añade una foto o un vídeo a la cita. */
-    public AppointmentMedia add(Long centerId, Long appointmentId, Long workerId, MultipartFile file) {
+    /**
+     * Añade una foto o un vídeo a la cita. Como el resumen, puede enseñar datos de salud: si la clienta tiene cuenta y
+     * no ha dado su consentimiento al centro, hace falta {@code healthConsent} (la regla de la ficha técnica).
+     */
+    public AppointmentMedia add(Long centerId, Long appointmentId, Long workerId, MultipartFile file, boolean healthConsent) {
         if (file == null || file.isEmpty()) {
             throw new BusinessRuleException("Elige una foto o un vídeo.");
         }
         Appointment appointment = editableAppointment(centerId, appointmentId);
         if (media.countByAppointmentId(appointmentId) >= MAX_PER_APPOINTMENT) {
             throw new BusinessRuleException("Cada cita admite " + MAX_PER_APPOINTMENT + " fotos o vídeos. Quita alguno para añadir otro.");
+        }
+        if (clientCards.isHealthConsentMissing(centerId, appointment.getClient())) {
+            if (!healthConsent) {
+                throw new BusinessRuleException(ClientCardService.MEDIA_CONSENT_REQUIRED);
+            }
+            clientCards.recordConsentFromTeam(centerId, appointment.getClient(), workerId);
         }
         boolean video = file.getContentType() != null && file.getContentType().startsWith("video/");
         AppointmentMedia.Kind kind;

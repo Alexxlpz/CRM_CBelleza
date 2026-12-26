@@ -23,9 +23,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.Map;
 
@@ -39,15 +42,18 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Datos de salud y contrato de encargo (RGPD): la ficha técnica solo se guarda con consentimiento de la clienta,
- * abrirla no crea nada, y el dueño del centro acepta el contrato de encargo.
+ * Datos de salud y contrato de encargo (RGPD): la ficha técnica, el resumen del tratamiento y sus fotos y vídeos solo
+ * se guardan con consentimiento de la clienta, abrir la ficha no crea nada, y el dueño del centro acepta el contrato
+ * de encargo.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -247,5 +253,135 @@ class DataProtectionTests {
                 .andExpect(content().string(containsString("Ver centros que tienen tu ficha")))
                 .andExpect(content().string(containsString(carlos.getCenter().getName())))
                 .andExpect(content().string(not(containsString("consent/withdraw"))));
+    }
+    // ---------- Resumen del tratamiento y fotos: la misma regla que la ficha técnica ----------
+
+    private Appointment startedAppointmentOf(User client, String guestName) {
+        Treatment treatment = treatments.findByCenterId(centerId).getFirst();
+        LocalDateTime when = LocalDateTime.now().minusDays(2).withHour(10).withMinute(0).withSecond(0).withNano(0);
+        return appointments.saveAndFlush(Appointment.builder().center(carlos.getCenter()).treatment(treatment)
+                .client(client).guestName(guestName).worker(carlos).status(AppointmentStatus.CONFIRMED)
+                .price(treatment.getPrice()).dateTime(when).createdAt(when.minusDays(1)).build());
+    }
+
+    private ResultActions saveSummary(Appointment app, String summary, String price, boolean consent) throws Exception {
+        var request = post("/worker/appointments/" + app.getId() + "/summary").with(csrf())
+                .with(TestUsers.as(users, LUCIA))
+                .param("summary", summary)
+                .param("alert", "false");
+        if (price != null) {
+            request.param("price", price);
+        }
+        if (consent) {
+            request.param("healthConsent", "true");
+        }
+        return mvc.perform(request);
+    }
+
+    /** Lo justo para que parezca un MP4: tamaño de la caja + «ftyp» + marca. */
+    private static MockMultipartFile video() {
+        byte[] data = new byte[4096];
+        byte[] head = "\0\0\0\u0018ftypisom".getBytes(StandardCharsets.ISO_8859_1);
+        System.arraycopy(head, 0, data, 0, head.length);
+        return new MockMultipartFile("file", "zona.mp4", "video/mp4", data);
+    }
+
+    @Test
+    void theTreatmentSummaryOfAClientWithAccountNeedsHerConsentButThePriceIsAlwaysSaved() throws Exception {
+        Appointment app = startedAppointmentOf(nuria, null);
+
+        // La agenda y la ficha saben que falta: el modal enseña la casilla
+        mvc.perform(get("/worker/clients/" + nuria.getId()).with(TestUsers.as(users, LUCIA)))
+                .andExpect(content().string(containsString("data-summary-consent-missing=\"true\"")))
+                .andExpect(content().string(containsString("treatmentSummaryConsent")));
+
+        saveSummary(app, "Le irritó el sérum de vitamina C", "40", false)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(ClientCardService.SUMMARY_CONSENT_REQUIRED));
+        Appointment untouched = appointments.findById(app.getId()).orElseThrow();
+        assertNull(untouched.getTreatmentSummary());
+        assertEquals(app.getPrice(), untouched.getPrice(), "Nada se guarda a medias");
+        assertFalse(clientCards.hasHealthConsent(centerId, nuria.getId()));
+
+        // Sin resumen, el precio se guarda igual
+        saveSummary(app, "", "40", false)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.price").value(40.0))
+                .andExpect(jsonPath("$.healthConsentMissing").value(true));
+
+        // Con la casilla marcada se guarda y queda apuntado quién lo marcó, para todo el centro (también la ficha)
+        saveSummary(app, "Le irritó el sérum de vitamina C", "40", true)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.treatmentSummary").value("Le irritó el sérum de vitamina C"))
+                .andExpect(jsonPath("$.healthConsentMissing").value(false));
+        ClientCard card = cards.findByCenterIdAndClientId(centerId, nuria.getId()).orElseThrow();
+        assertTrue(card.hasHealthConsent());
+        assertEquals(LUCIA, card.getHealthConsentBy().getEmail());
+        assertNull(card.getUpdatedAt(), "La ficha sigue sin editar: solo se apunta el consentimiento");
+        mvc.perform(get("/worker/clients/" + nuria.getId()).with(TestUsers.as(users, LUCIA)))
+                .andExpect(content().string(containsString("Consentimiento apuntado el")))
+                .andExpect(content().string(containsString("data-summary-consent-missing=\"false\"")));
+    }
+
+    /** Un resumen escrito antes de pedir el consentimiento no impide corregir el precio de esa cita. */
+    @Test
+    void anOldSummaryThatIsNotChangedDoesNotBlockThePrice() throws Exception {
+        Appointment app = startedAppointmentOf(nuria, null);
+        app.setTreatmentSummary("Uñas frágiles");
+        appointments.saveAndFlush(app);
+
+        saveSummary(app, "Uñas frágiles", "33", false).andExpect(status().isOk());
+        assertEquals(33.0, appointments.findById(app.getId()).orElseThrow().getPrice());
+
+        saveSummary(app, "Uñas frágiles y con hongos", "33", false)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(ClientCardService.SUMMARY_CONSENT_REQUIRED));
+        // Marcarlo como aviso es apuntar algo nuevo de su salud: también pide la casilla
+        mvc.perform(post("/worker/appointments/" + app.getId() + "/summary").with(csrf()).with(TestUsers.as(users, LUCIA))
+                        .param("summary", "Uñas frágiles").param("alert", "true").param("price", "33"))
+                .andExpect(status().isConflict());
+        assertEquals("Uñas frágiles", appointments.findById(app.getId()).orElseThrow().getTreatmentSummary());
+    }
+
+    @Test
+    void photosAndVideosOfAClientWithAccountNeedHerConsent() throws Exception {
+        Appointment app = startedAppointmentOf(nuria, null);
+
+        mvc.perform(multipart("/worker/appointments/" + app.getId() + "/media").file(video()).with(csrf())
+                        .with(TestUsers.as(users, LUCIA)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(ClientCardService.MEDIA_CONSENT_REQUIRED));
+        assertFalse(clientCards.hasHealthConsent(centerId, nuria.getId()));
+
+        mvc.perform(multipart("/worker/appointments/" + app.getId() + "/media").file(video()).with(csrf())
+                        .param("healthConsent", "true")
+                        .with(TestUsers.as(users, LUCIA)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.media.length()").value(1))
+                .andExpect(jsonPath("$.healthConsentMissing").value(false));
+        assertTrue(clientCards.hasHealthConsent(centerId, nuria.getId()));
+
+        // Ya dado, la siguiente no pide la casilla
+        mvc.perform(multipart("/worker/appointments/" + app.getId() + "/media").file(video()).with(csrf())
+                        .with(TestUsers.as(users, LUCIA)))
+                .andExpect(status().isOk());
+    }
+
+    /** Sin cuenta (dada de alta en el centro, o una cita sin clienta registrada) lo da en el centro: no hay casilla. */
+    @Test
+    void clientsWithoutAccountDoNotNeedTheBox() throws Exception {
+        Long id = clientCards.createClientManually(centerId,
+                new NewClientForm("Inés Sin Cuenta", "+34 633 444 557", null, null), carlos.getId()).clientId();
+        Appointment manual = startedAppointmentOf(users.findById(id).orElseThrow(), null);
+        Appointment guest = startedAppointmentOf(null, "Marta de paso");
+
+        for (Appointment app : new Appointment[]{manual, guest}) {
+            saveSummary(app, "Reacción leve al tinte de pestañas", "30", false)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.healthConsentMissing").value(false));
+            mvc.perform(multipart("/worker/appointments/" + app.getId() + "/media").file(video()).with(csrf())
+                            .with(TestUsers.as(users, LUCIA)))
+                    .andExpect(status().isOk());
+        }
     }
 }

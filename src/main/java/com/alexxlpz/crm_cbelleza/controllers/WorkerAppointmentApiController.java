@@ -189,14 +189,18 @@ public class WorkerAppointmentApiController {
         return appointmentService.getCalendarAppointment(worker.getCenterId(), id);
     }
 
-    /** Resumen del tratamiento realizado y precio cobrado (agenda y ficha del cliente). Texto vacío = se borra. */
+    /**
+     * Resumen del tratamiento realizado y precio cobrado (agenda y ficha del cliente). Texto vacío = se borra.
+     * {@code healthConsent}: la casilla «La clienta ha dado su consentimiento» del modal.
+     */
     @PostMapping("/worker/appointments/{id}/summary")
     public AppointmentCalendarDTO saveSummary(@AuthenticationPrincipal AppUserDetails worker,
                                               @PathVariable Long id,
                                               @RequestParam(required = false) String summary,
                                               @RequestParam(defaultValue = "false") boolean alert,
-                                              @RequestParam(required = false) Double price) {
-        summaryService.save(worker.getCenterId(), id, worker.getId(), summary, alert, price);
+                                              @RequestParam(required = false) Double price,
+                                              @RequestParam(defaultValue = "false") boolean healthConsent) {
+        summaryService.save(worker.getCenterId(), id, worker.getId(), summary, alert, price, healthConsent);
         return appointmentService.getCalendarAppointment(worker.getCenterId(), id);
     }
 

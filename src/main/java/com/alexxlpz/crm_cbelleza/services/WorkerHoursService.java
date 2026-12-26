@@ -34,13 +34,15 @@ public class WorkerHoursService {
     private final UserRepository users;
     private final OpeningHoursService openingHours;
     private final BookingProperties properties;
+    private final AgendaCache agendaCache;
 
     public WorkerHoursService(WorkerHoursRepository periods, UserRepository users, OpeningHoursService openingHours,
-                              BookingProperties properties) {
+                              BookingProperties properties, AgendaCache agendaCache) {
         this.periods = periods;
         this.users = users;
         this.openingHours = openingHours;
         this.properties = properties;
+        this.agendaCache = agendaCache;
     }
 
     /** Horario propio del profesional; vacío si trabaja todo el horario del centro. */
@@ -99,6 +101,8 @@ public class WorkerHoursService {
 
     public void replace(Long centerId, Long workerId, boolean custom, OpeningHoursForm form) {
         OpeningHours hours = proposed(centerId, workerId, custom, form);
+        // deleteByWorkerId no pasa por Hibernate: los huecos guardados del centro se tiran a mano
+        agendaCache.centerChanged(centerId);
         if (!custom) {
             periods.deleteByWorkerId(workerId);
             return;

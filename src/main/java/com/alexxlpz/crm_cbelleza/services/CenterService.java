@@ -229,6 +229,43 @@ public class CenterService {
         return centerRepository.save(center);
     }
 
+    /** Plazos que puede elegir el dueño para contestar una solicitud antes de que se rechace sola. */
+    public static final List<Integer> REQUEST_RESPONSE_OPTIONS = List.of(2, 6, 12, 24);
+
+    /**
+     * Cuántas horas tiene el equipo para contestar cada solicitud nueva (nunca más tarde de 2 h antes de la cita). Las
+     * solicitudes que ya se habían pedido mantienen el plazo que se le dijo a la clienta.
+     */
+    public Center setRequestResponseHours(Long centerId, int hours) {
+        if (!REQUEST_RESPONSE_OPTIONS.contains(hours)) {
+            throw new BusinessRuleException("Elige uno de los plazos de la lista.");
+        }
+        Center center = getCenterById(centerId);
+        center.setRequestResponseHours(hours);
+        center.setRequestResponseAuto(false);
+        return centerRepository.save(center);
+    }
+
+    /** El plazo para contestar lo calcula Cuquora con lo que tarda el equipo (ResponseTimeService). */
+    public Center setRequestResponseAuto(Long centerId) {
+        Center center = getCenterById(centerId);
+        center.setRequestResponseAuto(true);
+        return centerRepository.save(center);
+    }
+
+    /** Antelación mínima que puede elegir el dueño para las reservas desde la web (0 = sin mínimo). */
+    public static final List<Integer> MIN_NOTICE_OPTIONS = List.of(0, 1, 2, 4, 12, 24, 48);
+
+    /** Con cuántas horas de antelación como mínimo se puede pedir o cambiar una cita desde la web. */
+    public Center setMinNoticeHours(Long centerId, int hours) {
+        if (!MIN_NOTICE_OPTIONS.contains(hours)) {
+            throw new BusinessRuleException("Elige una de las opciones de la lista.");
+        }
+        Center center = getCenterById(centerId);
+        center.setMinNoticeHours(hours);
+        return centerRepository.save(center);
+    }
+
     /** Largo máximo de las normas del centro: unas 6-8 líneas, para que se lean antes de reservar (la columna admite 1000). */
     public static final int BOOKING_RULES_MAX_LENGTH = 500;
 

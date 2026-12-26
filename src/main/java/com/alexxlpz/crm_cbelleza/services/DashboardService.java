@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -66,7 +67,7 @@ public class DashboardService {
         int todayCount = (int) appointments.stream().filter(a -> inTodayList(a, now)).count();
         int tomorrowCount = countAttendedOn(appointments, tomorrow);
         // Las mismas que salen en «Por aprobar»: una solicitud cuya hora ya pasó no se puede aceptar
-        int pending = openRequests(centerId, now).size();
+        int pending = (int) appointmentRepository.countByCenterIdAndStatusAndDateTimeAfter(centerId, AppointmentStatus.PENDING, now);
         int lowStock = (int) inventoryRepository.findByCenterId(centerId).stream()
                 .filter(item -> item.getStock() == 0 || item.isLowStock())
                 .count();
@@ -144,15 +145,19 @@ public class DashboardService {
                             worker != null ? worker.getName() : null,
                             a.getTreatment() != null ? Set.copyOf(a.getTreatment().getWorkerIds()) : Set.of(),
                             phoneOf(a),
-                            WhatsAppLinks.forAppointment(a, now));
+                            WhatsAppLinks.forAppointment(a, now),
+                            RequestDeadlineText.forTeam(a, now));
                 })
                 .toList();
     }
 
-    /** Solicitudes que aún se pueden contestar (su hora no ha pasado), de la más cercana a la más lejana. */
+    /**
+     * Solicitudes que aún se pueden contestar (su hora no ha pasado), de la más cercana a la más lejana, con su cliente,
+     * profesional y tratamiento ya cargados (y quién hace cada tratamiento en una sola consulta más).
+     */
     private List<Appointment> openRequests(Long centerId, LocalDateTime now) {
-        return appointmentRepository.findByCenterIdAndStatusInAndDateTimeAfterOrderByDateTimeAsc(
-                centerId, Set.of(AppointmentStatus.PENDING), now);
+        return appointmentRepository.findByCenterIdAndStatusAndDateTimeAfterOrderByDateTimeAscIdAsc(
+                centerId, AppointmentStatus.PENDING, now);
     }
 
     private static String phoneOf(Appointment a) {
@@ -183,11 +188,12 @@ public class DashboardService {
 
     /**
      * Una solicitud de «Por aprobar»: cuándo, quién, qué y con quién la pidió (nulo = «Cualquiera»). {@code whatsAppUrl}
-     * abre WhatsApp con un saludo sobre la solicitud (nulo si no hay un teléfono válido).
+     * abre WhatsApp con un saludo sobre la solicitud (nulo si no hay un teléfono válido). {@code dueLabel}: hasta cuándo se
+     * puede contestar antes de que se rechace sola («hoy a las 14:30»; nulo en las anteriores a V48 sin plazo).
      */
     public record PendingRequest(Long id, LocalDateTime start, String dayLabel, Long clientId, String clientName, boolean clientHasCard,
                                  String treatmentName, String workerName, Set<Long> treatmentWorkerIds, String clientPhone,
-                                 String whatsAppUrl) {
+                                 String whatsAppUrl, String dueText) {
 
         /** true si ese profesional hace el tratamiento (sin nadie elegido, lo hace todo el equipo). */
         public boolean isDoneBy(Long workerId) {

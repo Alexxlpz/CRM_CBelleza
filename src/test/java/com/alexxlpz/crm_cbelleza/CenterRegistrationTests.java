@@ -118,6 +118,9 @@ class CenterRegistrationTests {
         assertEquals("B12345674", center.getTaxId());
         assertEquals("Atlantic/Canary", center.getTimeZone());
         assertEquals(2, center.getCabins());
+        // Plazos de reserva de un centro nuevo (V48): 2 h de antelación mínima y 12 h para contestar las solicitudes
+        assertEquals(2, center.getMinNoticeHours());
+        assertEquals(12, center.getRequestResponseHours());
         assertEquals(40.4155, center.getLatitude());
         assertEquals("alba@estudioalba.es", center.getEmail());
         assertFalse(center.isPublished());

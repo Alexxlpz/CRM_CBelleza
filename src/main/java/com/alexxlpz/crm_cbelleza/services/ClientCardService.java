@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -147,6 +148,49 @@ public class ClientCardService {
     @Transactional(readOnly = true)
     public boolean hasHealthConsent(Long centerId, Long clientId) {
         return clientCardRepository.findByCenterIdAndClientId(centerId, clientId).map(ClientCard::hasHealthConsent).orElse(false);
+    }
+
+    /** Mensaje si se intenta guardar el resumen de una cita con texto sin el consentimiento de la clienta. */
+    public static final String SUMMARY_CONSENT_REQUIRED = "Para guardar el resumen marca «La clienta ha dado su consentimiento»: "
+            + "puede llevar datos de salud, como reacciones o alergias. Si no lo da, deja el resumen vacío; el precio se guarda igual.";
+    /** Mensaje si se intenta subir una foto o un vídeo al resumen sin el consentimiento de la clienta. */
+    public static final String MEDIA_CONSENT_REQUIRED = "Para añadir fotos o vídeos marca antes «La clienta ha dado su consentimiento»: "
+            + "pueden mostrar datos de salud, como una reacción.";
+
+    /**
+     * Si falta el consentimiento para guardar datos de salud de esta clienta en el centro (ficha técnica, resumen del
+     * tratamiento, fotos y vídeos): tiene cuenta y todavía no lo ha dado. Una clienta sin cuenta (dada de alta por el
+     * centro, o una cita sin clienta registrada) lo da en el propio centro: no hace falta la casilla.
+     */
+    @Transactional(readOnly = true)
+    public boolean isHealthConsentMissing(Long centerId, User client) {
+        return client != null && client.hasAccount() && !hasHealthConsent(centerId, client.getId());
+    }
+
+    /** De los clientes dados, los que ya han dado su consentimiento al centro (la agenda lo pide de una vez). */
+    @Transactional(readOnly = true)
+    public Set<Long> withHealthConsent(Long centerId, Collection<Long> clientIds) {
+        if (clientIds.isEmpty()) {
+            return Set.of();
+        }
+        return clientCardRepository.findByCenterIdAndClientIdIn(centerId, clientIds).stream()
+                .filter(card -> card.getClient() != null && card.hasHealthConsent())
+                .map(card -> card.getClient().getId())
+                .collect(Collectors.toSet());
+    }
+
+    /**
+     * Quien la atiende marca que la clienta ha dado su consentimiento (casilla del resumen del tratamiento). Vale para
+     * todo el centro, como el de la ficha. Si no tiene ficha se crea vacía, sin fecha de edición.
+     */
+    public void recordConsentFromTeam(Long centerId, User client, Long workerId) {
+        ClientCard card = clientCardRepository.findByCenterIdAndClientId(centerId, client.getId())
+                .orElseGet(() -> blankCard(center(centerId), client));
+        if (!card.hasHealthConsent()) {
+            card.setHealthConsentAt(LocalDateTime.now(clock));
+            card.setHealthConsentBy(workerId != null ? userRepository.getReferenceById(workerId) : null);
+            clientCardRepository.save(card);
+        }
     }
 
     /**

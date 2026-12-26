@@ -3,6 +3,7 @@ package com.alexxlpz.crm_cbelleza.services;
 import com.alexxlpz.crm_cbelleza.booking.BookingSource;
 import com.alexxlpz.crm_cbelleza.booking.CenterClock;
 import com.alexxlpz.crm_cbelleza.booking.OpeningHours;
+import com.alexxlpz.crm_cbelleza.dto.AppointmentRow;
 import com.alexxlpz.crm_cbelleza.entities.AgendaBlock;
 import com.alexxlpz.crm_cbelleza.entities.Appointment;
 import com.alexxlpz.crm_cbelleza.entities.AppointmentStatus;
@@ -40,10 +41,13 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 /**
- * Cifras de la pantalla «Análisis» del trabajador. Todo se calcula en memoria sobre las citas y ventas del
- * centro (una consulta de cada), porque la primera visita de un cliente depende de todo su historial.
+ * Cifras de la pantalla «Análisis» del trabajador. Se calculan en memoria sobre las citas y ventas de los meses que
+ * enseña la vista (y del tramo con el que se comparan), no de todo el historial. Lo que sí depende de todo el historial
+ * (la primera visita de cada cliente y «Clientes a recuperar») sale de una consulta agrupada por cliente, y el primer mes
+ * con Cuquora, de la cita y la venta más antiguas.
  * <p>
- * Una visita es una cita completada. Los ingresos son lo cobrado en cada visita ({@code appointments.price})
+ * Una visita es una cita completada: guardada así, o confirmada y ya terminada a la hora del centro (el programador la
+ * marca cada minuto; ver {@link Appointment#statusAt}). Los ingresos son lo cobrado en cada visita ({@code appointments.price})
  * más las ventas de productos a su precio de venta.
  * <p>
  * La ocupación es el tiempo con cita (completadas, confirmadas y las de quien no vino, que también ocuparon el hueco)
@@ -76,6 +80,12 @@ public class AnalyticsService {
     /** Citas que se pierden: anuladas, rechazadas o en las que el cliente no vino. */
     private static final Set<AppointmentStatus> LOST = Set.of(AppointmentStatus.CANCELLED, AppointmentStatus.REJECTED,
             AppointmentStatus.NO_SHOW);
+    /** Estados guardados de una visita: completada, o confirmada que ya ha terminado aunque aún no lo diga. */
+    private static final Set<AppointmentStatus> MAYBE_VISIT = Set.of(AppointmentStatus.COMPLETED, AppointmentStatus.CONFIRMED);
+    /** Citas por venir que cuentan como «ya tiene cita» en «Clientes a recuperar». */
+    private static final Set<AppointmentStatus> UPCOMING = Set.of(AppointmentStatus.CONFIRMED, AppointmentStatus.PENDING,
+            AppointmentStatus.PROPOSED);
+    private static final String FIRST_MONTH_TEXT = "Primer mes con Cuquora: aún no hay con qué comparar";
 
     private final AppointmentRepository appointments;
     private final ProductSaleRepository sales;
@@ -107,8 +117,9 @@ public class AnalyticsService {
 
     /** Últimos {@code months} meses; las cifras de arriba son el mes en curso frente al mismo tramo del anterior. */
     public AnalyticsReport reportFor(Long centerId, int months) {
-        CenterData data = load(centerId);
-        LocalDateTime now = data.now();
+        Center center = centerService.getCenterById(centerId);
+        LocalDateTime now = CenterClock.now(clock, center);
+        Origin origin = origin(center, now);
         YearMonth currentMonth = YearMonth.from(now);
         YearMonth firstMonth = currentMonth.minusMonths(months - 1L);
         Window period = new Window(firstMonth.atDay(1).atStartOfDay(), now);
@@ -116,22 +127,25 @@ public class AnalyticsService {
         // Este mes hasta hoy frente al mismo tramo del mes anterior (no frente al mes entero, que aún no ha acabado)
         LocalDateTime monthStart = currentMonth.atDay(1).atStartOfDay();
         Window current = new Window(monthStart, now);
-        Window previous = currentMonth.minusMonths(1).isBefore(data.start())
-                ? null
-                : new Window(monthStart.minusMonths(1), now.minusMonths(1));
+        Window previous = currentMonth.minusMonths(1).isBefore(origin.start()) ? null : previousMonthSpan(now);
+
+        // Solo se leen las citas y ventas de los meses que se enseñan, del tramo con el que se comparan y de lo que
+        // queda de este mes (lo ya reservado)
+        LocalDateTime from = min(period.from(), previous == null ? current.from() : previous.from());
+        CenterData data = load(center, now, origin, from, currentMonth.plusMonths(1).atDay(1).atStartOfDay());
 
         LocalDateTime monthEnd = currentMonth.atEndOfMonth().atTime(LocalTime.MAX);
         List<Appointment> bookedRestOfMonth = data.all().stream()
-                .filter(a -> a.getStatus() == AppointmentStatus.CONFIRMED)
+                .filter(a -> a.statusAt(now) == AppointmentStatus.CONFIRMED)
                 .filter(a -> a.getDateTime().isAfter(now) && !a.getDateTime().isAfter(monthEnd))
                 .toList();
 
         return build(data, new View(
                 months, null, null, null,
-                monthName(currentMonth) + " hasta hoy",
-                previous == null ? null : "Comparado con el " + dayRange(previous),
+                monthHeadline(currentMonth),
+                previous == null ? null : monthComparisonLabel(previous),
                 null,
-                "Primer mes con Cuquora: aún no hay con qué comparar",
+                FIRST_MONTH_TEXT,
                 "Últimos " + months + " meses",
                 null, null,
                 period, current, previous, null,
@@ -146,9 +160,11 @@ public class AnalyticsService {
      * los meses que hay en los dos.
      */
     public AnalyticsReport yearReportFor(Long centerId, Integer requestedYear) {
-        CenterData data = load(centerId);
-        LocalDateTime now = data.now();
-        int firstYear = data.start().getYear();
+        Center center = centerService.getCenterById(centerId);
+        LocalDateTime now = CenterClock.now(clock, center);
+        Origin origin = origin(center, now);
+        YearMonth start = origin.start();
+        int firstYear = start.getYear();
         int currentYear = now.getYear();
         int year = requestedYear == null ? currentYear : Math.max(firstYear, Math.min(currentYear, requestedYear));
 
@@ -160,7 +176,7 @@ public class AnalyticsService {
         Window previous = null;
         String comparisonNote = null;
         if (year - 1 >= firstYear) {
-            LocalDateTime startOfData = data.start().atDay(1).atStartOfDay();
+            LocalDateTime startOfData = start.atDay(1).atStartOfDay();
             LocalDateTime previousFrom = max(yearStart.minusYears(1), startOfData);
             LocalDateTime previousTo = yearEnd.minusYears(1);
             if (!previousFrom.isAfter(previousTo)) {
@@ -168,10 +184,15 @@ public class AnalyticsService {
                 current = new Window(previousFrom.plusYears(1), yearEnd);
                 if (previousFrom.isAfter(yearStart.minusYears(1))) {
                     comparisonNote = "Solo se comparan los meses que hay en los dos años: el centro empezó con Cuquora en "
-                            + monthName(data.start()).toLowerCase(ES) + " de " + data.start().getYear() + ".";
+                            + monthName(start).toLowerCase(ES) + " de " + start.getYear() + ".";
                 }
             }
         }
+
+        // El año pedido y el anterior (el gráfico pone cada mes junto al mismo mes del año antes); del año en curso,
+        // hasta el final del mes de hoy
+        YearMonth lastLoaded = year == currentYear ? YearMonth.from(now) : YearMonth.of(year, 12);
+        CenterData data = load(center, now, origin, yearStart.minusYears(1), lastLoaded.plusMonths(1).atDay(1).atStartOfDay());
 
         return build(data, new View(
                 0, year,
@@ -187,6 +208,121 @@ public class AnalyticsService {
                 YearMonth.of(year, 1), YearMonth.of(year, 12), true,
                 0, 0,
                 year == currentYear));
+    }
+
+    /**
+     * Las tres cifras del resumen del mes del panel del dueño (ingresos, visitas y clientes nuevos del mes en curso
+     * frente al mismo tramo del anterior): las mismas que las tres primeras de {@link #reportFor}, pero leyendo solo
+     * esos dos meses y, de antes, la primera visita de sus clientes y la fecha del primer dato del centro.
+     */
+    public MonthSummary monthSummary(Long centerId) {
+        Center center = centerService.getCenterById(centerId);
+        LocalDateTime now = CenterClock.now(clock, center);
+        YearMonth currentMonth = YearMonth.from(now);
+        LocalDateTime monthStart = currentMonth.atDay(1).atStartOfDay();
+        Window current = new Window(monthStart, now);
+        // Hay mes anterior con el que comparar si el centro ya usaba Cuquora antes de este mes (ver origin)
+        Window previous = usedBefore(center, now, monthStart) ? previousMonthSpan(now) : null;
+        LocalDateTime from = previous == null ? monthStart : previous.from();
+
+        List<AppointmentRow> visits = appointments.findVisitRows(centerId, MAYBE_VISIT, from, now).stream()
+                .filter(visit -> visit.isVisitAt(now))
+                .toList();
+        Map<Long, LocalDateTime> firstVisit = firstVisitOf(centerId, now, from, visits);
+
+        MainFigures shown = mainFigures(centerId, visits, firstVisit, current);
+        MainFigures before = previous == null ? null : mainFigures(centerId, visits, firstVisit, previous);
+        return new MonthSummary(monthHeadline(currentMonth),
+                previous == null ? null : monthComparisonLabel(previous),
+                FIRST_MONTH_TEXT,
+                mainKpis(shown, before != null ? before : shown, before != null));
+    }
+
+    /** Ingresos, visitas y clientes nuevos de {@code window} con las visitas ya leídas y lo vendido en ese tramo. */
+    private MainFigures mainFigures(Long centerId, List<AppointmentRow> visits, Map<Long, LocalDateTime> firstVisit,
+                                    Window window) {
+        double revenue = 0;
+        int count = 0;
+        Set<Long> newClients = new HashSet<>();
+        for (AppointmentRow visit : visits) {
+            if (window.contains(visit.dateTime())) {
+                revenue += visit.amount();
+                count++;
+                if (window.contains(firstVisit.get(visit.clientId()))) {
+                    newClients.add(visit.clientId());
+                }
+            }
+        }
+        Double sold = sales.sumAmount(centerId, window.from(), window.to());
+        return new MainFigures(revenue + (sold != null ? sold : 0), count, newClients.size());
+    }
+
+    /**
+     * Primera visita en el centro de cada cliente de {@code visits} (las de desde {@code from}), con todo su historial:
+     * la completada más antigua, agrupada en la base de datos, y las confirmadas anteriores que ya han terminado aunque el
+     * programador aún no las haya marcado.
+     */
+    private Map<Long, LocalDateTime> firstVisitOf(Long centerId, LocalDateTime now, LocalDateTime from,
+                                                  List<AppointmentRow> visits) {
+        Map<Long, LocalDateTime> first = new HashMap<>();
+        visits.forEach(visit -> first.merge(visit.clientId(), visit.dateTime(), AnalyticsService::min));
+        if (first.isEmpty()) {
+            return first;
+        }
+        for (Object[] row : appointments.firstDateByClient(centerId, first.keySet(), Set.of(AppointmentStatus.COMPLETED))) {
+            first.merge((Long) row[0], (LocalDateTime) row[1], AnalyticsService::min);
+        }
+        for (AppointmentRow visit : appointments.findVisitRowsBefore(centerId, Set.of(AppointmentStatus.CONFIRMED), from)) {
+            if (first.containsKey(visit.clientId()) && visit.isVisitAt(now)) {
+                first.merge(visit.clientId(), visit.dateTime(), AnalyticsService::min);
+            }
+        }
+        return first;
+    }
+
+    /**
+     * Primer mes con Cuquora: el del alta del centro o, si es anterior (centros demo o migrados), el de su primera cita
+     * o venta. Lo leen dos consultas agregadas, sin cargar el historial.
+     */
+    private Origin origin(Center center, LocalDateTime now) {
+        LocalDateTime first = center.getRegisteredAt() != null ? center.getRegisteredAt() : now;
+        LocalDateTime firstAppointment = appointments.findFirstDateTime(center.getId());
+        LocalDateTime firstSale = sales.findFirstSoldAt(center.getId());
+        if (firstAppointment != null) {
+            first = min(first, firstAppointment);
+        }
+        if (firstSale != null) {
+            first = min(first, firstSale);
+        }
+        return new Origin(YearMonth.from(first), firstSale != null);
+    }
+
+    /** El primer momento con Cuquora (ver {@link #origin}) es anterior a {@code moment}, con las menos consultas posibles. */
+    private boolean usedBefore(Center center, LocalDateTime now, LocalDateTime moment) {
+        LocalDateTime registered = center.getRegisteredAt() != null ? center.getRegisteredAt() : now;
+        if (registered.isBefore(moment)) {
+            return true;
+        }
+        LocalDateTime firstAppointment = appointments.findFirstDateTime(center.getId());
+        if (firstAppointment != null && firstAppointment.isBefore(moment)) {
+            return true;
+        }
+        LocalDateTime firstSale = sales.findFirstSoldAt(center.getId());
+        return firstSale != null && firstSale.isBefore(moment);
+    }
+
+    /** El mismo tramo del mes anterior: del día 1 al de hoy, hasta esta hora. */
+    private static Window previousMonthSpan(LocalDateTime now) {
+        LocalDateTime monthStart = YearMonth.from(now).atDay(1).atStartOfDay();
+        return new Window(monthStart.minusMonths(1), now.minusMonths(1));
+    }
+
+    private static String monthHeadline(YearMonth month) {
+        return monthName(month) + " hasta hoy";
+    }
+
+    private static String monthComparisonLabel(Window previous) {
+        return "Comparado con el " + dayRange(previous);
     }
 
     private AnalyticsReport build(CenterData data, View view) {
@@ -216,11 +352,7 @@ public class AnalyticsService {
 
         ChangeBreakdown changes = view.changeWindow() == null || before == null ? null
                 : changes(shown, before, comparedVisits, previousVisits);
-        LocalDateTime sourcesSince = data.all().stream()
-                .filter(a -> a.getBookingSource() != null)
-                .map(AnalyticsService::requestedAt)
-                .min(Comparator.naturalOrder())
-                .orElse(null);
+        LocalDateTime sourcesSince = appointments.findFirstSourcedRequest(data.centerId());
         List<SourceRow> sources = sources(data, period, view.current(), view.previous(), sourcesSince);
 
         return new AnalyticsReport(
@@ -248,52 +380,104 @@ public class AnalyticsService {
                 sources.stream().mapToInt(SourceRow::count).sum(),
                 sourcesSince == null ? null : dayLabel(sourcesSince.toLocalDate()),
                 sourcesSince != null && period.from().isBefore(sourcesSince),
-                !data.visits().isEmpty() || !data.sales().isEmpty());
+                data.hasData());
     }
 
-    private CenterData load(Long centerId) {
-        Center center = centerService.getCenterById(centerId);
-        LocalDateTime now = CenterClock.now(clock, center);
-        List<Appointment> all = appointments.findByCenterIdOrderByDateTimeDesc(centerId);
-        List<ProductSale> centerSales = sales.findByCenterId(centerId);
+    /**
+     * Lo que necesita una vista de «Análisis». Las citas y ventas, enteras, solo de [{@code from}, {@code to}): los
+     * meses que se enseñan y el tramo con el que se comparan. Del resto del historial solo hace falta, por cliente,
+     * cuántas visitas tiene, la primera y la última y lo que ha dejado («cliente nuevo», «clientes a recuperar»), y
+     * eso lo agrupa la base de datos.
+     */
+    private CenterData load(Center center, LocalDateTime now, Origin origin, LocalDateTime from, LocalDateTime to) {
+        Long centerId = center.getId();
+        List<Appointment> all = appointments.findByCenterIdAndDateTimeGreaterThanEqualAndDateTimeLessThanOrderByDateTimeDesc(
+                centerId, from, to);
+        List<ProductSale> centerSales = sales.findByCenterIdAndSoldAtGreaterThanEqualAndSoldAtLessThanOrderByIdAsc(
+                centerId, from, to);
         List<Appointment> visits = all.stream()
-                .filter(a -> a.getStatus() == AppointmentStatus.COMPLETED && a.getClient() != null)
+                .filter(a -> a.statusAt(now) == AppointmentStatus.COMPLETED && a.getClient() != null)
                 .sorted(Comparator.comparing(Appointment::getDateTime))
                 .toList();
-        Map<Long, LocalDateTime> firstVisit = new HashMap<>();
-        for (Appointment visit : visits) {
-            firstVisit.putIfAbsent(visit.getClient().getId(), visit.getDateTime());
-        }
 
-        // Primer mes con Cuquora: el alta del centro o, si es anterior (centros demo o migrados), su primer dato
-        LocalDateTime first = center.getRegisteredAt() != null ? center.getRegisteredAt() : now;
-        for (Appointment appointment : all) {
-            first = min(first, appointment.getDateTime());
+        Map<Long, ClientHistory> history = clientHistory(centerId, now);
+        Map<Long, LocalDateTime> firstVisit = new HashMap<>();
+        history.forEach((clientId, client) -> firstVisit.put(clientId, client.firstVisit()));
+        // Por si una cita ha cambiado entre una consulta y otra: cada visita leída tiene su primera visita
+        visits.forEach(visit -> firstVisit.merge(visit.getClient().getId(), visit.getDateTime(), AnalyticsService::min));
+        boolean hasData = !history.isEmpty() || origin.hasSales();
+
+        LocalDateTime startOfData = origin.start().atDay(1).atStartOfDay();
+        Map<BookingSource, List<LocalDateTime>> sourced = new EnumMap<>(BookingSource.class);
+        for (Object[] row : appointments.findSourcesRequestedBetween(centerId, from, to)) {
+            sourced.computeIfAbsent((BookingSource) row[0], s -> new ArrayList<>()).add((LocalDateTime) row[1]);
         }
-        for (ProductSale sale : centerSales) {
-            first = min(first, sale.getSoldAt());
-        }
-        YearMonth start = YearMonth.from(first);
-        return new CenterData(centerId, now, all, visits, centerSales, firstVisit, start,
+        return new CenterData(centerId, now, all, visits, centerSales, firstVisit, history, sourced, hasData, origin.start(),
                 center.getCabins() != null ? Math.max(1, center.getCabins()) : 1,
                 openingHours.forCenter(centerId), workerHours.forCenter(centerId),
                 users.findByCenterIdAndRole(centerId, Role.WORKER),
                 blocks.findByCenterIdAndEndsAtAfterAndStartsAtBeforeOrderByStartsAtAsc(centerId,
-                        start.atDay(1).atStartOfDay(), now));
+                        max(startOfData, from), now));
+    }
+
+    /**
+     * Visitas de cada cliente en todo el historial del centro: las completadas, agrupadas en la base de datos, más las
+     * confirmadas que ya han terminado y el programador aún no ha marcado (normalmente ninguna).
+     */
+    private Map<Long, ClientHistory> clientHistory(Long centerId, LocalDateTime now) {
+        Map<Long, ClientHistory> history = new HashMap<>();
+        for (Object[] row : appointments.summarizeByClient(centerId, AppointmentStatus.COMPLETED)) {
+            Long clientId = (Long) row[0];
+            history.put(clientId, new ClientHistory(clientId, (String) row[1], row[2] != null,
+                    ((Number) row[3]).intValue(), (LocalDateTime) row[4], (LocalDateTime) row[5],
+                    row[6] != null ? ((Number) row[6]).doubleValue() : 0));
+        }
+        List<AppointmentRow> unmarked = appointments.findVisitRowsBefore(centerId, Set.of(AppointmentStatus.CONFIRMED), now)
+                .stream()
+                .filter(visit -> visit.isVisitAt(now))
+                .toList();
+        if (unmarked.isEmpty()) {
+            return history;
+        }
+        Set<Long> unknown = new HashSet<>();
+        unmarked.forEach(visit -> {
+            if (!history.containsKey(visit.clientId())) {
+                unknown.add(visit.clientId());
+            }
+        });
+        Map<Long, User> clients = new HashMap<>();
+        users.findAllById(unknown).forEach(client -> clients.put(client.getId(), client));
+        for (AppointmentRow visit : unmarked) {
+            ClientHistory known = history.get(visit.clientId());
+            if (known == null) {
+                User client = clients.get(visit.clientId());
+                known = new ClientHistory(visit.clientId(), client != null ? client.getName() : null,
+                        client != null && client.isDeleted(), 0, visit.dateTime(), visit.dateTime(), 0);
+            }
+            history.put(visit.clientId(), known.plus(visit));
+        }
+        return history;
     }
 
     private static List<Kpi> kpis(PeriodFigures shown, PeriodFigures before) {
         PeriodFigures base = before != null ? before : shown;
         boolean compare = before != null;
-        return List.of(
-                Kpi.of("Ingresos", "lucide-wallet", shown.revenue(), base.revenue(), Format.MONEY, true, compare),
-                Kpi.of("Visitas", "lucide-calendar-check-2", shown.visits(), base.visits(), Format.NUMBER, true, compare),
-                Kpi.of("Clientes nuevos", "lucide-user-plus", shown.newClients(), base.newClients(), Format.NUMBER, true, compare),
+        List<Kpi> kpis = new ArrayList<>(mainKpis(shown.main(), base.main(), compare));
+        kpis.addAll(List.of(
                 Kpi.of("Ticket medio", "lucide-receipt", shown.averageTicket(), base.averageTicket(), Format.MONEY, true, compare),
                 Kpi.of("Ocupación de la agenda", "lucide-gauge", shown.occupancy(), base.occupancy(), Format.PERCENT, true, compare),
                 Kpi.of("Clientes atendidos", "lucide-users", shown.clients(), base.clients(), Format.NUMBER, true, compare),
                 Kpi.of("Visitas de clientes que repiten", "lucide-repeat", shown.returningShare(), base.returningShare(), Format.PERCENT, true, compare),
-                Kpi.of("Anuladas, rechazadas o no vino", "lucide-calendar-x-2", shown.cancelledShare(), base.cancelledShare(), Format.PERCENT, false, compare));
+                Kpi.of("Anuladas, rechazadas o no vino", "lucide-calendar-x-2", shown.cancelledShare(), base.cancelledShare(), Format.PERCENT, false, compare)));
+        return List.copyOf(kpis);
+    }
+
+    /** Las tres primeras cifras: las de «Análisis» y las del resumen del mes del panel del dueño. */
+    private static List<Kpi> mainKpis(MainFigures shown, MainFigures base, boolean compare) {
+        return List.of(
+                Kpi.of("Ingresos", "lucide-wallet", shown.revenue(), base.revenue(), Format.MONEY, true, compare),
+                Kpi.of("Visitas", "lucide-calendar-check-2", shown.visits(), base.visits(), Format.NUMBER, true, compare),
+                Kpi.of("Clientes nuevos", "lucide-user-plus", shown.newClients(), base.newClients(), Format.NUMBER, true, compare));
     }
 
     private static PeriodFigures figures(CenterData data, Window window) {
@@ -308,11 +492,12 @@ public class AnalyticsService {
         int decided = 0;
         int lost = 0;
         for (Appointment appointment : data.all()) {
-            if (!window.contains(appointment.getDateTime()) || appointment.getStatus().isOpen()) {
+            AppointmentStatus status = appointment.statusAt(data.now());
+            if (!window.contains(appointment.getDateTime()) || status.isOpen()) {
                 continue;
             }
             decided++;
-            if (LOST.contains(appointment.getStatus())) {
+            if (LOST.contains(status)) {
                 lost++;
             }
         }
@@ -355,7 +540,7 @@ public class AnalyticsService {
         long booked = 0;
         Map<Long, Long> bookedByWorker = new HashMap<>();
         for (Appointment appointment : data.all()) {
-            if (!OCCUPYING.contains(appointment.getStatus()) || !window.contains(appointment.getDateTime())
+            if (!OCCUPYING.contains(appointment.statusAt(data.now())) || !window.contains(appointment.getDateTime())
                     || appointment.getTreatment() == null) {
                 continue;
             }
@@ -531,43 +716,29 @@ public class AnalyticsService {
 
     /**
      * Clientes que venían a menudo (dos visitas o más) y llevan mucho sin venir ni tener cita: los que conviene llamar.
-     * «Mucho» es el doble de lo que suele tardar en volver, y nunca menos de {@link #MIN_DAYS_AWAY} días.
+     * «Mucho» es el doble de lo que suele tardar en volver, y nunca menos de {@link #MIN_DAYS_AWAY} días. Sale del
+     * historial agrupado por cliente ({@link #clientHistory}), no de las citas del periodo.
      */
-    private static List<ClientRow> clientsToWinBack(CenterData data) {
+    private List<ClientRow> clientsToWinBack(CenterData data) {
         LocalDateTime now = data.now();
-        Set<Long> withUpcoming = new HashSet<>();
-        for (Appointment appointment : data.all()) {
-            AppointmentStatus status = appointment.getStatus();
-            if (appointment.getClient() != null && appointment.getDateTime().isAfter(now)
-                    && (status == AppointmentStatus.CONFIRMED || status.isOpen())) {
-                withUpcoming.add(appointment.getClient().getId());
-            }
-        }
-        Map<Long, List<Appointment>> byClient = new LinkedHashMap<>();
-        for (Appointment visit : data.visits()) {
-            byClient.computeIfAbsent(visit.getClient().getId(), id -> new ArrayList<>()).add(visit);
-        }
+        Set<Long> withUpcoming = new HashSet<>(appointments.findClientIdsWithAppointmentsAfter(data.centerId(), now, UPCOMING));
         List<ClientRow> rows = new ArrayList<>();
-        byClient.forEach((clientId, clientVisits) -> {
-            // Quien ha borrado su cuenta no se puede recuperar: ya no hay forma de llamarle
-            if (clientVisits.size() < 2 || withUpcoming.contains(clientId) || clientVisits.getFirst().getClient().isDeleted()) {
-                return;
-            }
-            LocalDateTime first = clientVisits.getFirst().getDateTime();
-            LocalDateTime last = clientVisits.getLast().getDateTime();
-            long usualGap = Duration.between(first, last).toDays() / (clientVisits.size() - 1);
-            long daysAway = ChronoUnit.DAYS.between(last.toLocalDate(), now.toLocalDate());
-            if (daysAway >= Math.max(MIN_DAYS_AWAY, 2 * usualGap)) {
-                double spent = clientVisits.stream().mapToDouble(AnalyticsService::price).sum();
-                User client = clientVisits.getFirst().getClient();
-                rows.add(new ClientRow(clientId, client.getName(), clientVisits.size(), spent,
-                        last.toLocalDate(), daysAway, Math.max(1, usualGap)));
-            }
-        });
-        return rows.stream()
-                .sorted(Comparator.comparingDouble(ClientRow::spent).reversed())
-                .limit(CLIENT_LIST_SIZE)
-                .toList();
+        data.history().values().stream()
+                // Quien ha borrado su cuenta no se puede recuperar: ya no hay forma de llamarle
+                .filter(client -> client.visits() >= 2 && !withUpcoming.contains(client.clientId()) && !client.deleted())
+                // A igual gasto, primero quien empezó a venir antes (el orden de siempre)
+                .sorted(Comparator.comparingLong((ClientHistory client) -> Math.round(client.spent() * 100)).reversed()
+                        .thenComparing(ClientHistory::firstVisit)
+                        .thenComparing(ClientHistory::clientId))
+                .forEach(client -> {
+                    long usualGap = Duration.between(client.firstVisit(), client.lastVisit()).toDays() / (client.visits() - 1);
+                    long daysAway = ChronoUnit.DAYS.between(client.lastVisit().toLocalDate(), now.toLocalDate());
+                    if (rows.size() < CLIENT_LIST_SIZE && daysAway >= Math.max(MIN_DAYS_AWAY, 2 * usualGap)) {
+                        rows.add(new ClientRow(client.clientId(), client.name(), client.visits(), client.spent(),
+                                client.lastVisit().toLocalDate(), daysAway, Math.max(1, usualGap)));
+                    }
+                });
+        return rows;
     }
 
     private static List<RankRow> treatmentRanking(List<Appointment> periodVisits, List<Appointment> compared,
@@ -642,17 +813,13 @@ public class AnalyticsService {
 
     private static Map<BookingSource, Integer> sourceCounts(CenterData data, Window window) {
         Map<BookingSource, Integer> counts = new EnumMap<>(BookingSource.class);
-        for (Appointment appointment : data.all()) {
-            if (appointment.getBookingSource() != null && window.contains(requestedAt(appointment))) {
-                counts.merge(appointment.getBookingSource(), 1, Integer::sum);
+        data.sourced().forEach((source, requests) -> {
+            int inWindow = (int) requests.stream().filter(window::contains).count();
+            if (inWindow > 0) {
+                counts.put(source, inWindow);
             }
-        }
+        });
         return counts;
-    }
-
-    /** Cuándo se pidió la cita (las muy antiguas no lo tienen: su fecha). */
-    private static LocalDateTime requestedAt(Appointment appointment) {
-        return appointment.getCreatedAt() != null ? appointment.getCreatedAt() : appointment.getDateTime();
     }
 
     private List<TeamRow> team(CenterData data, Window period, List<Appointment> periodVisits, List<Appointment> compared,
@@ -670,7 +837,7 @@ public class AnalyticsService {
         }
         Map<Long, Integer> noShows = new HashMap<>();
         for (Appointment appointment : data.all()) {
-            if (appointment.getStatus() == AppointmentStatus.NO_SHOW && appointment.getWorker() != null
+            if (appointment.statusAt(data.now()) == AppointmentStatus.NO_SHOW && appointment.getWorker() != null
                     && period.contains(appointment.getDateTime())) {
                 noShows.merge(appointment.getWorker().getId(), 1, Integer::sum);
             }
@@ -807,11 +974,30 @@ public class AnalyticsService {
         }
     }
 
-    /** Todo lo del centro que hace falta para cualquier vista; {@code start}: primer mes con Cuquora. */
+    /**
+     * Lo del centro que hace falta para una vista. {@code all}, {@code visits} y {@code sales}: solo los meses que se
+     * leen (ver {@link #load}); {@code firstVisit} y {@code history}: todo el historial, por cliente; {@code sourced}:
+     * cuándo se pidió cada reserva con origen de esos meses; {@code hasData}: alguna visita o venta en todo el
+     * historial; {@code start}: primer mes con Cuquora.
+     */
     record CenterData(Long centerId, LocalDateTime now, List<Appointment> all, List<Appointment> visits,
-                      List<ProductSale> sales, Map<Long, LocalDateTime> firstVisit, YearMonth start,
+                      List<ProductSale> sales, Map<Long, LocalDateTime> firstVisit, Map<Long, ClientHistory> history,
+                      Map<BookingSource, List<LocalDateTime>> sourced, boolean hasData, YearMonth start,
                       int cabins, OpeningHours hours, Map<Long, OpeningHours> workerHours, List<User> team,
                       List<AgendaBlock> blocks) {
+    }
+
+    /** Primer mes con Cuquora y si el centro ha vendido algo alguna vez. */
+    private record Origin(YearMonth start, boolean hasSales) {
+    }
+
+    /** Visitas de un cliente en todo el historial del centro: cuántas, la primera y la última, y lo que ha dejado. */
+    record ClientHistory(Long clientId, String name, boolean deleted, int visits, LocalDateTime firstVisit,
+                         LocalDateTime lastVisit, double spent) {
+        ClientHistory plus(AppointmentRow visit) {
+            return new ClientHistory(clientId, name, deleted, visits + 1, min(firstVisit, visit.dateTime()),
+                    max(lastVisit, visit.dateTime()), spent + visit.amount());
+        }
     }
 
     /** {@code share}: % de ocupación del centro (null si no había nada que atender); {@code byWorker}: el de cada uno. */
@@ -832,6 +1018,13 @@ public class AnalyticsService {
 
     private record PeriodFigures(double revenue, int visits, int newClients, double averageTicket,
                                  double returningShare, double cancelledShare, int clients, double occupancy) {
+        MainFigures main() {
+            return new MainFigures(revenue, visits, newClients);
+        }
+    }
+
+    /** Ingresos, visitas y clientes nuevos de un tramo. */
+    private record MainFigures(double revenue, int visits, int newClients) {
     }
 
     private static final class MonthTotals {
@@ -853,6 +1046,13 @@ public class AnalyticsService {
     }
 
     public enum Format { MONEY, NUMBER, PERCENT }
+
+    /**
+     * Resumen del mes del panel del dueño: el titular («Diciembre hasta hoy»), con qué se compara (null si es el primer
+     * mes con Cuquora: entonces {@code noComparisonText}) y las tres primeras cifras de «Análisis».
+     */
+    public record MonthSummary(String headline, String comparisonLabel, String noComparisonText, List<Kpi> kpis) {
+    }
 
     /**
      * Cifra del periodo frente al tramo comparable. {@code change}: variación en % (o en puntos si la cifra ya es un

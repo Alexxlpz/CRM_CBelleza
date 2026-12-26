@@ -21,6 +21,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Period;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -280,13 +281,16 @@ public class ReviewService {
     }
 
     public CenterRating rating(Long centerId) {
-        return ratings().getOrDefault(centerId, CenterRating.NONE);
+        return ratings(List.of(centerId)).getOrDefault(centerId, CenterRating.NONE);
     }
 
-    /** Nota de todos los centros con reseñas, en una consulta (buscador). */
-    public Map<Long, CenterRating> ratings() {
+    /** Nota de esos centros (los que no tienen reseñas no salen), en una consulta (buscador). */
+    public Map<Long, CenterRating> ratings(Collection<Long> centerIds) {
+        if (centerIds.isEmpty()) {
+            return Map.of();
+        }
         Map<Long, CenterRating> byCenter = new HashMap<>();
-        for (Object[] row : reviews.ratingByCenter()) {
+        for (Object[] row : reviews.ratingByCenter(centerIds)) {
             byCenter.put((Long) row[0], new CenterRating(((Number) row[1]).doubleValue(), ((Number) row[2]).longValue()));
         }
         return byCenter;

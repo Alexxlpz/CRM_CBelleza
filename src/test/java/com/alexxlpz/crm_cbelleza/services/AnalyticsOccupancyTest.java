@@ -45,7 +45,8 @@ class AnalyticsOccupancyTest {
     }
 
     private CenterData data(List<Appointment> all, List<AgendaBlock> blocks) {
-        return new CenterData(1L, WEDNESDAY.atTime(23, 0), all, List.of(), List.of(), Map.of(), YearMonth.from(WEDNESDAY),
+        return new CenterData(1L, WEDNESDAY.atTime(23, 0), all, List.of(), List.of(), Map.of(), Map.of(), Map.of(), true,
+                YearMonth.from(WEDNESDAY),
                 2, centerHours, Map.of(lucia.getId(), luciaHours), List.of(carlos, lucia), blocks);
     }
 

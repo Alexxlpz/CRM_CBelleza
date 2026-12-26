@@ -365,8 +365,9 @@ a.today-client:hover {
     margin: 0 6px 0 4px;
 }
 
-/* Respuesta al recordatorio: confirmada en verde; sin contestar, en gris */
-.today-attendance {
+/* Respuesta al recordatorio: confirmada en verde; sin contestar, en gris. «Por aprobar»: cuándo vence la solicitud */
+.today-attendance,
+.request-due {
     display: flex;
     align-items: center;
     gap: 6px;

@@ -34,6 +34,7 @@ import com.alexxlpz.crm_cbelleza.services.CenterService;
 import com.alexxlpz.crm_cbelleza.services.UserService;
 import com.alexxlpz.crm_cbelleza.services.WorkerHoursService;
 import com.alexxlpz.crm_cbelleza.services.HoursChangeService;
+import com.alexxlpz.crm_cbelleza.services.ResponseTimeService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -76,6 +77,7 @@ public class WorkerCenterController {
     private final SiteModelAdvice site;
     private final WorkerHoursService workerHours;
     private final HoursChangeService hoursChange;
+    private final ResponseTimeService responseTimes;
     private final Clock clock;
 
     public WorkerCenterController(CenterService centerService,
@@ -92,8 +94,10 @@ public class WorkerCenterController {
                                   SiteModelAdvice site,
                                   WorkerHoursService workerHours,
                                   HoursChangeService hoursChange,
+                                  ResponseTimeService responseTimes,
                                   Clock clock) {
         this.clock = clock;
+        this.responseTimes = responseTimes;
         this.workerHours = workerHours;
         this.hoursChange = hoursChange;
         this.team = team;
@@ -115,6 +119,8 @@ public class WorkerCenterController {
     static final String BOOKINGS = "reservas";
     static final String TEAM = "equipo";
     static final String ACCOUNT = "cuenta";
+    /** Valor de «Automático» en el plazo para contestar las solicitudes. */
+    static final String AUTO_RESPONSE = "auto";
     private static final Map<String, String> SECTION_TITLES = Map.of(
             CENTER, "Centro", BOOKINGS, "Reservas", TEAM, "Equipo", ACCOUNT, "Mi cuenta");
     /** Campo que no vale ({@link com.alexxlpz.crm_cbelleza.exceptions.FieldException}) → id del input en la página. */
@@ -185,6 +191,8 @@ public class WorkerCenterController {
                 model.addAttribute("shortLink", site.siteUrl() + "/c/" + centerService.shortSlug(center));
                 model.addAttribute("loyaltyModes", LoyaltyMode.values());
                 model.addAttribute("bookingRulesMaxLength", CenterService.BOOKING_RULES_MAX_LENGTH);
+                model.addAttribute("responseTimes", responseTimes.forCenter(center));
+                model.addAttribute("minAnswered", ResponseTimeService.MIN_ANSWERED);
             }
             case TEAM -> {
                 model.addAttribute("teamMembers", team.members(centerId));
@@ -542,6 +550,44 @@ public class WorkerCenterController {
                 ? "Guardado: tus clientes podrán anular sus citas desde la web hasta que empiecen."
                 : "Guardado: tus clientes podrán anular sus citas desde la web hasta " + hours
                         + " h antes. Después tendrán que llamaros.");
+        return "redirect:/worker/center/reservas";
+    }
+
+    /**
+     * Cuántas horas tiene el equipo para contestar una solicitud antes de que se rechace sola: «auto» (lo calcula
+     * ResponseTimeService con lo que tardáis de verdad) o 2, 6, 12 o 24.
+     */
+    @PostMapping("/worker/center/response-hours")
+    public String updateResponseHours(@AuthenticationPrincipal AppUserDetails worker,
+                                      @RequestParam String hours,
+                                      RedirectAttributes redirect) {
+        if (AUTO_RESPONSE.equals(hours)) {
+            Center center = centerService.setRequestResponseAuto(worker.getCenterId());
+            redirect.addFlashAttribute("bookingsMessage", "Guardado: el plazo para contestar irá según lo que tardéis de verdad."
+                    + " Ahora es de " + responseTimes.forCenter(center).hours() + " h. Las solicitudes que ya tenéis mantienen su plazo.");
+            return "redirect:/worker/center/reservas";
+        }
+        int chosen;
+        try {
+            chosen = Integer.parseInt(hours);
+        } catch (NumberFormatException e) {
+            throw new BusinessRuleException("Elige uno de los plazos de la lista.");
+        }
+        centerService.setRequestResponseHours(worker.getCenterId(), chosen);
+        redirect.addFlashAttribute("bookingsMessage", "Guardado: tendréis " + chosen + " h para contestar cada solicitud nueva"
+                + " (si la cita es antes, hasta 2 h antes de su hora). Las que ya tenéis mantienen su plazo.");
+        return "redirect:/worker/center/reservas";
+    }
+
+    /** Antelación mínima para pedir o cambiar una cita desde la web (0 = sin mínimo). El equipo no la tiene en la agenda. */
+    @PostMapping("/worker/center/min-notice")
+    public String updateMinNotice(@AuthenticationPrincipal AppUserDetails worker,
+                                  @RequestParam int hours,
+                                  RedirectAttributes redirect) {
+        centerService.setMinNoticeHours(worker.getCenterId(), hours);
+        redirect.addFlashAttribute("bookingsMessage", hours == 0
+                ? "Guardado: tus clientes podrán pedir cualquier hora libre desde la web, aunque sea dentro de un rato."
+                : "Guardado: tus clientes podrán pedir o cambiar citas desde la web con al menos " + hours + " h de antelación.");
         return "redirect:/worker/center/reservas";
     }
 

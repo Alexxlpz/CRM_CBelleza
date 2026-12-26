@@ -42,8 +42,9 @@ public class AppointmentMediaController {
     @PostMapping("/worker/appointments/{id}/media")
     public AppointmentCalendarDTO upload(@AuthenticationPrincipal AppUserDetails worker,
                                          @PathVariable Long id,
-                                         @RequestParam(required = false) MultipartFile file) {
-        mediaService.add(worker.getCenterId(), id, worker.getId(), file);
+                                         @RequestParam(required = false) MultipartFile file,
+                                         @RequestParam(defaultValue = "false") boolean healthConsent) {
+        mediaService.add(worker.getCenterId(), id, worker.getId(), file, healthConsent);
         return appointmentService.getCalendarAppointment(worker.getCenterId(), id);
     }
 

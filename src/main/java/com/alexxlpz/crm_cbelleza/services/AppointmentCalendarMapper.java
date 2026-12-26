@@ -48,6 +48,9 @@ public class AppointmentCalendarMapper {
                             .toList()
                         : List.of())
                 .proposalExpiresAt(app.getProposalExpiresAt() != null ? app.getProposalExpiresAt().toString() : null)
+                .responseDueAt(app.getStatus() == AppointmentStatus.PENDING && app.getResponseDueAt() != null
+                        ? app.getResponseDueAt().toString() : null)
+                .responseText(RequestDeadlineText.forTeam(app, now))
                 .treatmentSummary(app.getTreatmentSummary())
                 .treatmentAlert(app.isTreatmentAlert())
                 .summaryEditable(app.isSummaryEditableAt(now))

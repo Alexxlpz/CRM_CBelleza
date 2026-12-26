@@ -31,9 +31,11 @@
                 <div th:replace="~{client/fragments/confirm-email :: box(${emailToConfirm}, ${bookingPath})}"></div>
             </th:block>
 
+            <!--/* data-center-now y data-min-notice: el selector calcula «ahora» con la hora del centro y quita las horas sin
+                 la antelación mínima; data-response-hours: plazo del centro para contestar la solicitud */-->
             <form th:action="@{/client/booking}" method="post" id="bookingForm" novalidate
                   th:classappend="${not #lists.isEmpty(treatments)} ? 'booking-form--split'"
-                  th:attr="data-rebook=${selectedTreatmentId != null}">
+                  th:attr="data-rebook=${selectedTreatmentId != null},data-center-now=${centerNow},data-min-notice=${center.minNoticeHours},data-response-hours=${center.autoAcceptBookings ? null : responseHours}">
                 <input type="hidden" name="centerId" th:value="${center.id}">
 
                 <!-- 1. Selectable Treatments list -->
@@ -42,10 +44,10 @@
                     <!-- Solo si hay ofertas: filtra la misma lista, el servicio elegido no se pierde al cambiar -->
                     <div class="view-toggle view-toggle--always booking-filter" role="group" aria-label="Mostrar servicios"
                          th:if="${offerCount > 0}">
-                        <button type="button" class="view-toggle-btn" data-booking-filter="all" tabindex="-1" aria-pressed="true">
+                        <button type="button" class="view-toggle-btn" data-booking-filter="all" aria-pressed="true">
                             <i class="lucide-list" aria-hidden="true"></i> Todos los servicios
                         </button>
-                        <button type="button" class="view-toggle-btn" data-booking-filter="offers" tabindex="-1" aria-pressed="false">
+                        <button type="button" class="view-toggle-btn" data-booking-filter="offers" aria-pressed="false">
                             <i class="lucide-tag" aria-hidden="true"></i> En oferta
                             <span class="booking-filter-count" th:text="${offerCount}">2</span>
                         </button>
@@ -75,7 +77,7 @@
                         </label>
                     </div>
                     <!-- En móvil, tras elegir servicio la lista se pliega al elegido (booking-picker.js) -->
-                    <button type="button" class="btn btn-secondary btn-sm booking-change-service" id="changeService" tabindex="-1" hidden>
+                    <button type="button" class="btn btn-secondary btn-sm booking-change-service" id="changeService" hidden>
                         <i class="lucide-pen-line" aria-hidden="true"></i> Cambiar de servicio
                     </button>
                     <div th:if="${#lists.isEmpty(treatments)}" class="no-appointments-box">
@@ -100,8 +102,15 @@
                     <p class="booking-mode" th:if="${center.autoAcceptBookings}">
                         <i class="lucide-zap" aria-hidden="true"></i> Este centro confirma las citas al momento.
                     </p>
+                    <!--/* El plazo con la hora del centro; al elegir hora, booking-picker.js lo acerca si la cita es antes */-->
                     <p class="booking-mode" th:unless="${center.autoAcceptBookings}">
-                        <i class="lucide-hourglass" aria-hidden="true"></i> El centro revisará tu solicitud y te avisaremos cuando la confirme.
+                        <i class="lucide-hourglass" aria-hidden="true"></i>
+                        <span>El centro revisará tu solicitud y te contestará antes del <span id="responseDeadline" th:text="${responseDeadline}">jueves 26 de diciembre a las 22:30</span>.</span>
+                    </p>
+                    <!--/* Antelación mínima del centro (Ajustes > Reservas): explica por qué no salen las horas más cercanas */-->
+                    <p class="booking-mode" th:if="${center.minNoticeHours > 0}">
+                        <i class="lucide-clock" aria-hidden="true"></i>
+                        <span th:text="${'Este centro acepta reservas con al menos ' + center.minNoticeHours + ' h de antelación.'}">Este centro acepta reservas con al menos 2 h de antelación.</span>
                     </p>
                     <!--/* Plazo del centro para anular desde la web (Ajustes > Reservas): mejor saberlo antes de reservar */-->
                     <p class="booking-mode" th:if="${center.clientCancelHours > 0}">

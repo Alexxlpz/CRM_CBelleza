@@ -43,6 +43,8 @@ public class CenterRegistrationService {
 
     /** Trabajadores que se pueden añadir en el alta además del responsable. */
     public static final int MAX_EXTRA_WORKERS = 20;
+    /** Antelación mínima (horas) con la que nace un centro nuevo: así nadie reserva para dentro de cinco minutos. */
+    public static final int NEW_CENTER_MIN_NOTICE_HOURS = 2;
 
     static final int MAX_CENTER_NAME = 120;
     static final int MAX_PERSON_NAME = 100;
@@ -147,6 +149,9 @@ public class CenterRegistrationService {
                 .longitude(form.longitude())
                 .timeZone(timeZone)
                 .cabins(cabins)
+                // Los centros nuevos piden 2 h de antelación para reservar desde la web (los de antes de V48 siguen sin
+                // mínimo); el dueño lo cambia en Ajustes > Reservas
+                .minNoticeHours(NEW_CENTER_MIN_NOTICE_HOURS)
                 .published(false)
                 // Marca de «pendiente de revisar» en el portal del creador: un valor al azar que no se envía a nadie
                 // (hasta el 17 dic 2026 iba en el enlace del correo a administración)

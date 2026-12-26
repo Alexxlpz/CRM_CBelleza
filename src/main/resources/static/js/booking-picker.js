@@ -3,6 +3,9 @@
  * (client/change_appointment.html, con el tratamiento fijo y data-changing en el formulario).
  * Pide la disponibilidad a /api/centers/{id}/availability para el servicio y el profesional elegidos
  * y solo deja elegir franjas libres en las que el tratamiento cabe completo.
+ * «Ahora» es la hora del centro que manda el servidor (data-center-now y «now» de la disponibilidad), no la del
+ * navegador: las horas del centro se comparan como si fueran UTC («2026-12-25T10:30» → milisegundos). Las franjas que
+ * no respetan la antelación mínima del centro (data-min-notice) no se pueden elegir, como las pasadas.
  * Al entrar no hay servicio elegido: las horas aparecen al elegir uno.
  */
 document.addEventListener('DOMContentLoaded', function () {
@@ -27,8 +30,19 @@ document.addEventListener('DOMContentLoaded', function () {
     const changingId = form.dataset.changing || '';
 
     const fallback = { slotMinutes: 30, workingDays: [1, 2, 3, 4, 5], openHour: 9, closeHour: 20, days: {}, special: {}, closedDates: new Set() };
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const HOUR = 3600000;
+    const wallTime = (day, time) => Date.parse(`${day}T${time}:00Z`);
+    const browserNow = new Date();
+    // Sin data-center-now (no debería pasar), la hora del navegador escrita igual
+    let centerNowAtSync = form.dataset.centerNow
+        ? Date.parse(`${form.dataset.centerNow.slice(0, 16)}:00Z`)
+        : Date.UTC(browserNow.getFullYear(), browserNow.getMonth(), browserNow.getDate(), browserNow.getHours(), browserNow.getMinutes());
+    let syncedAt = Date.now();
+    let minNotice = Number(form.dataset.minNotice) || 0;
+    /** «Ahora» en la hora del centro: el del servidor más lo que ha pasado desde entonces en este navegador. */
+    const centerNow = () => centerNowAtSync + (Date.now() - syncedAt);
+    const centerToday = new Date(centerNowAtSync);
+    const today = new Date(centerToday.getUTCFullYear(), centerToday.getUTCMonth(), centerToday.getUTCDate());
     const firstMonth = new Date(today.getFullYear(), today.getMonth(), 1);
     const lastMonth = new Date(today.getFullYear(), today.getMonth() + 6, 1);
     // Las horas desde las 14:00 se agrupan como «Tarde»
@@ -65,13 +79,20 @@ document.addEventListener('DOMContentLoaded', function () {
         return periods || [[config.openHour * 60, config.closeHour * 60]];
     }
 
+    /** La franja ya ha empezado o no respeta la antelación mínima del centro (las dos, en la hora del centro). */
+    function tooSoon(day, value) {
+        const start = wallTime(day, value);
+        const now = centerNow();
+        return start <= now || start < now + minNotice * HOUR;
+    }
+
     function slots(day) {
         const taken = occupied.get(day) || new Set();
         const result = [];
         periodsOf(day).forEach(([from, to]) => {
             for (let minutes = from; minutes < to; minutes += config.slotMinutes) {
                 const value = timeLabel(minutes);
-                result.push({ value, minutes, taken: taken.has(value), past: new Date(`${day}T${value}:00`) <= new Date() });
+                result.push({ value, minutes, taken: taken.has(value), past: tooSoon(day, value) });
             }
         });
         return result;
@@ -96,10 +117,36 @@ document.addEventListener('DOMContentLoaded', function () {
         const special = config.special[day];
         const open = special ? special.periods.length > 0 : config.workingDays.includes(dayOfWeek(date));
         if (!open || config.closedDates.has(day)) return 'closed';
+        // Todas sus horas han pasado o no llegan a la antelación mínima: como un día pasado, no «Completo»
+        const daySlots = slots(day);
+        if (daySlots.length && daySlots.every(slot => slot.past)) return 'past';
         return freeSlots(day).length > 0 ? 'free' : 'full';
     }
 
+    // «El centro te contestará antes del…» (solo al pedir cita en un centro que revisa las solicitudes)
+    const responseDeadline = document.getElementById('responseDeadline');
+    const responseHours = Number(form.dataset.responseHours) || 0;
+
+    /**
+     * El plazo del centro para contestar, contado desde ahora y nunca más tarde de 2 h antes de la cita; si ni eso da
+     * tiempo, la hora de la cita. Lo mismo que BookingService.responseDeadline.
+     */
+    function updateResponseDeadline() {
+        if (!responseDeadline || !responseHours) return;
+        const now = centerNow();
+        let due = now + responseHours * HOUR;
+        if (selectedDate && selectedTime) {
+            const start = wallTime(selectedDate, selectedTime);
+            const latest = start - 2 * HOUR;
+            due = latest > now ? Math.min(due, latest) : start;
+        }
+        const date = new Date(due);
+        const day = date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).replace(',', '');
+        responseDeadline.textContent = `${day} a las ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
+    }
+
     function updateSummary() {
+        updateResponseDeadline();
         const treatment = checkedTreatment()?.closest('.treatment-select-card')?.querySelector('.treatment-card-title')?.textContent.trim()
             || checkedTreatment()?.dataset.name;
         const worker = checkedWorker()?.value ? checkedWorker().closest('.booking-worker-option').querySelector('.booking-worker-name').textContent.trim() : '';
@@ -207,6 +254,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 button.classList.add('is-special');
                 button.title = button.title ? `${button.title}. ${text}` : text;
                 button.setAttribute('aria-label', `${button.getAttribute('aria-label')}, ${text.toLowerCase()}`);
+            }
+            if (dayState === 'past' && date >= today && minNotice > 0) {
+                button.title = `Este centro acepta reservas con al menos ${minNotice} h de antelación`;
             }
             if (day === key(today)) button.classList.add('is-today');
             if (day === selectedDate) {
@@ -402,11 +452,23 @@ document.addEventListener('DOMContentLoaded', function () {
         setMessage('Consultando las horas libres…');
         fetch(`/api/centers/${encodeURIComponent(centerId)}/availability?${params}`, { headers: { Accept: 'application/json' } })
         .then(response => {
+            // Demasiadas consultas seguidas desde esta conexión (429): el servidor dice cuánto esperar
+            if (response.status === 429) {
+                return response.json().catch(() => ({})).then(data => {
+                    throw Object.assign(new Error('HTTP 429'), { userMessage: data.message });
+                });
+            }
             if (!response.ok) throw new Error('HTTP ' + response.status);
             return response.json();
         })
         .then(data => {
             if (current !== request) return;
+            // La hora del centro al contestar el servidor: la página puede llevar un rato abierta
+            if (data.now) {
+                centerNowAtSync = Date.parse(`${String(data.now).slice(0, 16)}:00Z`);
+                syncedAt = Date.now();
+            }
+            if (data.minNoticeHours !== undefined) minNotice = Number(data.minNoticeHours) || 0;
             config = {
                 slotMinutes: Number(data.slotMinutes) || fallback.slotMinutes,
                 workingDays: data.workingDays || fallback.workingDays,
@@ -427,7 +489,7 @@ document.addEventListener('DOMContentLoaded', function () {
         })
         .catch(error => {
             if (current !== request) return;
-            setMessage('No se pudieron cargar las horas libres. Recarga la página o inténtalo más tarde.', true);
+            setMessage(error.userMessage || 'No se pudieron cargar las horas libres. Recarga la página o inténtalo más tarde.', true);
             console.error(error);
         })
         .finally(() => {

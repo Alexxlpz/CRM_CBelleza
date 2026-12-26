@@ -29,6 +29,10 @@ public class AppointmentCalendarDTO {
     /** Horas propuestas al cliente (solo en citas PROPOSED). */
     private List<ProposalDTO> proposals;
     private String proposalExpiresAt;
+    /** Solicitud: si nadie la contesta antes de esta hora, se rechaza sola y se avisa a la clienta. */
+    private String responseDueAt;
+    /** Plazo para contestar la solicitud y hasta cuándo se puede aceptar, ya escrito (RequestDeadlineText). */
+    private String responseText;
     /** Resumen del tratamiento realizado y si es un aviso. */
     private String treatmentSummary;
     private boolean treatmentAlert;
@@ -36,6 +40,11 @@ public class AppointmentCalendarDTO {
     private boolean summaryEditable;
     /** Fotos y vídeos del resumen (solo el equipo del centro). */
     private List<MediaDTO> media;
+    /**
+     * La clienta tiene cuenta y no ha dado su consentimiento al centro para guardar datos de salud: el modal del
+     * resumen enseña la casilla (sin ella no se guarda texto nuevo ni fotos o vídeos; el precio sí).
+     */
+    private boolean healthConsentMissing;
     /** Avisos que el cliente tiene en otras citas del centro (reacciones, productos que no le sientan bien...). */
     private List<ClientAlertDTO> clientAlerts;
     /** Lo que dice de alergias la ficha técnica del cliente en el centro (nulo si nada). */

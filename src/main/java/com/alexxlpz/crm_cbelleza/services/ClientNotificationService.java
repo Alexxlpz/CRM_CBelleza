@@ -144,6 +144,8 @@ public class ClientNotificationService {
             case PROPOSAL_WITHDRAWN -> center + " ha retirado la propuesta de " + treatment + ": tu solicitud sigue pendiente.";
             case CANCELLED_BY_CENTER -> center + " ha anulado tu cita de " + treatment + " del " + when + ".";
             case PROPOSAL_EXPIRED -> "La propuesta de " + center + " para " + treatment + " ha caducado sin respuesta.";
+            case REQUEST_EXPIRED -> center + " no ha podido confirmar a tiempo tu solicitud de " + treatment + " del " + when
+                    + ". Pide otra hora cuando quieras.";
             default -> null;
         };
     }
@@ -152,7 +154,7 @@ public class ClientNotificationService {
         return switch (change) {
             case CONFIRMED, CREATED_BY_CENTER -> "lucide-calendar-check";
             case RESCHEDULED, PROPOSED -> "lucide-calendar-clock";
-            case REJECTED, CANCELLED_BY_CENTER, PROPOSAL_EXPIRED -> "lucide-calendar-x";
+            case REJECTED, CANCELLED_BY_CENTER, PROPOSAL_EXPIRED, REQUEST_EXPIRED -> "lucide-calendar-x";
             default -> "lucide-calendar";
         };
     }

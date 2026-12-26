@@ -7,10 +7,13 @@ import com.alexxlpz.crm_cbelleza.entities.User;
 import com.alexxlpz.crm_cbelleza.googlecalendar.GoogleAuthorization;
 import com.alexxlpz.crm_cbelleza.googlecalendar.GoogleCalendarGateway;
 import com.alexxlpz.crm_cbelleza.googlecalendar.GoogleCalendarService;
+import com.alexxlpz.crm_cbelleza.googlecalendar.GoogleCalendarSyncListener;
+import com.alexxlpz.crm_cbelleza.googlecalendar.GoogleTokenCipher;
 import com.alexxlpz.crm_cbelleza.repositories.AppointmentRepository;
 import com.alexxlpz.crm_cbelleza.repositories.GoogleCalendarLinkRepository;
 import com.alexxlpz.crm_cbelleza.repositories.TreatmentRepository;
 import com.alexxlpz.crm_cbelleza.repositories.UserRepository;
+import com.alexxlpz.crm_cbelleza.services.AppointmentChangedEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,9 +22,16 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -69,6 +79,10 @@ class GoogleCalendarTests {
     private GoogleCalendarLinkRepository links;
     @Autowired
     private GoogleCalendarService calendarService;
+    @Autowired
+    private GoogleCalendarSyncListener syncListener;
+    @Autowired
+    private GoogleTokenCipher cipher;
 
     @MockitoBean
     private GoogleCalendarGateway google;
@@ -230,6 +244,53 @@ class GoogleCalendarTests {
         assertTrue(links.findByUserId(carlos.getId()).isEmpty());
         verify(google).deleteCalendar(REFRESH_TOKEN, "calendario-cuquora");
         verify(google).revoke(REFRESH_TOKEN);
+    }
+
+    /**
+     * Un cambio de cita se copia en el hilo propio de Google Calendar (no en el de los correos) y sin ninguna
+     * transacción abierta mientras se llama a Google; el evento creado se apunta después en la cita. Sin la
+     * transacción del test, para que el hilo vea la cita guardada.
+     */
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void changesAreCopiedOnTheirOwnThreadWithNoTransactionOpenWhileCallingGoogle() throws Exception {
+        User carlos = users.findWithCenterById(
+                users.findByEmailIgnoreCase(TestUsers.WORKER_CENTER_1).orElseThrow().getId()).orElseThrow();
+        Appointment appointment = confirmedAppointmentFor(carlos);
+        GoogleCalendarLink link = links.save(GoogleCalendarLink.builder()
+                .user(carlos)
+                .googleEmail("carlos.personal@gmail.com")
+                .encryptedRefreshToken(cipher.encrypt(REFRESH_TOKEN))
+                .calendarId("calendario-cuquora")
+                .connectedAt(LocalDateTime.now())
+                .build());
+        CountDownLatch called = new CountDownLatch(1);
+        AtomicReference<String> thread = new AtomicReference<>();
+        AtomicBoolean transactionOpen = new AtomicBoolean(true);
+        when(google.insertEvent(eq(REFRESH_TOKEN), eq("calendario-cuquora"), any())).thenAnswer(invocation -> {
+            thread.set(Thread.currentThread().getName());
+            transactionOpen.set(TransactionSynchronizationManager.isActualTransactionActive());
+            called.countDown();
+            return "evento-en-segundo-plano";
+        });
+        try {
+            syncListener.onAppointmentChanged(new AppointmentChangedEvent(appointment.getId(), null));
+
+            assertTrue(called.await(10, TimeUnit.SECONDS), "Google recibe la cita");
+            assertTrue(thread.get().startsWith("google-calendar-"), "hilo propio, no el de los correos: " + thread.get());
+            assertFalse(transactionOpen.get(), "ninguna transacción abierta mientras se espera a Google");
+            long deadline = System.currentTimeMillis() + 10_000;
+            while (appointments.findById(appointment.getId()).orElseThrow().getGoogleEventId() == null
+                    && System.currentTimeMillis() < deadline) {
+                Thread.sleep(50);
+            }
+            Appointment synced = appointments.findById(appointment.getId()).orElseThrow();
+            assertEquals("evento-en-segundo-plano", synced.getGoogleEventId());
+            assertEquals(carlos.getId(), synced.getGoogleEventOwnerId());
+        } finally {
+            links.deleteById(link.getId());
+            appointments.deleteById(appointment.getId());
+        }
     }
 
     // ---------- Cliente: interruptor en «Mi Perfil» ----------

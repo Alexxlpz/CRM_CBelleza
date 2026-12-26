@@ -186,7 +186,7 @@
                             <input type="hidden" name="date" th:value="${day.date()}">
                             <button type="submit" class="hours-icon-btn special-day-remove"
                                     th:attr="aria-label=${'Quitar el horario especial del ' + #strings.toLowerCase(day.dateText())}"
-                                    title="Quitar" tabindex="-1">
+                                    title="Quitar">
                                 <i class="lucide-trash-2" aria-hidden="true"></i>
                             </button>
                         </form>
@@ -297,7 +297,7 @@
                         </div>
                         <p class="form-help">Los demás días se guardan tal cual. Si no quieres esto, pulsa «Cancelar» y no se cambia nada.</p>
                         <div class="ui-modal-actions">
-                            <button type="button" class="btn btn-secondary" data-modal-close tabindex="-1">Cancelar</button>
+                            <button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button>
                             <button type="submit" class="btn btn-primary" form="specialHoursForm" name="overlapAccepted" value="true" autofocus>
                                 <i class="lucide-check" aria-hidden="true"></i> Aceptar
                             </button>
@@ -349,6 +349,72 @@
                                     title="Activar: las citas se confirmarán solas">
                                 <span class="switch-thumb" aria-hidden="true"></span>
                             </button>
+                        </form>
+                    </div>
+
+                    <!-- Plazo para contestar una solicitud: después se avisa a la clienta y se rechaza sola 2 h antes de la cita. «Automático»: según lo
+                         que tarda de verdad el equipo (ResponseTimeService) -->
+                    <div class="sync-setting sync-setting--stacked">
+                        <div class="sync-setting-text">
+                            <p class="sync-setting-title">Plazo para contestar las solicitudes</p>
+                            <p class="sync-setting-help"
+                               th:text="${'Si nadie del equipo contesta una solicitud en ' + responseTimes.hours() + ' h, avisamos a la clienta de que aún no la habéis contestado y a vosotros por correo. Podéis aceptarla hasta 2 h antes de la cita; entonces se rechaza sola y le decimos que pida otra hora. Os avisamos también antes de que venza el plazo.'}">
+                                Si nadie del equipo contesta una solicitud en 12 h, avisamos a la clienta de que aún no la habéis contestado.
+                            </p>
+                            <p class="sync-setting-help" th:if="${responseTimes.automatic() and responseTimes.enoughData()}"
+                               th:text="${'En los últimos 90 días habéis contestado 9 de cada 10 solicitudes en menos de ' + responseTimes.usualText() + '. El plazo lleva un poco de margen sobre eso: baja si contestáis antes y sube si alguna se os pasa.'}">
+                                En los últimos 90 días habéis contestado 9 de cada 10 solicitudes en menos de 3 h.
+                            </p>
+                            <p class="sync-setting-help" th:if="${responseTimes.automatic() and not responseTimes.enoughData()}"
+                               th:text="${'Hasta que hayáis contestado ' + minAnswered + ' solicitudes (lleváis ' + responseTimes.answered() + '), el plazo es de 12 h. Después irá según lo que tardéis de verdad: baja si contestáis rápido y sube si alguna se os pasa.'}">
+                                Hasta que hayáis contestado 10 solicitudes (lleváis 3), el plazo es de 12 h.
+                            </p>
+                            <p class="sync-setting-help" th:if="${not responseTimes.automatic() and responseTimes.enoughData()}"
+                               th:text="${'En los últimos 90 días habéis contestado 9 de cada 10 solicitudes en menos de ' + responseTimes.usualText() + '.'}">
+                                En los últimos 90 días habéis contestado 9 de cada 10 solicitudes en menos de 3 h.
+                            </p>
+                            <p class="sync-setting-help" th:if="${center.autoAcceptBookings}">
+                                Con las citas automáticas, solo cuenta para las que se quedan pendientes porque no queda nadie libre.
+                            </p>
+                        </div>
+                        <form th:action="@{/worker/center/response-hours}" method="post" class="reschedule-setting">
+                            <label class="visually-hidden" for="responseHours">Plazo para contestar las solicitudes</label>
+                            <select id="responseHours" name="hours" class="form-control">
+                                <option value="auto" th:selected="${center.requestResponseAuto}"
+                                        th:text="${'Automático (ahora ' + responseTimes.automaticHours() + ' h)'}">Automático (ahora 12 h)</option>
+                                <option value="2" th:selected="${!center.requestResponseAuto and center.requestResponseHours == 2}">En 2 h</option>
+                                <option value="6" th:selected="${!center.requestResponseAuto and center.requestResponseHours == 6}">En 6 h</option>
+                                <option value="12" th:selected="${!center.requestResponseAuto and center.requestResponseHours == 12}">En 12 h</option>
+                                <option value="24" th:selected="${!center.requestResponseAuto and center.requestResponseHours == 24}">En 24 h</option>
+                            </select>
+                            <button type="submit" class="btn btn-secondary btn-sm">Guardar</button>
+                        </form>
+                    </div>
+
+                    <!-- Con cuánta antelación como mínimo se puede pedir o cambiar una cita desde la web (la agenda no tiene mínimo) -->
+                    <div class="sync-setting sync-setting--stacked">
+                        <div class="sync-setting-text">
+                            <p class="sync-setting-title">Antelación mínima para reservar</p>
+                            <p class="sync-setting-help" th:if="${center.minNoticeHours > 0}"
+                               th:text="${'Tus clientes pueden pedir o cambiar una cita desde la web con al menos ' + center.minNoticeHours + ' h de antelación. Desde la agenda, el equipo pone citas cuando quiera.'}">
+                                Tus clientes pueden pedir o cambiar una cita desde la web con al menos 2 h de antelación.
+                            </p>
+                            <p class="sync-setting-help" th:unless="${center.minNoticeHours > 0}">
+                                Tus clientes pueden pedir cualquier hora libre desde la web, aunque sea dentro de un rato.
+                            </p>
+                        </div>
+                        <form th:action="@{/worker/center/min-notice}" method="post" class="reschedule-setting">
+                            <label class="visually-hidden" for="minNoticeHours">Antelación mínima para reservar</label>
+                            <select id="minNoticeHours" name="hours" class="form-control">
+                                <option value="0" th:selected="${center.minNoticeHours == 0}">Sin mínimo</option>
+                                <option value="1" th:selected="${center.minNoticeHours == 1}">1 h antes</option>
+                                <option value="2" th:selected="${center.minNoticeHours == 2}">2 h antes</option>
+                                <option value="4" th:selected="${center.minNoticeHours == 4}">4 h antes</option>
+                                <option value="12" th:selected="${center.minNoticeHours == 12}">12 h antes</option>
+                                <option value="24" th:selected="${center.minNoticeHours == 24}">24 h antes</option>
+                                <option value="48" th:selected="${center.minNoticeHours == 48}">48 h antes</option>
+                            </select>
+                            <button type="submit" class="btn btn-secondary btn-sm">Guardar</button>
                         </form>
                     </div>
 
@@ -686,7 +752,7 @@
                             <label for="currentPassword" class="form-label">Contraseña actual</label>
                             <div class="password-wrapper">
                                 <input type="password" id="currentPassword" name="currentPassword" class="form-control" autocomplete="current-password">
-                                <button type="button" class="password-toggle-btn" tabindex="-1" data-toggle-password="currentPassword"
+                                <button type="button" class="password-toggle-btn" data-toggle-password="currentPassword"
                                         aria-label="Mostrar u ocultar contraseña" aria-pressed="false">
                                     <i class="lucide-eye" aria-hidden="true"></i>
                                 </button>
@@ -698,7 +764,7 @@
                             <div class="password-wrapper">
                                 <input type="password" id="newPassword" name="newPassword" class="form-control" placeholder="Entre 8 y 32 caracteres" autocomplete="new-password" th:maxlength="${T(com.alexxlpz.crm_cbelleza.forms.PasswordPolicy).MAX_LENGTH}" data-password-rules
                                passwordrules="minlength: 8; maxlength: 32; allowed: upper, lower, digit, [-().&@?#,/+!$%*:;<=>[]^_{|}~];">
-                                <button type="button" class="password-toggle-btn" tabindex="-1" data-toggle-password="newPassword"
+                                <button type="button" class="password-toggle-btn" data-toggle-password="newPassword"
                                         aria-label="Mostrar u ocultar contraseña" aria-pressed="false">
                                     <i class="lucide-eye" aria-hidden="true"></i>
                                 </button>
@@ -709,7 +775,7 @@
                             <div class="password-wrapper">
                                 <input type="password" id="confirmPassword" name="confirmPassword" class="form-control" placeholder="Repite la contraseña" autocomplete="new-password" th:maxlength="${T(com.alexxlpz.crm_cbelleza.forms.PasswordPolicy).MAX_LENGTH}" data-password-rules
                                passwordrules="minlength: 8; maxlength: 32; allowed: upper, lower, digit, [-().&@?#,/+!$%*:;<=>[]^_{|}~];">
-                                <button type="button" class="password-toggle-btn" tabindex="-1" data-toggle-password="confirmPassword"
+                                <button type="button" class="password-toggle-btn" data-toggle-password="confirmPassword"
                                         aria-label="Mostrar u ocultar contraseña" aria-pressed="false">
                                     <i class="lucide-eye" aria-hidden="true"></i>
                                 </button>

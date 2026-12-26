@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -24,9 +25,10 @@ public interface AgendaBlockRepository extends JpaRepository<AgendaBlock, Long> 
 
     Optional<AgendaBlock> findByIdAndCenterId(Long id, Long centerId);
 
-    /** Cierres de todo el centro, de todos los centros, que pisan el periodo (estado «abierto ahora» del buscador). */
-    @Query("select b from AgendaBlock b join fetch b.center where b.worker is null and b.endsAt > :from and b.startsAt < :to")
-    List<AgendaBlock> findCenterClosuresBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+    /** Cierres de todo el centro de esos centros que pisan el periodo (estado «abierto ahora» del buscador). */
+    @Query("select b from AgendaBlock b where b.center.id in :centerIds and b.worker is null and b.endsAt > :from and b.startsAt < :to")
+    List<AgendaBlock> findCenterClosuresBetween(@Param("centerIds") Collection<Long> centerIds,
+                                                @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     /** Bloqueos de un trabajador que aún no han terminado (se quitan al sacarle del equipo). */
     @Modifying

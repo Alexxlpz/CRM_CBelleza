@@ -480,7 +480,9 @@ public class DatabaseSeeder implements CommandLineRunner {
 
         appointmentRepository.save(Appointment.builder().dateTime(dayAfter.withHour(9).withMinute(0)).treatment(t1_1).center(c1).client(client1).worker(w1).status(AppointmentStatus.CONFIRMED).build());
         appointmentRepository.save(Appointment.builder().dateTime(dayAfter.withHour(10).withMinute(30)).treatment(t1_2).center(c1).client(client2).worker(w1).status(AppointmentStatus.CONFIRMED).build());
-        appointmentRepository.save(Appointment.builder().dateTime(dayAfter.withHour(14).withMinute(0)).treatment(t1_3).center(c1).client(client3).worker(w1).status(AppointmentStatus.PENDING).workerMessage("Pendiente de confirmación telefónica.").build());
+        appointmentRepository.save(Appointment.builder().dateTime(dayAfter.withHour(14).withMinute(0)).treatment(t1_3).center(c1).client(client3).worker(w1).status(AppointmentStatus.PENDING).workerMessage("Pendiente de confirmación telefónica.")
+                // Plazo para contestarla, como una solicitud pedida ahora (12 h por defecto, ver BookingService.responseDeadline)
+                .responseDueAt(LocalDateTime.now().withSecond(0).withNano(0).plusHours(12)).build());
         appointmentRepository.save(Appointment.builder().dateTime(dayAfter.withHour(16).withMinute(0)).treatment(t1_1).center(c1).client(client1).worker(w1).status(AppointmentStatus.CONFIRMED).build());
 
         appointmentRepository.save(Appointment.builder().dateTime(day3.withHour(10).withMinute(0)).treatment(t1_2).center(c1).client(client2).worker(w1).status(AppointmentStatus.REJECTED).workerMessage("Horario no disponible por mantenimiento en cabina.").build());

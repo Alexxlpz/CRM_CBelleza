@@ -15,7 +15,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.time.Clock;
@@ -32,6 +34,11 @@ import java.util.Objects;
  * y solo puede tocar ese calendario (ámbito {@code calendar.app.created}), nunca el resto de su agenda.
  * Las citas confirmadas se copian ahí y se actualizan o borran al cambiar. Una misma cita puede estar a la vez
  * en el calendario del trabajador ({@code googleEventId}) y en el del cliente ({@code clientGoogleEventId}).
+ * <p>
+ * Ninguna llamada a Google se hace con una transacción abierta: se lee lo necesario en una transacción corta, se
+ * cierra, se habla con Google (con los plazos de {@link HttpGoogleCalendarGateway}) y lo que devuelve se guarda en
+ * otra transacción corta. Así un Google lento no deja conexiones de la base de datos ocupadas ni filas bloqueadas.
+ * Si quien llama ya tiene una transacción (los tests, o borrar la cuenta), se usa esa.
  */
 @Service
 public class GoogleCalendarService {
@@ -51,6 +58,9 @@ public class GoogleCalendarService {
     private final UserRepository users;
     private final Clock clock;
     private final String siteUrl;
+    /** Transacciones cortas alrededor de las llamadas a Google (se unen a la de quien llama si ya hay una). */
+    private final TransactionTemplate tx;
+    private final TransactionTemplate readTx;
 
     public GoogleCalendarService(GoogleCalendarSettings settings,
                                  GoogleCalendarGateway google,
@@ -59,6 +69,7 @@ public class GoogleCalendarService {
                                  AppointmentRepository appointments,
                                  UserRepository users,
                                  Clock clock,
+                                 PlatformTransactionManager transactionManager,
                                  @Value("${crm.site-url:}") String siteUrl) {
         this.settings = settings;
         this.google = google;
@@ -68,6 +79,9 @@ public class GoogleCalendarService {
         this.users = users;
         this.clock = clock;
         this.siteUrl = siteUrl.strip().replaceAll("/+$", "");
+        this.tx = new TransactionTemplate(transactionManager);
+        this.readTx = new TransactionTemplate(transactionManager);
+        this.readTx.setReadOnly(true);
     }
 
     /** Estado del interruptor de «Mi Centro» (trabajador) o de «Mi Perfil» (cliente). */
@@ -100,19 +114,13 @@ public class GoogleCalendarService {
                 .toUriString();
     }
 
-    /** Vuelta de Google con el permiso concedido: crea el calendario y copia las citas confirmadas futuras. */
-    @Transactional
+    /**
+     * Vuelta de Google con el permiso concedido: crea el calendario y copia las citas confirmadas futuras. Si ya tenía
+     * otro calendario conectado, se olvida al guardar el nuevo (si Google falla antes, el anterior sigue como estaba).
+     */
     public int connect(Long userId, String code, String redirectUri) {
         ensureEnabled();
-        User user = users.findWithCenterById(userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado."));
-        links.findByUserId(userId).ifPresent(this::unlink);
-
-        boolean client = user.getRole() == Role.CLIENT;
-        LocalDateTime now = LocalDateTime.now(clock);
-        List<Appointment> upcoming = client
-                ? appointments.findByClientIdAndStatusAndDateTimeAfter(userId, AppointmentStatus.CONFIRMED, now)
-                : appointments.findByWorkerIdAndStatusAndDateTimeAfter(userId, AppointmentStatus.CONFIRMED, now);
+        NewCalendar plan = readTx.execute(status -> planNewCalendar(userId));
 
         GoogleAuthorization authorization;
         String calendarId;
@@ -121,46 +129,68 @@ public class GoogleCalendarService {
             if (authorization.refreshToken() == null) {
                 throw new BusinessRuleException("Google no ha concedido el acceso al calendario. Vuelve a activarlo y acepta todos los permisos.");
             }
-            calendarId = client
-                    ? google.createCalendar(authorization.refreshToken(), CLIENT_CALENDAR_NAME, clientTimeZone(upcoming))
-                    : google.createCalendar(authorization.refreshToken(), "Cuquora · " + user.getCenter().getName(),
-                    user.getCenter().getTimeZone());
+            calendarId = google.createCalendar(authorization.refreshToken(), plan.name(), plan.timeZone());
         } catch (GoogleCalendarException e) {
             log.warn("No se ha podido conectar Google Calendar del usuario {}", userId, e);
             throw new BusinessRuleException("No se ha podido conectar con Google Calendar. Inténtalo de nuevo en unos minutos.");
         }
 
-        GoogleCalendarLink link = links.save(GoogleCalendarLink.builder()
-                .user(user)
-                .googleEmail(authorization.email())
-                .encryptedRefreshToken(cipher.encrypt(authorization.refreshToken()))
-                .calendarId(calendarId)
-                .connectedAt(now)
-                .build());
+        Account account = tx.execute(status -> {
+            links.findByUserId(userId).ifPresent(this::unlink);
+            GoogleCalendarLink link = links.save(GoogleCalendarLink.builder()
+                    .user(users.getReferenceById(userId))
+                    .googleEmail(authorization.email())
+                    .encryptedRefreshToken(cipher.encrypt(authorization.refreshToken()))
+                    .calendarId(calendarId)
+                    .connectedAt(LocalDateTime.now(clock))
+                    .build());
+            return new Account(link.getId(), userId, plan.client(), authorization.refreshToken(), calendarId);
+        });
 
+        // Calendario recién creado: todas van como eventos nuevos
         int copied = 0;
-        for (Appointment appointment : upcoming) {
-            if (push(link, appointment)) {
+        for (UpcomingEvent upcoming : plan.upcoming()) {
+            Outcome outcome = apply(upcoming.appointmentId(), new Change(account, null, upcoming.event()));
+            if (outcome == Outcome.DONE) {
                 copied++;
+            } else if (outcome == Outcome.REVOKED) {
+                break;
             }
         }
         return copied;
     }
 
+    /** Lo que se lee antes de llamar a Google al conectar: nombre y zona del calendario y las citas que se copian. */
+    private NewCalendar planNewCalendar(Long userId) {
+        User user = users.findWithCenterById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado."));
+        boolean client = user.getRole() == Role.CLIENT;
+        LocalDateTime now = LocalDateTime.now(clock);
+        List<Appointment> upcoming = client
+                ? appointments.findByClientIdAndStatusAndDateTimeAfter(userId, AppointmentStatus.CONFIRMED, now)
+                : appointments.findByWorkerIdAndStatusAndDateTimeAfter(userId, AppointmentStatus.CONFIRMED, now);
+        List<UpcomingEvent> events = upcoming.stream()
+                .map(app -> new UpcomingEvent(app.getId(), client ? toClientEvent(app) : toWorkerEvent(app)))
+                .toList();
+        return client
+                ? new NewCalendar(true, CLIENT_CALENDAR_NAME, clientTimeZone(upcoming), events)
+                : new NewCalendar(false, "Cuquora · " + user.getCenter().getName(), user.getCenter().getTimeZone(), events);
+    }
+
     /** Apaga el interruptor: borra el calendario de Cuquora de su cuenta y retira el permiso. */
-    @Transactional
     public void disconnect(Long userId) {
-        links.findByUserId(userId).ifPresent(link -> {
-            String refreshToken = cipher.decrypt(link.getEncryptedRefreshToken());
-            try {
-                google.deleteCalendar(refreshToken, link.getCalendarId());
-                google.revoke(refreshToken);
-            } catch (GoogleCalendarException e) {
-                // Aunque Google falle, en Cuquora queda desconectado; el permiso se puede quitar desde la cuenta de Google
-                log.warn("No se ha podido limpiar Google Calendar del usuario {}", userId, e);
-            }
-            unlink(link);
-        });
+        Account account = readTx.execute(status -> links.findByUserId(userId).map(this::account).orElse(null));
+        if (account == null) {
+            return;
+        }
+        try {
+            google.deleteCalendar(account.refreshToken(), account.calendarId());
+            google.revoke(account.refreshToken());
+        } catch (GoogleCalendarException e) {
+            // Aunque Google falle, en Cuquora queda desconectado; el permiso se puede quitar desde la cuenta de Google
+            log.warn("No se ha podido limpiar Google Calendar del usuario {}", userId, e);
+        }
+        tx.executeWithoutResult(status -> links.findById(account.linkId()).ifPresent(this::unlink));
     }
 
     /**
@@ -168,83 +198,111 @@ public class GoogleCalendarService {
      * crea o actualiza el evento si está confirmada y lo borra si no. Lo llama {@link GoogleCalendarSyncListener}
      * tras guardar la cita.
      */
-    @Transactional
     public void syncAppointment(Long appointmentId) {
         if (!settings.isEnabled()) {
             return;
         }
-        Appointment appointment = appointments.findWithDetailsById(appointmentId).orElse(null);
-        if (appointment == null) {
-            return;
+        List<Change> changes = tx.execute(status -> planSync(appointmentId));
+        for (Change change : changes) {
+            apply(appointmentId, change);
         }
-        boolean confirmed = appointment.getStatus() == AppointmentStatus.CONFIRMED;
-        syncWorkerCalendar(appointment, confirmed);
-        syncClientCalendar(appointment, confirmed);
     }
 
-    private void syncWorkerCalendar(Appointment appointment, boolean confirmed) {
-        Long workerId = appointment.getWorker() != null ? appointment.getWorker().getId() : null;
+    /**
+     * Qué hay que cambiar en cada calendario, leído en una transacción. Un evento apuntado en el calendario de alguien
+     * que ya no lo tiene conectado se olvida aquí mismo (no hay nada que pedir a Google).
+     */
+    private List<Change> planSync(Long appointmentId) {
+        Appointment appointment = appointments.findWithDetailsById(appointmentId).orElse(null);
+        if (appointment == null) {
+            return List.of();
+        }
+        boolean confirmed = appointment.getStatus() == AppointmentStatus.CONFIRMED;
+        List<Change> changes = new ArrayList<>();
 
-        // El evento está en el calendario de otra persona (se cambió de profesional) o la cita ya no está confirmada:
-        // se borra de donde esté
-        if (appointment.getGoogleEventId() != null) {
+        // Calendario del trabajador. El evento está en el de otra persona (se cambió de profesional) o la cita ya no
+        // está confirmada: se borra de donde esté y, si sigue confirmada, se crea en el del profesional nuevo
+        Long workerId = appointment.getWorker() != null ? appointment.getWorker().getId() : null;
+        String storedEventId = appointment.getGoogleEventId();
+        boolean leavesOwner = false;
+        if (storedEventId != null) {
             Long owner = appointment.getGoogleEventOwnerId() != null ? appointment.getGoogleEventOwnerId() : workerId;
-            if (!confirmed || !Objects.equals(owner, workerId)) {
+            leavesOwner = !confirmed || !Objects.equals(owner, workerId);
+            if (leavesOwner) {
                 links.findByUserId(owner).ifPresentOrElse(
-                        link -> remove(link, appointment),
+                        link -> changes.add(new Change(account(link), storedEventId, null)),
                         () -> forgetEvent(appointment, false));
             }
         }
         if (confirmed && workerId != null) {
-            links.findByUserId(workerId).ifPresent(link -> push(link, appointment));
+            // En el calendario del profesional nuevo el evento todavía no existe
+            String eventId = leavesOwner ? null : storedEventId;
+            links.findByUserId(workerId).ifPresent(link -> changes.add(new Change(account(link), eventId, toWorkerEvent(appointment))));
         }
-    }
 
-    private void syncClientCalendar(Appointment appointment, boolean confirmed) {
-        if (appointment.getClient() == null) {
-            return;
-        }
-        var link = links.findByUserId(appointment.getClient().getId());
-        if (confirmed) {
-            link.ifPresent(l -> push(l, appointment));
-        } else if (appointment.getClientGoogleEventId() != null) {
-            link.ifPresentOrElse(l -> remove(l, appointment), () -> forgetEvent(appointment, true));
-        }
-    }
-
-    /** Crea o actualiza el evento. Devuelve {@code false} si Google ha fallado (la cita sigue igual en Cuquora). */
-    private boolean push(GoogleCalendarLink link, Appointment appointment) {
-        boolean client = isClient(link);
-        String refreshToken = cipher.decrypt(link.getEncryptedRefreshToken());
-        CalendarEvent event = client ? toClientEvent(appointment) : toWorkerEvent(appointment);
-        try {
-            String eventId = client ? appointment.getClientGoogleEventId() : appointment.getGoogleEventId();
-            if (eventId == null || !google.updateEvent(refreshToken, link.getCalendarId(), eventId, event)) {
-                String newId = google.insertEvent(refreshToken, link.getCalendarId(), event);
-                if (client) {
-                    appointment.setClientGoogleEventId(newId);
-                } else {
-                    appointment.setGoogleEventId(newId);
-                    appointment.setGoogleEventOwnerId(link.getUser().getId());
-                }
-                appointments.save(appointment);
+        // Calendario del cliente
+        if (appointment.getClient() != null) {
+            var link = links.findByUserId(appointment.getClient().getId());
+            String clientEventId = appointment.getClientGoogleEventId();
+            if (confirmed) {
+                link.ifPresent(l -> changes.add(new Change(account(l), clientEventId, toClientEvent(appointment))));
+            } else if (clientEventId != null) {
+                link.ifPresentOrElse(l -> changes.add(new Change(account(l), clientEventId, null)),
+                        () -> forgetEvent(appointment, true));
             }
-            return true;
+        }
+        return changes;
+    }
+
+    /**
+     * Hace un cambio en Google, sin transacción abierta, y guarda el resultado en una corta. Si Google falla, la cita
+     * sigue igual en Cuquora; si la persona retiró el permiso, se olvida su conexión.
+     */
+    private Outcome apply(Long appointmentId, Change change) {
+        Account account = change.account();
+        try {
+            if (change.event() == null) {
+                google.deleteEvent(account.refreshToken(), account.calendarId(), change.eventId());
+                tx.executeWithoutResult(status -> recordRemoved(appointmentId, change));
+            } else if (change.eventId() == null
+                    || !google.updateEvent(account.refreshToken(), account.calendarId(), change.eventId(), change.event())) {
+                String newId = google.insertEvent(account.refreshToken(), account.calendarId(), change.event());
+                tx.executeWithoutResult(status -> recordInserted(appointmentId, account, newId));
+            }
+            return Outcome.DONE;
         } catch (GoogleCalendarException e) {
-            handleFailure(link, appointment, e);
-            return false;
+            if (e.isAccessRevoked()) {
+                // Quitó el permiso desde Google: el interruptor vuelve a salir apagado
+                log.info("El usuario {} ha retirado el permiso de Google Calendar; se desactiva la sincronización", account.userId());
+                tx.executeWithoutResult(status -> links.findById(account.linkId()).ifPresent(this::unlink));
+                return Outcome.REVOKED;
+            }
+            log.warn("No se ha podido sincronizar la cita {} con Google Calendar", appointmentId, e);
+            return Outcome.FAILED;
         }
     }
 
-    private void remove(GoogleCalendarLink link, Appointment appointment) {
-        boolean client = isClient(link);
-        String eventId = client ? appointment.getClientGoogleEventId() : appointment.getGoogleEventId();
-        try {
-            google.deleteEvent(cipher.decrypt(link.getEncryptedRefreshToken()), link.getCalendarId(), eventId);
-            forgetEvent(appointment, client);
-        } catch (GoogleCalendarException e) {
-            handleFailure(link, appointment, e);
-        }
+    /** Apunta el evento recién creado en la cita (en el lado de quien tiene el calendario). */
+    private void recordInserted(Long appointmentId, Account account, String eventId) {
+        appointments.findById(appointmentId).ifPresent(appointment -> {
+            if (account.client()) {
+                appointment.setClientGoogleEventId(eventId);
+            } else {
+                appointment.setGoogleEventId(eventId);
+                appointment.setGoogleEventOwnerId(account.userId());
+            }
+            appointments.save(appointment);
+        });
+    }
+
+    /** Olvida el evento borrado, salvo que mientras tanto la cita ya apunte a otro. */
+    private void recordRemoved(Long appointmentId, Change change) {
+        appointments.findById(appointmentId).ifPresent(appointment -> {
+            String current = change.account().client() ? appointment.getClientGoogleEventId() : appointment.getGoogleEventId();
+            if (Objects.equals(current, change.eventId())) {
+                forgetEvent(appointment, change.account().client());
+            }
+        });
     }
 
     private void forgetEvent(Appointment appointment, boolean client) {
@@ -255,17 +313,6 @@ public class GoogleCalendarService {
             appointment.setGoogleEventOwnerId(null);
         }
         appointments.save(appointment);
-    }
-
-    private void handleFailure(GoogleCalendarLink link, Appointment appointment, GoogleCalendarException e) {
-        if (e.isAccessRevoked()) {
-            // Quitó el permiso desde Google: el interruptor vuelve a salir apagado
-            log.info("El usuario {} ha retirado el permiso de Google Calendar; se desactiva la sincronización",
-                    link.getUser().getId());
-            unlink(link);
-        } else {
-            log.warn("No se ha podido sincronizar la cita {} con Google Calendar", appointment.getId(), e);
-        }
     }
 
     /** Olvida la conexión y los eventos apuntados en sus citas. */
@@ -293,6 +340,27 @@ public class GoogleCalendarService {
     private static boolean isClient(GoogleCalendarLink link) {
         return link.getUser().getRole() == Role.CLIENT;
     }
+
+    /** Lo que hace falta para hablar con Google en nombre de alguien (el token ya descifrado). */
+    private Account account(GoogleCalendarLink link) {
+        return new Account(link.getId(), link.getUser().getId(), isClient(link),
+                cipher.decrypt(link.getEncryptedRefreshToken()), link.getCalendarId());
+    }
+
+    private record Account(Long linkId, Long userId, boolean client, String refreshToken, String calendarId) {
+    }
+
+    /** Crear o actualizar un evento ({@code event} con datos) o borrarlo ({@code event} nulo). */
+    private record Change(Account account, String eventId, CalendarEvent event) {
+    }
+
+    private record UpcomingEvent(Long appointmentId, CalendarEvent event) {
+    }
+
+    private record NewCalendar(boolean client, String name, String timeZone, List<UpcomingEvent> upcoming) {
+    }
+
+    private enum Outcome { DONE, FAILED, REVOKED }
 
     /** El calendario del cliente toma la zona de su próxima cita; cada evento lleva siempre la zona de su centro. */
     private static String clientTimeZone(List<Appointment> upcoming) {

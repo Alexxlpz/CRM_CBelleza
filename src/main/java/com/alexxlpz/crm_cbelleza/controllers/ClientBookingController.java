@@ -14,6 +14,7 @@ import com.alexxlpz.crm_cbelleza.services.BookingService;
 import com.alexxlpz.crm_cbelleza.services.CalendarInvites;
 import com.alexxlpz.crm_cbelleza.services.CenterService;
 import com.alexxlpz.crm_cbelleza.services.ClientCardService;
+import com.alexxlpz.crm_cbelleza.services.FriendlyDates;
 import com.alexxlpz.crm_cbelleza.services.LoyaltyService;
 import com.alexxlpz.crm_cbelleza.services.OpeningHoursService;
 import com.alexxlpz.crm_cbelleza.services.ReviewService;
@@ -119,6 +120,7 @@ public class ClientBookingController {
         // Sin confirmar el correo no se pide cita: el aviso con «Reenviar el correo», que vuelve a esta reserva
         addEmailToConfirm(model, user);
         model.addAttribute("bookingPath", "/client/centers/" + centerService.shortSlug(center));
+        addBookingClock(model, center);
         return "client/center_details";
     }
 
@@ -156,7 +158,10 @@ public class ClientBookingController {
             redirect.addFlashAttribute("successTitle", confirmed ? "Cita confirmada" : "Solicitud enviada");
             redirect.addFlashAttribute("successMessage", confirmed
                     ? center + " te espera. La tienes aquí abajo, con «Cómo llegar»."
-                    : center + " la revisará y te avisaremos en cuanto la confirme. Mientras, puedes cambiar la hora o retirarla.");
+                    : center + " la revisará y te contestará"
+                            + (appointment.getResponseDueAt() != null
+                            ? " antes del " + FriendlyDates.longDateTime(appointment.getResponseDueAt()) : " en cuanto pueda")
+                            + ". Mientras, puedes cambiar la hora o retirarla.");
             return "redirect:/client/appointments";
         } catch (BusinessRuleException e) {
             redirect.addFlashAttribute("bookingError", e.getMessage());
@@ -241,6 +246,7 @@ public class ClientBookingController {
         model.addAttribute("selectedWorkerId", appointment.getWorker() != null ? appointment.getWorker().getId() : null);
         model.addAttribute("openingHoursLines", openingHours.forCenter(centerId).describe());
         model.addAttribute("activePage", "appointments");
+        addBookingClock(model, appointment.getCenter());
         return "client/change_appointment";
     }
 
@@ -324,6 +330,19 @@ public class ClientBookingController {
         } catch (DateTimeParseException | NullPointerException e) {
             throw new BusinessRuleException("Selecciona un día y una hora válidos.");
         }
+    }
+
+    /**
+     * {@code centerNow}: «ahora» en la hora del centro, para que el selector (booking-picker.js) no dependa de la hora del
+     * navegador. {@code responseDeadline}: hasta cuándo tiene el centro para contestar una solicitud pedida ahora («jueves
+     * 26 de diciembre a las 22:30»); al elegir hora, el selector lo acerca si la cita es antes (BookingService.responseDeadline).
+     */
+    private void addBookingClock(Model model, Center center) {
+        LocalDateTime now = bookingService.centerNow(center);
+        model.addAttribute("centerNow", now.toString());
+        int responseHours = bookingService.responseHours(center);
+        model.addAttribute("responseHours", responseHours);
+        model.addAttribute("responseDeadline", FriendlyDates.longDateTime(now.plusHours(responseHours)));
     }
 
     /**

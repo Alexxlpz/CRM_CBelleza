@@ -20,7 +20,9 @@ public enum AppointmentChange {
     CANCELLED_BY_CLIENT(Side.CLIENT),
     /** El cliente ha cambiado la hora (o el profesional) desde «Mis citas». */
     RESCHEDULED_BY_CLIENT(Side.CLIENT),
-    PROPOSAL_EXPIRED(Side.SYSTEM);
+    PROPOSAL_EXPIRED(Side.SYSTEM),
+    /** Nadie del centro contestó la solicitud a tiempo ({@code responseDueAt}): se ha rechazado sola. */
+    REQUEST_EXPIRED(Side.SYSTEM);
 
     /** Quién provoca el cambio: se avisa a la otra parte. */
     public enum Side { CLIENT, CENTER, SYSTEM }

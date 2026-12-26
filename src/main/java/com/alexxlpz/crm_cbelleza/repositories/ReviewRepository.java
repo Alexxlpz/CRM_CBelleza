@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -30,9 +31,10 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     @Query("SELECT r.appointment.id, r.rating FROM Review r WHERE r.client.id = :clientId")
     List<Object[]> findRatingsByClient(@Param("clientId") Long clientId);
 
-    /** Nota media y número de reseñas de cada centro: [centerId, media, total]. */
-    @Query("SELECT r.center.id, AVG(r.rating), COUNT(r) FROM Review r WHERE r.hiddenAt IS NULL GROUP BY r.center.id")
-    List<Object[]> ratingByCenter();
+    /** Nota media y número de reseñas de esos centros: [centerId, media, total]. */
+    @Query("SELECT r.center.id, AVG(r.rating), COUNT(r) FROM Review r WHERE r.hiddenAt IS NULL AND r.center.id IN :centerIds"
+            + " GROUP BY r.center.id")
+    List<Object[]> ratingByCenter(@Param("centerIds") Collection<Long> centerIds);
 
     /** Cuántas reseñas hay de cada nota en un centro: [nota, total]. */
     @Query("SELECT r.rating, COUNT(r) FROM Review r WHERE r.center.id = :centerId AND r.hiddenAt IS NULL GROUP BY r.rating")

@@ -2003,6 +2003,22 @@ body.modal-open .info-modal-overlay.is-open .info-modal-card {
     animation: fadeIn var(--dur-base) ease-out;
 }
 
+/* Copia del aviso encima de la sección del ancla (app.js, initFlashAtAnchor): que la barra fija no la tape */
+.alert--at-anchor {
+    scroll-margin-top: 100px;
+}
+
+/* Entre dos tarjetas, la misma separación que tienen ellas */
+* + .alert--at-anchor {
+    margin-top: 24px;
+}
+
+@media (max-width: 600px) {
+    .alert--at-anchor {
+        scroll-margin-top: 76px;
+    }
+}
+
 .alert i {
     font-size: 19px;
     flex-shrink: 0;
@@ -3134,6 +3150,11 @@ body.modal-open .info-modal-overlay.is-open .info-modal-card {
     animation: scaleIn var(--dur-base) var(--ease-out);
 }
 
+/* En pantallas táctiles, al abrir un modal el foco va al propio diálogo (app.js, initialFocus): sin marco alrededor */
+.ui-modal:focus {
+    outline: none;
+}
+
 .ui-modal--left,
 .ui-modal--form {
     text-align: left;
@@ -3666,6 +3687,10 @@ body.modal-open .info-modal-overlay.is-open .info-modal-card {
 }
 
 .summary-price-label {
+    margin-top: 16px;
+}
+
+.summary-consent {
     margin-top: 16px;
 }
 

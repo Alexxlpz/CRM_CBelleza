@@ -1,0 +1,55 @@
+# Pasa los tests en cada push y en cada pull request (también los de Dependabot), para que nada llegue al NAS sin
+# probar: el Dockerfile compila con -DskipTests. Los tests usan PostgreSQL con Testcontainers; las máquinas de GitHub
+# ya traen Docker.
+name: Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: App
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Tests
+        run: mvn -B -ntp test
+      - name: Informes de los tests que fallan
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-app
+          path: target/surefire-reports/
+          retention-days: 7
+
+  product-api:
+    name: API de productos
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: product-api/pom.xml
+      - name: Tests
+        working-directory: product-api
+        run: mvn -B -ntp test

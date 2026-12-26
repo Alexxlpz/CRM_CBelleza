@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -13,16 +14,25 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.net.ProxySelector;
+import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** {@link GoogleCalendarGateway} con llamadas HTTP directas a Google (sin librerías de Google). */
+/**
+ * {@link GoogleCalendarGateway} con llamadas HTTP directas a Google (sin librerías de Google). Cada llamada tiene un
+ * plazo: si Google no contesta, falla con {@link GoogleCalendarException} en vez de dejar el hilo esperando.
+ */
 @Component
 public class HttpGoogleCalendarGateway implements GoogleCalendarGateway {
+
+    static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
+    static final Duration READ_TIMEOUT = Duration.ofSeconds(10);
 
     private static final String TOKEN_URL = "https://oauth2.googleapis.com/token";
     private static final String REVOKE_URL = "https://oauth2.googleapis.com/revoke";
@@ -31,11 +41,19 @@ public class HttpGoogleCalendarGateway implements GoogleCalendarGateway {
 
     private final GoogleCalendarSettings settings;
     private final ObjectMapper json;
-    private final RestClient http = RestClient.create();
+    private final RestClient http;
 
     public HttpGoogleCalendarGateway(GoogleCalendarSettings settings, ObjectMapper json) {
         this.settings = settings;
         this.json = json;
+        HttpClient client = HttpClient.newBuilder()
+                .proxy(ProxySelector.getDefault())
+                .connectTimeout(CONNECT_TIMEOUT)
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build();
+        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(client);
+        factory.setReadTimeout(READ_TIMEOUT);
+        this.http = RestClient.builder().requestFactory(factory).build();
     }
 
     @Override

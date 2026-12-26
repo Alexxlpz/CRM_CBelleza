@@ -220,6 +220,28 @@ document.addEventListener('DOMContentLoaded', () => {
     mobileFilters.addEventListener('change', placeQuickFilters);
     placeQuickFilters();
 
+    /**
+     * Pide centros a la API. Si falla, el error lleva el texto para enseñar: el del servidor cuando se han hecho
+     * demasiadas búsquedas seguidas (429, «Espera un minuto…») o uno general.
+     */
+    async function requestCenters(params) {
+        const response = await fetch('/api/centers?' + params, { headers: { Accept: 'application/json' } });
+        const data = await response.json().catch(() => null);
+        if (!response.ok || !Array.isArray(data)) {
+            throw Object.assign(new Error('HTTP ' + response.status), {
+                userMessage: (response.status === 429 && data && data.message)
+                    || 'No se pudieron cargar los centros. Inténtalo de nuevo en un momento.'
+            });
+        }
+        return data;
+    }
+
+    const notice = document.getElementById('centersNotice');
+    function showNotice(text) {
+        notice.querySelector('span').textContent = text || '';
+        notice.hidden = !text;
+    }
+
     function filterParams(extra) {
         const params = new URLSearchParams(extra);
         if (searchName.value) params.append('searchName', searchName.value);
@@ -263,7 +285,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const b = map.getBounds();
         const params = filterParams({ north: b.getNorth(), south: b.getSouth(), east: b.getEast(), west: b.getWest() });
         try {
-            const centers = await (await fetch('/api/centers?' + params)).json();
+            const centers = await requestCenters(params);
+            showNotice('');
             // Se conservan los marcadores que siguen visibles: así el globo abierto no se cierra
             // cuando el mapa se desplaza para mostrarlo entero.
             const visible = new Set();
@@ -283,6 +306,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
         } catch (e) {
+            // Los marcadores que ya había se quedan; el aviso dice por qué no se han actualizado
+            showNotice(e.userMessage);
             console.error('Error al cargar los centros del mapa', e);
         }
     }
@@ -351,7 +376,8 @@ document.addEventListener('DOMContentLoaded', () => {
         if (userLat) params.append('lat', userLat);
         if (userLon) params.append('lon', userLon);
         try {
-            const centers = await (await fetch('/api/centers?' + params)).json();
+            const centers = await requestCenters(params);
+            showNotice('');
             if (centers.length < PAGE_SIZE) {
                 hasMore = false;
                 trigger.hidden = true;
@@ -367,6 +393,10 @@ document.addEventListener('DOMContentLoaded', () => {
             currentPage++;
             firstLoadDone = true;
         } catch (err) {
+            // Sin el indicador de «Cargando» girando: el aviso explica qué ha pasado y una búsqueda nueva lo reintenta
+            hasMore = false;
+            trigger.hidden = true;
+            showNotice(err.userMessage);
             console.error('Error al cargar los centros', err);
         } finally {
             isLoading = false;

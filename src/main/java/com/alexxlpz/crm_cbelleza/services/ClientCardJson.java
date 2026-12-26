@@ -15,6 +15,18 @@ import java.util.Map;
 @Component
 public class ClientCardJson {
 
+    /**
+     * Expresión regular que solo cumple el JSON de una ficha que seguro tiene algún campo escrito ({@link #hasAnyValue}),
+     * para que la base de datos descarte esas fichas sin enviar su contenido (campana del equipo). Busca {@code ":"}
+     * seguido de una letra o cifra ASCII: en el JSON que escribe {@link #write} (un objeto de textos, sin espacios),
+     * dentro de un texto las comillas van escapadas ({@code \"}), así que eso solo puede ser el principio de un valor, y
+     * un valor que empieza por una letra o cifra no está en blanco. Lo contrario no vale: una ficha que no la cumple puede
+     * tener algo escrito (un valor que empieza por «¿» o «Á») y hay que leerla.
+     */
+    public static final String SURELY_FILLED = "\":\"[A-Za-z0-9]";
+    /** Lo más corto que puede ser el JSON de una ficha con algo escrito: {@code {"":"x"}}. */
+    public static final int MIN_FILLED_LENGTH = 8;
+
     private static final TypeReference<List<ClientCardFieldDTO>> FIELDS = new TypeReference<>() {};
     private static final TypeReference<Map<String, String>> DATA = new TypeReference<>() {};
 

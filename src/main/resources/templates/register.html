@@ -54,7 +54,7 @@
                         <input type="password" id="passwordInput" name="password" class="form-control"
                                autocomplete="new-password" placeholder="Entre 8 y 32 caracteres" minlength="8" th:maxlength="${T(com.alexxlpz.crm_cbelleza.forms.PasswordPolicy).MAX_LENGTH}" data-password-rules
                                passwordrules="minlength: 8; maxlength: 32; allowed: upper, lower, digit, [-().&@?#,/+!$%*:;<=>[]^_{|}~];">
-                        <button type="button" class="password-toggle-btn" tabindex="-1" data-toggle-password="passwordInput"
+                        <button type="button" class="password-toggle-btn" data-toggle-password="passwordInput"
                                 aria-label="Mostrar u ocultar contraseña" aria-pressed="false">
                             <i class="lucide-eye" aria-hidden="true"></i>
                         </button>
@@ -67,7 +67,7 @@
                         <input type="password" id="confirmPasswordInput" name="confirmPassword" class="form-control"
                                autocomplete="new-password" placeholder="Repite tu contraseña" minlength="8" th:maxlength="${T(com.alexxlpz.crm_cbelleza.forms.PasswordPolicy).MAX_LENGTH}" data-password-rules
                                passwordrules="minlength: 8; maxlength: 32; allowed: upper, lower, digit, [-().&@?#,/+!$%*:;<=>[]^_{|}~];">
-                        <button type="button" class="password-toggle-btn" tabindex="-1" data-toggle-password="confirmPasswordInput"
+                        <button type="button" class="password-toggle-btn" data-toggle-password="confirmPasswordInput"
                                 aria-label="Mostrar u ocultar contraseña" aria-pressed="false">
                             <i class="lucide-eye" aria-hidden="true"></i>
                         </button>

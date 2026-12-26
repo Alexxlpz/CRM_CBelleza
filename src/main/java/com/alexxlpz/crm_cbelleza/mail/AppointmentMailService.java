@@ -26,7 +26,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -39,6 +41,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *     <li>Al centro, lo que hace el cliente: nueva solicitud (o cita ya confirmada si el centro las acepta
  *     automáticamente), aceptar o no una propuesta, anular.</li>
  *     <li>Recordatorio al cliente el día antes (en las 24 h previas a la cita), salvo si acaba de recibir otro aviso de esa cita.</li>
+ *     <li>Al centro, un aviso cuando alguna solicitud sin contestar está a punto de vencer; al vencer, a los dos.</li>
  * </ul>
  * Los clientes sin correo real (alta a mano sin correo) no reciben nada. Los correos al cliente llevan como «Responder a»
  * el correo del dueño del centro (o el del centro): si el cliente contesta, le llega al centro y no al buzón de Cuquora.
@@ -70,6 +73,13 @@ public class AppointmentMailService {
 
     /** Sin recordatorio si la cita empieza en menos de estas horas: ya no sirve. */
     static final int REMINDER_MIN_LEAD_HOURS = 2;
+
+    /** El centro recibe el aviso de una solicitud sin contestar cuando le quedan estas horas (o menos) para vencer. */
+    static final int REQUEST_WARNING_HOURS = 2;
+    /** Hasta cuándo se puede aceptar una solicitud aunque haya pasado su plazo (Appointment.getResponseFinalAt). */
+    private static final String RESPONSE_FINAL_TEXT = Appointment.FINAL_ANSWER_MARGIN_HOURS + " h antes de la cita";
+    /** ...pero no si se pidió o cambió hace menos de estos minutos: el centro acaba de recibir el correo de la solicitud. */
+    static final int REQUEST_WARNING_QUIET_MINUTES = 60;
 
     private final AppointmentRepository appointments;
     private final UserRepository users;
@@ -110,10 +120,14 @@ public class AppointmentMailService {
         String when = when(app.getDateTime());
         switch (change) {
             case REQUESTED -> {
+                String due = app.getResponseDueAt() != null ? when(app.getResponseDueAt()) : null;
                 toClient(app, "Solicitud enviada: " + treatment, "Hemos enviado tu solicitud",
-                        center + " revisará tu solicitud y te avisaremos en cuanto la confirme o te proponga otra hora.");
+                        center + " revisará tu solicitud" + (due != null ? " y te contestará antes del " + due : "")
+                                + ". Te avisaremos en cuanto la confirme o te proponga otra hora.");
                 toCenter(app, "Nueva solicitud de cita: " + treatment + " (" + when + ")", "Nueva solicitud de cita",
-                        clientName(app) + " ha pedido cita. Acéptala, recházala o propón otra hora desde la agenda.");
+                        clientName(app) + " ha pedido cita. Acéptala, recházala o propón otra hora desde la agenda"
+                                + (due != null ? " antes del " + due + ". Si no, avisaremos a la clienta de que aún no la habéis"
+                                + " contestado; podréis aceptarla hasta " + RESPONSE_FINAL_TEXT + " y después se rechazará sola." : "."));
             }
             case BOOKED -> {
                 toClient(app, "Cita confirmada: " + treatment + ", " + when, "Tu cita está confirmada",
@@ -141,6 +155,16 @@ public class AppointmentMailService {
                         "No elegiste ninguna de las horas propuestas a tiempo. Puedes pedir una cita nueva cuando quieras.");
                 toCenter(app, "Propuesta sin respuesta: " + clientName(app), "Propuesta caducada",
                         clientName(app) + " no ha respondido a tiempo a las horas que le propusisteis.");
+            }
+            // La nota estándar de la cita no se enseña: la ha puesto Cuquora, no el centro (ver send)
+            case REQUEST_EXPIRED -> {
+                toClient(app, "No hemos podido confirmar tu cita en " + center, "No hemos podido confirmar tu hora",
+                        center + " no ha podido confirmar a tiempo tu solicitud de " + treatment + " para el " + when
+                                + ", así que la hemos anulado. Pide otra hora cuando quieras.",
+                        "Pedir otra hora", bookAgainPath(app), CalendarNote.NONE, false);
+                toCenter(app, "Solicitud sin contestar: " + clientName(app), "Solicitud rechazada sin respuesta",
+                        "Nadie contestó a tiempo la solicitud de " + clientName(app) + " para el " + when
+                                + " y se ha rechazado sola. Le hemos escrito para que pida otra hora.");
             }
             case PROPOSAL_ACCEPTED -> {
                 ownChangeToClient(app, "Cita confirmada: " + treatment + ", " + when, "Tu cita está confirmada",
@@ -207,7 +231,7 @@ public class AppointmentMailService {
                     today ? "Hoy tienes cita" : "Mañana tienes cita",
                     "Te recordamos tu cita de " + treatment + " en " + center + " " + day + ", " + when(app.getDateTime())
                             + ". Si no puedes venir, anúlala desde este correo y el hueco quedará libre para otra persona.",
-                    "Ver o anular mi cita", CalendarNote.NONE, true);
+                    "Ver o anular mi cita", null, CalendarNote.NONE, true);
             if (done) {
                 reminderRetries.remove(app.getId());
                 sent++;
@@ -223,6 +247,179 @@ public class AppointmentMailService {
             }
         }
         return sent;
+    }
+
+    /**
+     * Correo al centro cuando alguna solicitud sin contestar vence en las próximas {@value #REQUEST_WARNING_HOURS} h: uno
+     * por centro con las que vencen pronto y cuántas tiene sin contestar en total. Cada solicitud sale en un solo aviso:
+     * se apunta antes de escribir ({@code response_reminder_sent_at}) y, si el correo no sale, no se repite (el plazo
+     * vence enseguida). Las que se pidieron o cambiaron hace menos de {@value #REQUEST_WARNING_QUIET_MINUTES} min esperan:
+     * el centro acaba de recibir su correo. Devuelve a cuántos centros se ha escrito.
+     */
+    public int sendRequestReminders() {
+        LocalDateTime now = LocalDateTime.now(clock);
+        Map<Long, List<Appointment>> dueSoonByCenter = new LinkedHashMap<>();
+        // Un día de margen a cada lado: cada centro guarda sus horas en su zona horaria
+        for (Appointment app : appointments.findByStatusAndResponseReminderSentAtIsNullAndResponseDueAtBetween(
+                AppointmentStatus.PENDING, now.minusDays(1), now.plusDays(1))) {
+            LocalDateTime centerNow = CenterClock.now(clock, app.getCenter());
+            LocalDateTime due = app.getResponseDueAt();
+            if (!due.isAfter(centerNow) || due.isAfter(centerNow.plusHours(REQUEST_WARNING_HOURS))) {
+                continue;
+            }
+            // lastChangeAt se guarda con el reloj del servidor, igual que «now»
+            if (app.getLastChangeAt() != null && app.getLastChangeAt().isAfter(now.minusMinutes(REQUEST_WARNING_QUIET_MINUTES))) {
+                continue;
+            }
+            dueSoonByCenter.computeIfAbsent(app.getCenter().getId(), id -> new ArrayList<>()).add(app);
+        }
+        int sent = 0;
+        for (List<Appointment> requests : dueSoonByCenter.values()) {
+            // Se apartan antes de escribir: dos pasadas a la vez no avisan dos veces, y las que ya se han contestado no salen
+            List<Appointment> marked = requests.stream()
+                    .filter(app -> appointments.markResponseReminderSent(app.getId(), now, AppointmentStatus.PENDING) == 1)
+                    .sorted(Comparator.comparing(Appointment::getResponseDueAt))
+                    .toList();
+            if (!marked.isEmpty() && requestsDueSoonToCenter(marked)) {
+                sent++;
+            }
+        }
+        return sent;
+    }
+
+    /** «Tienes N solicitudes sin contestar», con las que vencen pronto y cuándo. true si el correo ha salido. */
+    private boolean requestsDueSoonToCenter(List<Appointment> dueSoon) {
+        Center center = dueSoon.getFirst().getCenter();
+        String to = centerAddress(center);
+        if (to == null) {
+            return false;
+        }
+        LocalDateTime centerNow = CenterClock.now(clock, center);
+        long total = Math.max(dueSoon.size(),
+                appointments.countByCenterIdAndStatusAndDateTimeAfter(center.getId(), AppointmentStatus.PENDING, centerNow));
+        int soon = dueSoon.size();
+        List<String[]> rows = dueSoon.stream()
+                .map(app -> new String[]{"Vence " + dueLabel(app.getResponseDueAt(), centerNow.toLocalDate()),
+                        clientName(app) + ", " + app.getTreatment().getName() + ", " + when(app.getDateTime())})
+                .toList();
+        String intro = (soon == 1
+                ? "El plazo para contestar esta solicitud vence pronto. Si nadie del equipo la contesta antes, avisaremos a la"
+                + " clienta de que aún no la habéis contestado. Podréis aceptarla hasta " + RESPONSE_FINAL_TEXT
+                + "; después se rechazará sola. Contéstala desde «Por aprobar» del panel o desde la agenda."
+                : "El plazo para contestar estas solicitudes vence pronto. Si nadie del equipo las contesta antes, avisaremos a"
+                + " cada clienta de que aún no las habéis contestado. Podréis aceptarlas hasta " + RESPONSE_FINAL_TEXT
+                + "; después se rechazarán solas. Contéstalas desde «Por aprobar» del panel o desde la agenda.")
+                + (total > soon ? " En total tienes " + total + " solicitudes sin contestar." : "");
+        String subject = total == 1 ? "Tienes 1 solicitud sin contestar" : "Tienes " + total + " solicitudes sin contestar";
+        return requestsToCenter(to, center, soon == 1 ? "Una solicitud vence pronto" : soon + " solicitudes vencen pronto",
+                intro, rows, subject, "solicitudes que vencen pronto");
+    }
+
+    /**
+     * Al pasar el plazo de una solicitud sin respuesta ({@code responseDueAt}) ya no se rechaza: se avisa a la clienta de
+     * que el centro aún no ha contestado (puede seguir esperando, pedir otra hora o anularla desde «Mis citas») y al centro
+     * de que todavía puede aceptarla, hasta {@link Appointment#getResponseFinalAt()}; entonces se rechaza sola
+     * (BookingService.expireRequests). Un aviso por plazo, apuntado antes de escribir. Las que se pidieron con menos
+     * margen no tienen tiempo extra y no se avisan: se rechazan a su hora. Devuelve a cuántos centros se ha escrito.
+     */
+    public int sendOverdueNotices() {
+        LocalDateTime now = LocalDateTime.now(clock);
+        Map<Long, List<Appointment>> overdueByCenter = new LinkedHashMap<>();
+        // Un día de margen hacia delante (cada centro guarda sus horas en su zona horaria) y dos hacia atrás
+        for (Appointment app : appointments.findByStatusAndOverdueNoticeSentAtIsNullAndResponseDueAtBetween(
+                AppointmentStatus.PENDING, now.minusDays(2), now.plusDays(1))) {
+            LocalDateTime centerNow = CenterClock.now(clock, app.getCenter());
+            if (app.getResponseDueAt().isAfter(centerNow) || !app.getResponseFinalAt().isAfter(centerNow)) {
+                continue;
+            }
+            if (appointments.markOverdueNoticeSent(app.getId(), now, AppointmentStatus.PENDING) != 1) {
+                continue;
+            }
+            String center = app.getCenter().getName();
+            toClient(app, center + " aún no ha contestado tu solicitud", "Tu solicitud sigue pendiente",
+                    center + " todavía no ha contestado tu solicitud de " + app.getTreatment().getName() + " para el "
+                            + when(app.getDateTime()) + ". Puede confirmarla hasta el " + when(app.getResponseFinalAt())
+                            + "; si no lo hace, la anularemos y te avisaremos. Si prefieres no esperar, puedes anularla"
+                            + " desde «Mis citas» y pedir otra hora.");
+            overdueByCenter.computeIfAbsent(app.getCenter().getId(), id -> new ArrayList<>()).add(app);
+        }
+        int sent = 0;
+        for (List<Appointment> overdue : overdueByCenter.values()) {
+            if (overdueToCenter(overdue.stream().sorted(Comparator.comparing(Appointment::getResponseFinalAt)).toList())) {
+                sent++;
+            }
+        }
+        return sent;
+    }
+
+    /** «Ha pasado el plazo de N solicitudes», con hasta cuándo se puede aceptar cada una. true si el correo ha salido. */
+    private boolean overdueToCenter(List<Appointment> overdue) {
+        Center center = overdue.getFirst().getCenter();
+        String to = centerAddress(center);
+        if (to == null) {
+            return false;
+        }
+        LocalDate today = CenterClock.now(clock, center).toLocalDate();
+        List<String[]> rows = overdue.stream()
+                .map(app -> new String[]{"Hasta " + dueLabel(app.getResponseFinalAt(), today),
+                        clientName(app) + ", " + app.getTreatment().getName() + ", " + when(app.getDateTime())})
+                .toList();
+        int n = overdue.size();
+        String intro = n == 1
+                ? "Ha pasado el plazo para contestar esta solicitud y le hemos dicho a la clienta que aún no la habéis contestado."
+                + " Todavía podéis aceptarla hasta la hora que pone; después se rechazará sola."
+                : "Ha pasado el plazo para contestar estas solicitudes y le hemos dicho a cada clienta que aún no las habéis"
+                + " contestado. Todavía podéis aceptarlas hasta la hora de cada una; después se rechazarán solas.";
+        return requestsToCenter(to, center, n == 1 ? "Una solicitud sigue sin contestar" : n + " solicitudes siguen sin contestar",
+                intro, rows, n == 1 ? "Ha pasado el plazo de 1 solicitud" : "Ha pasado el plazo de " + n + " solicitudes",
+                "solicitudes con el plazo pasado");
+    }
+
+    /** Correo al centro con una lista de solicitudes y el botón a «Por aprobar». true si ha salido. */
+    private boolean requestsToCenter(String to, Center center, String heading, String intro, List<String[]> rows,
+                                     String subject, String what) {
+        Map<String, Object> vars = new HashMap<>();
+        vars.put("heading", heading);
+        vars.put("subtitle", center.getName());
+        vars.put("intro", intro);
+        vars.put("details", rows);
+        vars.put("proposals", List.of());
+        vars.put("buttonUrl", siteUrl.isEmpty() ? null : siteUrl + "/worker/dashboard#porAprobar");
+        vars.put("buttonLabel", "Contestar las solicitudes");
+        try {
+            String html = templateEngine.process("email/appointment", new Context(ES, vars));
+            gateway.send(new EmailMessage(to, null, null, subject + " - Cuquora", html, List.of()));
+            log.info("Aviso de {} enviado a {} ({} solicitud(es))", what, to, rows.size());
+            return true;
+        } catch (Exception e) {
+            log.error("Fallo al enviar el aviso de {} a {}", what, to, e);
+            return false;
+        }
+    }
+
+    /** «hoy a las 14:30», «mañana a las 09:00» o «el jueves 26 de diciembre a las 10:00». */
+    private static String dueLabel(LocalDateTime due, LocalDate today) {
+        LocalDate day = due.toLocalDate();
+        String time = " a las " + due.format(TIME);
+        if (day.equals(today)) {
+            return "hoy" + time;
+        }
+        return day.equals(today.plusDays(1)) ? "mañana" + time : "el " + when(due);
+    }
+
+    /** Correo del centro para sus avisos: el del centro o, si no tiene uno de verdad, el del dueño. Nulo si no hay. */
+    private String centerAddress(Center center) {
+        if (hasRealEmail(center.getEmail())) {
+            return center.getEmail();
+        }
+        String owner = center.getOwnerId() == null ? null : users.findById(center.getOwnerId()).map(User::getEmail).orElse(null);
+        return hasRealEmail(owner) ? owner : null;
+    }
+
+    /** «Pedir otra hora»: la reserva del mismo centro con el tratamiento ya elegido (si sigue en la carta). */
+    private static String bookAgainPath(Appointment app) {
+        String slug = app.getCenter().getSlug();
+        return slug == null ? "/centers" : "/client/centers/" + slug + "?tratamiento=" + app.getTreatment().getId();
     }
 
     private void toClient(Appointment app, String subject, String heading, String intro) {
@@ -249,15 +446,16 @@ public class AppointmentMailService {
      * centro), para que el recordatorio se vuelva a intentar; sin correo o con el centro sin publicar no hay nada que hacer.
      */
     private boolean toClient(Appointment app, String subject, String heading, String intro, String buttonLabel, CalendarNote calendarNote) {
-        return toClient(app, subject, heading, intro, buttonLabel, calendarNote, false);
+        return toClient(app, subject, heading, intro, buttonLabel, null, calendarNote, false);
     }
 
     /**
      * {@code withAttendance}: el correo lleva «Confirmo» y «No puedo ir» (recordatorio). Su huella se guarda solo si el
      * correo sale: la agenda dice «Recordatorio enviado: aún no ha contestado» únicamente de los que han llegado.
+     * {@code buttonPath}: a dónde lleva el botón (nulo = «Mis citas»).
      */
     private boolean toClient(Appointment app, String subject, String heading, String intro, String buttonLabel,
-                             CalendarNote calendarNote, boolean withAttendance) {
+                             String buttonPath, CalendarNote calendarNote, boolean withAttendance) {
         User client = app.getClient();
         if (client == null || !hasRealEmail(client.getEmail())) {
             return true;
@@ -277,7 +475,7 @@ public class AppointmentMailService {
         CalendarNote calendar = app.getStatus() == AppointmentStatus.CONFIRMED && !inHerGoogleCalendar(app)
                 ? calendarNote : CalendarNote.NONE;
         // Sin cuenta, «Ver mis citas» la llevaría a un inicio de sesión que no puede pasar
-        String path = client.hasAccount() ? "/client/appointments" : null;
+        String path = !client.hasAccount() ? null : buttonPath != null ? buttonPath : "/client/appointments";
         String token = withAttendance && !siteUrl.isEmpty() ? SecureTokens.newToken() : null;
         boolean sent = send(client.getEmail(), replyToFor(app.getCenter()), app.getCenter().getName(), subject, heading,
                 "Hola, " + client.getName(), intro, app, path, buttonLabel, true, calendar, token == null ? null : "/cita/" + token);
@@ -328,7 +526,9 @@ public class AppointmentMailService {
         vars.put("proposals", app.getStatus() == AppointmentStatus.PROPOSED
                 ? app.getProposals().stream().map(p -> capitalize(when(p.getDateTime()))).toList()
                 : List.of());
-        vars.put("note", app.getWorkerMessage() == null || app.getWorkerMessage().isBlank() ? null : app.getWorkerMessage());
+        // La nota de una solicitud que vence sin respuesta la pone Cuquora, no el centro: el texto del correo ya lo explica
+        vars.put("note", app.getWorkerMessage() == null || app.getWorkerMessage().isBlank()
+                || app.getLastChange() == AppointmentChange.REQUEST_EXPIRED ? null : app.getWorkerMessage());
         vars.put("buttonUrl", siteUrl.isEmpty() || path == null ? null : siteUrl + path);
         // La página del enlace pide pulsar otra vez: los antivirus del correo abren los enlaces y no deben anular nada
         vars.put("confirmUrl", attendancePath == null ? null : siteUrl + attendancePath + "?respuesta=voy");

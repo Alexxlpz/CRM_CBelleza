@@ -41,7 +41,7 @@
                     <div class="password-wrapper">
                         <input type="password" id="portalPassword" name="password" class="form-control" required
                                autocomplete="current-password" maxlength="200">
-                        <button type="button" class="password-toggle-btn" tabindex="-1" data-toggle-password="portalPassword"
+                        <button type="button" class="password-toggle-btn" data-toggle-password="portalPassword"
                                 aria-label="Mostrar u ocultar contraseña" aria-pressed="false">
                             <i class="lucide-eye" aria-hidden="true"></i>
                         </button>
@@ -72,7 +72,7 @@
                     </p>
                 </form>
                 <form th:action="${portalPath + '/salir'}" method="post" class="verify-form">
-                    <button type="submit" class="btn btn-ghost btn-block" tabindex="-1">
+                    <button type="submit" class="btn btn-ghost btn-block">
                         <i class="lucide-arrow-left" aria-hidden="true"></i> Volver a escribir la contraseña
                     </button>
                 </form>

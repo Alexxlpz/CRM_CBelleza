@@ -22,6 +22,7 @@
  * 14. Contraseñas (input[data-password-rules] las nuevas, input[data-password-limit] la del login): contador «12/32»;
  *     en las nuevas, además, solo los caracteres que admite PasswordPolicy.
  * 17. Sesión viva mientras se usa la página (meta cuquora-session): ver keepSessionAlive.
+ * 18. Aviso tras guardar en una sección (redirección con #ancla): el aviso [data-flash] pasa encima de esa sección.
  */
 (function () {
     'use strict';
@@ -52,7 +53,11 @@
     }
 
     /* ---------- Utilidades ---------- */
-    const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    // Lo que se alcanza con el tabulador: un tabindex="-1" (pestañas no elegidas, títulos que reciben el foco por programa) queda fuera
+    const FOCUSABLE = ['a[href]', 'button:not([disabled])', 'input:not([disabled]):not([type="hidden"])', 'select:not([disabled])',
+        'textarea:not([disabled])', 'summary', '[tabindex]'].map(s => `${s}:not([tabindex="-1"])`).join(', ');
+    const FORM_FIELDS = 'input:not([disabled]):not([type="hidden"]):not([readonly]), select:not([disabled]), textarea:not([disabled]):not([readonly])';
+    const isVisible = el => el.offsetParent !== null;
 
     function escapeHtml(value) {
         return String(value ?? '')
@@ -92,7 +97,7 @@
     /** Mantiene el foco del teclado dentro de `container` mientras está abierto. */
     function trapFocus(container, event) {
         if (event.key !== 'Tab') return;
-        const items = Array.from(container.querySelectorAll(FOCUSABLE)).filter(el => el.offsetParent !== null);
+        const items = Array.from(container.querySelectorAll(FOCUSABLE)).filter(isVisible);
         if (!items.length) return;
         const first = items[0];
         const last = items[items.length - 1];
@@ -226,7 +231,24 @@
         overlay.hidden = false;
         overlay.classList.add('is-open');
         document.body.classList.add('modal-open');
-        (overlay.querySelector('[autofocus]') || overlay.querySelector(FOCUSABLE))?.focus();
+        initialFocus(overlay)?.focus({ preventScroll: true });
+    }
+
+    /**
+     * Dónde empieza el teclado al abrir un modal: en el primer campo, no en la × ni en «Cancelar».
+     * En pantallas táctiles, el propio diálogo: enfocar un campo sacaría el teclado del móvil antes de que lo pida.
+     */
+    function initialFocus(overlay) {
+        const auto = overlay.querySelector('[autofocus]');
+        if (auto && isVisible(auto)) return auto;
+        const dialog = overlay.querySelector('[role="dialog"], [role="alertdialog"], .ui-modal') || overlay;
+        if (window.matchMedia('(hover: none)').matches) {
+            if (!dialog.hasAttribute('tabindex')) dialog.tabIndex = -1;
+            return dialog;
+        }
+        return Array.from(overlay.querySelectorAll(FORM_FIELDS)).find(isVisible)
+            || Array.from(overlay.querySelectorAll(FOCUSABLE)).find(el => isVisible(el) && !el.matches('[data-modal-close]'))
+            || overlay.querySelector(FOCUSABLE);
     }
 
     function closeModal(overlay) {
@@ -881,12 +903,47 @@
         }, true);
     }
 
+    /* ---------- 18. Aviso tras guardar en una sección ---------- */
+    /* Muchos formularios vuelven a su sección (/worker/center/centro#horario, la ficha #productos…): el navegador baja
+       hasta ella y el aviso de «guardado» o el error se quedaba arriba, fuera de la pantalla. Se pone una copia justo
+       encima de la sección y se baja hasta ella. La original se esconde, sin moverla: algunas páginas la reutilizan
+       desde su JS (la ficha del cliente, al guardar la ficha técnica). */
+    function initFlashAtAnchor() {
+        if (location.hash.length < 2) return;
+        let target = null;
+        try {
+            target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+        } catch (e) {
+            return;
+        }
+        if (!target) return;
+        const alerts = Array.from(document.querySelectorAll('[data-flash]'))
+            .filter(alert => !alert.hidden && isVisible(alert) && !target.contains(alert))
+            // El error de un campo ya lo enseña initServerFieldError debajo del propio campo
+            .filter(alert => !(alert.hasAttribute('data-server-field-banner') && document.querySelector('[data-server-field-error]')));
+        if (!alerts.length) return;
+        const copies = alerts.map(alert => {
+            const copy = alert.cloneNode(true);
+            copy.removeAttribute('data-flash');
+            copy.classList.add('alert--at-anchor');
+            [copy, ...copy.querySelectorAll('[id]')].forEach(el => el.removeAttribute('id'));
+            alert.hidden = true;
+            return copy;
+        });
+        target.before(...copies);
+        const show = () => copies[0].scrollIntoView({ block: 'start', behavior: 'auto' });
+        show();
+        // El navegador vuelve a saltar al ancla cuando acaba de cargar la página
+        if (document.readyState !== 'complete') window.addEventListener('load', () => requestAnimationFrame(show), { once: true });
+    }
+
     function init() {
         keepSessionAlive();
         // Cuando ya han cargado todos los scripts de la página (form-validation.js, phone-input.js…), no antes:
         // app.js va el primero y con defer se ejecuta antes que ellos
         if (document.readyState === 'complete') initServerFieldError();
         else document.addEventListener('DOMContentLoaded', initServerFieldError);
+        initFlashAtAnchor();
         initOverscrollColor();
         initConsentChecks();
         initCopyButtons();

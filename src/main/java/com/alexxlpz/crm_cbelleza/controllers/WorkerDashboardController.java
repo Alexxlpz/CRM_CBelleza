@@ -78,12 +78,10 @@ public class WorkerDashboardController {
                     model.addAttribute("firstSteps", steps);
                     model.addAttribute("shortLink", site.siteUrl() + "/c/" + centerService.shortSlug(center));
                 });
-        // Resumen del mes en el panel: las tres primeras cifras del análisis (ingresos, visitas y clientes nuevos).
-        // Las cifras del negocio solo las ve el dueño del centro
+        // Resumen del mes en el panel: las tres primeras cifras del análisis (ingresos, visitas y clientes nuevos), que
+        // se calculan solo con este mes y el anterior. Las cifras del negocio solo las ve el dueño del centro
         if (owner) {
-            AnalyticsReport report = analyticsService.reportFor(worker.getCenterId(), 3);
-            model.addAttribute("monthReport", report);
-            model.addAttribute("monthKpis", report.kpis().subList(0, 3));
+            model.addAttribute("monthSummary", analyticsService.monthSummary(worker.getCenterId()));
         }
         return "worker/dashboard";
     }

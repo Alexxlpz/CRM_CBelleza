@@ -42,7 +42,8 @@ public class CenterApiController {
      * Horario del centro (tramos de cada día, ver {@code OpeningHours.toJson}) y huecos llenos (sin cabina o sin
      * profesional libre) para el selector de hora del cliente. Con {@code treatmentId} y {@code workerId}, los huecos
      * en los que no queda libre ese profesional o nadie que haga el tratamiento; con {@code changing}, la cita del
-     * cliente que se está cambiando de hora no ocupa su hueco.
+     * cliente que se está cambiando de hora no ocupa su hueco. También manda «ahora» en la hora del centro
+     * ({@code now}) y la antelación mínima ({@code minNoticeHours}); las horas que no la respetan van como llenas.
      */
     @GetMapping("/{id}/availability")
     public Map<String, Object> availability(@PathVariable Long id,
@@ -54,6 +55,9 @@ public class CenterApiController {
         Map<String, Object> json = new LinkedHashMap<>(free.hours().toJson());
         json.put("closedDates", free.closedDates());
         json.put("occupied", free.occupied());
+        // «Ahora» en la hora del centro y su antelación mínima: el selector no se fía de la hora del navegador
+        json.put("now", free.now().toString());
+        json.put("minNoticeHours", free.minNoticeHours());
         return json;
     }
 }

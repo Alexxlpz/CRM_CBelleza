@@ -111,6 +111,12 @@
             </div>
         </div>
 
+        <!--/* Si la búsqueda falla (p. ej. demasiadas seguidas: 429), centers.js pone aquí el motivo */-->
+        <div id="centersNotice" class="alert alert-warning" role="status" hidden>
+            <i class="lucide-clock" aria-hidden="true"></i>
+            <span></span>
+        </div>
+
         <div id="mapContainer" class="map-container" aria-label="Mapa de centros"></div>
 
         <div class="centers-grid" id="centersGrid" aria-live="polite" th:attr="data-session-role=${sessionRole}"></div>

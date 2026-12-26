@@ -584,6 +584,7 @@
     margin: 0;
 }
 
+/* El texto de cada punto va en un <span>: con flex, el <strong> y el resto serían dos columnas */
 .saas-check-list li {
     font-size: 14px;
     color: var(--text-main);

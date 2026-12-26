@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <html lang="es" xmlns:th="http://www.thymeleaf.org">
 <body>
-<!--/* Mensajes flash (successMessage / errorMessage) con el componente .alert común. */-->
+<!--/* Mensajes flash (successMessage / errorMessage) con el componente .alert común. Con data-flash, si la página se abre
+     en una sección (#redes, #puntos…), app.js lo pone encima de ella para que se vea sin subir. */-->
 <th:block th:fragment="flash">
     <!--/* successTitle (opcional): título en negrita encima del mensaje, p. ej. «Solicitud enviada» al reservar */-->
-    <div class="alert alert-success" role="status" th:if="${successMessage != null}"
+    <div class="alert alert-success" role="status" data-flash th:if="${successMessage != null}"
          th:classappend="${successTitle != null} ? 'alert--titled'">
         <i class="lucide-check-circle-2" aria-hidden="true"></i>
         <span th:unless="${successTitle != null}" th:text="${successMessage}">Operación realizada correctamente.</span>
@@ -13,7 +14,7 @@
             <span th:text="${successMessage}">Te avisaremos en cuanto el centro la confirme.</span>
         </div>
     </div>
-    <div class="alert alert-error" role="alert" th:if="${errorMessage != null}"
+    <div class="alert alert-error" role="alert" data-flash th:if="${errorMessage != null}"
          th:attr="data-server-field-banner=${errorField != null ? 'true' : null}">
         <i class="lucide-alert-circle" aria-hidden="true"></i>
         <span th:text="${errorMessage}">Ha ocurrido un error.</span>

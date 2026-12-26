@@ -50,6 +50,17 @@
                 <span th:text="'Precio: ' + ${#numbers.formatDecimal(app.price, 1, 'POINT', 2, 'COMMA')} + ' € (' + ${app.durationMinutes} + ' min)'">25,00 €</span>
             </div>
 
+            <!--/* Plazo del centro para contestar la solicitud. Pasado, aún puede confirmarla hasta 2 h antes de la cita
+                 (responseFinalAt); entonces se rechaza sola y se le avisa */-->
+            <div class="appointment-detail-item appointment-detail-item--when" th:if="${app.status.name() == 'PENDING' and app.responseDueAt != null and app.upcoming and !app.responseOverdue}">
+                <i class="lucide-hourglass" aria-hidden="true"></i>
+                <span>El centro te contestará antes del <time th:datetime="${app.responseDueAt}" th:text="${#temporals.format(app.responseDueAt, 'dd/MM') + ' a las ' + #temporals.format(app.responseDueAt, 'HH:mm')}">26/12 a las 22:30</time>. Si no, te avisaremos.</span>
+            </div>
+            <div class="appointment-detail-item appointment-detail-item--when" th:if="${app.status.name() == 'PENDING' and app.upcoming and app.responseOverdue}">
+                <i class="lucide-hourglass" aria-hidden="true"></i>
+                <span>El centro aún no ha contestado. Puede confirmarla hasta el <time th:datetime="${app.responseFinalAt}" th:text="${#temporals.format(app.responseFinalAt, 'dd/MM') + ' a las ' + #temporals.format(app.responseFinalAt, 'HH:mm')}">27/12 a las 09:00</time>; si no, la anularemos. Si prefieres no esperar, anúlala y pide otra hora.</span>
+            </div>
+
             <div class="appointment-worker-note" th:if="${!#strings.isEmpty(app.workerMessage)}">
                 <i class="lucide-message-square" aria-hidden="true"></i> Nota del salón: "<span th:text="${app.workerMessage}">Mensaje</span>"
             </div>

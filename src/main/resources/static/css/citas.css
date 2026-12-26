@@ -57,6 +57,8 @@
     color: var(--primary-text);
     font-size: 16px;
     width: 20px;
+    /* Con texto de dos líneas, el icono no se estrecha y el texto sigue alineado con el de las demás filas */
+    flex-shrink: 0;
 }
 
 /* «Añadir al calendario» junto a la fecha: un enlace, no otro botón más en la tarjeta. Si no cabe, baja de línea entero */

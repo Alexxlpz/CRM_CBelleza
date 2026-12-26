@@ -2,6 +2,7 @@ package com.alexxlpz.crm_cbelleza;
 
 import com.alexxlpz.crm_cbelleza.config.DatabaseSeeder;
 import com.alexxlpz.crm_cbelleza.repositories.UserRepository;
+import com.alexxlpz.crm_cbelleza.security.LoginAttemptService;
 import com.alexxlpz.crm_cbelleza.security.RoleAwareAccessDeniedHandler;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
@@ -12,10 +13,15 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.net.URI;
+
 import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.response.SecurityMockMvcResultMatchers.unauthenticated;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -33,6 +39,9 @@ class SecurityIntegrationTests {
 
     @Autowired
     private UserRepository users;
+
+    @Autowired
+    private LoginAttemptService loginAttempts;
 
     @ParameterizedTest
     @ValueSource(strings = {"/home", "/centers", "/contact", "/register-center", "/login", "/register", "/api/centers"})
@@ -151,6 +160,50 @@ class SecurityIntegrationTests {
                         .param("identifier", TestUsers.WORKER_CENTER_1)
                         .param("password", "incorrecta"))
                 .andExpect(redirectedUrl("/login?error"));
+    }
+
+    /**
+     * Con la cuenta cerrada por intentos fallidos, escribir la ruta del login de otra forma (codificada, con «;» o
+     * con «/» al final) no lo salta: o Spring Security no la trata como el login o el freno la corta igual.
+     */
+    @Test
+    void lockedAccountCannotSignInThroughAnotherSpellingOfTheLoginPath() throws Exception {
+        String elena = TestUsers.WORKER_CENTER_2;
+        String ip = "10.0.77.1";
+        try {
+            for (int i = 0; i < LoginAttemptService.MAX_ACCOUNT_FAILURES; i++) {
+                mvc.perform(post("/login").with(csrf()).with(fromIp(ip))
+                                .param("identifier", elena).param("password", "no-es-esta-" + i))
+                        .andExpect(redirectedUrl("/login?error"));
+            }
+            for (String path : new String[]{"/login", "/%6Cogin", "/%6c%6f%67%69%6e", "/LOGIN"}) {
+                String location = mvc.perform(post(URI.create(path)).with(csrf()).with(fromIp(ip))
+                                .param("identifier", elena).param("password", DatabaseSeeder.DEMO_PASSWORD))
+                        .andExpect(unauthenticated())
+                        .andReturn().getResponse().getRedirectedUrl();
+                assertNotEquals("/worker/dashboard", location, path + " no puede entrar");
+                if (!path.equals("/LOGIN")) {
+                    assertEquals("/login?blocked", location, path + " es el login: lo frena LoginThrottleFilter");
+                }
+            }
+            // Variantes que Spring Security no toma por el login (o el cortafuegos rechaza): tampoco entran
+            for (String path : new String[]{"/login/", "/login;x=1", "//login", "/./login", "/login%2F"}) {
+                String location = mvc.perform(post(URI.create(path)).with(csrf()).with(fromIp(ip))
+                                .param("identifier", elena).param("password", DatabaseSeeder.DEMO_PASSWORD))
+                        .andExpect(unauthenticated())
+                        .andReturn().getResponse().getRedirectedUrl();
+                assertNotEquals("/worker/dashboard", location, path + " no puede entrar");
+            }
+        } finally {
+            loginAttempts.recordSuccess(elena);
+        }
+    }
+
+    private static org.springframework.test.web.servlet.request.RequestPostProcessor fromIp(String ip) {
+        return request -> {
+            request.setRemoteAddr(ip);
+            return request;
+        };
     }
 
     @Test

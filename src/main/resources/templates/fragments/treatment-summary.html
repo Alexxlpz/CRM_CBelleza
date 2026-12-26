@@ -28,13 +28,23 @@
                 <span class="form-hint">Para lo que se entiende mejor viéndolo, como un enrojecimiento poco habitual. Lo ve el equipo; si la clienta pide sus datos, también se incluye.
                     Hasta 6 por cita; fotos de 8 MB y vídeos de 30 MB como mucho.</span>
             </div>
+            <!--/* Clienta con cuenta que aún no ha dado su consentimiento al centro (art. 9 RGPD): sin él no se guarda un
+                 resumen nuevo ni fotos o vídeos, como en la ficha técnica. El precio se guarda igual. Lo enseña treatment-summary.js */-->
+            <div class="consent-box summary-consent" id="treatmentSummaryConsentBox" hidden>
+                <label class="checkbox-row consent-check">
+                    <input type="checkbox" id="treatmentSummaryConsent">
+                    <span>La clienta ha dado su consentimiento explícito para guardar sus datos de salud</span>
+                </label>
+                <p class="consent-help">El resumen, las fotos y los vídeos pueden llevar alergias o reacciones: sin su consentimiento no se guardan, el precio sí.
+                    Vale también para su ficha técnica.</p>
+            </div>
             <label class="form-label summary-price-label" for="treatmentSummaryPrice">Precio cobrado (€)</label>
             <input type="number" id="treatmentSummaryPrice" class="form-control summary-price" min="0" max="10000" step="0.01"
                    inputmode="decimal" aria-describedby="treatmentSummaryPriceHint">
             <span class="form-hint" id="treatmentSummaryPriceHint">Cámbialo si hubo descuento o algún extra: cuenta en los ingresos y en los puntos.</span>
             <p class="agenda-form-error" role="alert" hidden></p>
             <div class="ui-modal-actions">
-                <button type="button" class="btn btn-secondary" data-modal-close tabindex="-1">Cancelar</button>
+                <button type="button" class="btn btn-secondary" data-modal-close>Cancelar</button>
                 <button type="submit" class="btn btn-primary"><i class="lucide-save" aria-hidden="true"></i> Guardar resumen</button>
             </div>
         </form>

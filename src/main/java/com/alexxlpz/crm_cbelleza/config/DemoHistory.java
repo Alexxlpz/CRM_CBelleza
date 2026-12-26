@@ -46,6 +46,8 @@ final class DemoHistory {
     private final UserRepository users;
     private final ReviewRepository reviews;
     private final Random random = new Random(20261018L);
+    /** Aparte, para no cambiar las visitas y ventas de ejemplo que ya salían. */
+    private final Random answers = new Random(20261226L);
 
     DemoHistory(AppointmentRepository appointments, ProductSaleRepository sales, UserRepository users,
                 ReviewRepository reviews) {
@@ -104,6 +106,8 @@ final class DemoHistory {
                         // Alguna visita con descuento del 10 %, como cuando se cobra menos que en la carta
                         .price(random.nextInt(10) == 0 ? Math.round(treatment.getPrice() * 90) / 100.0 : treatment.getPrice())
                         .createdAt(at.minusDays(3 + random.nextInt(10)))
+                        // La mitad se pidieron por la web: lo que tardó el equipo en contestar (plazo automático)
+                        .responseMinutes(answers.nextBoolean() ? demoResponseMinutes() : null)
                         .build();
                 if (cancelled) {
                     appointment.recordChange(AppointmentChange.CANCELLED_BY_CLIENT, at.minusDays(1));
@@ -125,5 +129,10 @@ final class DemoHistory {
         sales.saveAll(productSales);
         new DemoReviews(reviews).seed(history,
                 existingClients.stream().map(User::getId).collect(Collectors.toSet()), today);
+    }
+
+    /** Casi siempre en un rato (10 min a 3 h); alguna, al día siguiente (pedida de noche). */
+    private int demoResponseMinutes() {
+        return answers.nextInt(20) == 0 ? 600 + answers.nextInt(300) : 10 + answers.nextInt(170);
     }
 }
