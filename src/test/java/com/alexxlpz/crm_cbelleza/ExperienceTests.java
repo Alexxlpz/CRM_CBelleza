@@ -26,6 +26,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -232,7 +233,9 @@ class ExperienceTests {
 
     /* ---------- 7 y 8. Ficha: historial plegado e importe de compras ---------- */
 
+    /** Deshace sus visitas: si se quedan, esta clienta sale la primera en «Clientes más fieles» de AnalyticsTests. */
     @Test
+    @Transactional
     void clientCardFoldsTheHistoryAndHidesSalesTotalFromStandardWorkers() throws Exception {
         User carlos = carlos();
         Long centerId = carlos.getCenter().getId();

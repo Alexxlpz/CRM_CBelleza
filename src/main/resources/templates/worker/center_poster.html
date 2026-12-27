@@ -40,10 +40,10 @@
         <article class="poster" aria-label="Vista previa del cartel">
             <!-- Foto del centro de fondo, muy difuminada y fundida con el papel: da ambiente sin cargar el cartel -->
             <div class="poster-backdrop" th:if="${center.photoUrl != null}" aria-hidden="true">
-                <img th:src="${center.photoUrl}" alt="" src="/images/beauty_salon_hero.webp">
+                <img th:src="${center.photoUrl}" alt="">
             </div>
             <div class="poster-mark" th:classappend="${center.photoUrl != null} ? 'poster-mark--photo'">
-                <img th:if="${center.photoUrl != null}" th:src="${center.photoUrl}" alt="" src="/images/beauty_salon_hero.webp">
+                <img th:if="${center.photoUrl != null}" th:src="${center.photoUrl}" alt="">
                 <span th:if="${center.photoUrl == null}" th:text="${center.initials}">CH</span>
             </div>
 

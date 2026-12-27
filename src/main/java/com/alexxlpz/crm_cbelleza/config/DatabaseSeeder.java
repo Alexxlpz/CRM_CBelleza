@@ -5,12 +5,15 @@ import com.alexxlpz.crm_cbelleza.repositories.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import java.io.IOException;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -29,9 +32,16 @@ public class DatabaseSeeder implements CommandLineRunner {
     /** La que tenían antes del 27 oct 2026 (6 caracteres mínimo): las BD demo que ya existían se pasan a la nueva. */
     private static final String OLD_DEMO_PASSWORD = "password123";
 
+    /** Fotos de los productos de ejemplo ({@code resources/demo/productos}), en el orden del catálogo. */
+    private static final List<String> PRODUCT_PHOTOS = List.of("serum-vitamina-c", "crema-noche", "mascarilla-arcilla",
+            "tonico-rosas", "champu-queratina", "mascarilla-capilar", "aceite-argan", "protector-termico",
+            "exfoliante-sales", "aceite-lavanda", "locion-reafirmante", "esmalte-borgona", "aceite-cuticulas",
+            "base-fortalecedora");
+
     private final CenterRepository centerRepository;
     private final UserRepository userRepository;
     private final ProductRepository productRepository;
+    private final ProductPhotoRepository productPhotoRepository;
     private final InventoryRepository inventoryRepository;
     private final AppointmentRepository appointmentRepository;
     private final TreatmentRepository treatmentRepository;
@@ -47,6 +57,7 @@ public class DatabaseSeeder implements CommandLineRunner {
     public DatabaseSeeder(CenterRepository centerRepository,
                           UserRepository userRepository,
                           ProductRepository productRepository,
+                          ProductPhotoRepository productPhotoRepository,
                           InventoryRepository inventoryRepository,
                           AppointmentRepository appointmentRepository,
                           TreatmentRepository treatmentRepository,
@@ -61,6 +72,7 @@ public class DatabaseSeeder implements CommandLineRunner {
         this.centerRepository = centerRepository;
         this.userRepository = userRepository;
         this.productRepository = productRepository;
+        this.productPhotoRepository = productPhotoRepository;
         this.inventoryRepository = inventoryRepository;
         this.appointmentRepository = appointmentRepository;
         this.treatmentRepository = treatmentRepository;
@@ -72,6 +84,12 @@ public class DatabaseSeeder implements CommandLineRunner {
         this.reviewRepository = reviewRepository;
         this.workerHoursRepository = workerHoursRepository;
         this.seedHistory = seedHistory;
+    }
+
+    private void addDemoPhoto(Product product, String name) throws IOException {
+        byte[] jpeg = new ClassPathResource("demo/productos/" + name + ".jpg").getContentAsByteArray();
+        productPhotoRepository.save(new ProductPhoto(product.getId(), "image/jpeg", jpeg));
+        product.setPhotoUpdatedAt(LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS));
     }
 
     @Override
@@ -409,7 +427,11 @@ public class DatabaseSeeder implements CommandLineRunner {
         Product p13 = Product.builder().name("Aceite Nutritivo para Cutículas con Vitamina E").description("Tratamiento hidratante con gotero para uñas flexibles y cutículas suaves.").category("Uñas").price(11.00).build();
         Product p14 = Product.builder().name("Base Fortalecedora con Calcio y Queratina").description("Tratamiento endurecedor para uñas finas, quebradizas o desvitalizadas.").category("Uñas").price(12.00).build();
 
-        productRepository.saveAll(Arrays.asList(p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14));
+        List<Product> catalog = Arrays.asList(p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14);
+        productRepository.saveAll(catalog);
+        for (int i = 0; i < catalog.size(); i++) {
+            addDemoPhoto(catalog.get(i), PRODUCT_PHOTOS.get(i));
+        }
 
         // 5. Seed Inventory for Centers
         // Center 1

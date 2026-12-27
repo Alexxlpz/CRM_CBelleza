@@ -170,7 +170,12 @@
         <!-- Agenda -->
         <section class="saas-detail-section" id="citas-online">
             <div class="saas-detail-media">
-                <img src="/images/beauty_salon_hero.webp" loading="lazy" decoding="async" alt="Interior de un centro de estética">
+                <picture>
+                    <source media="(max-width: 520px) and (prefers-color-scheme: dark)" srcset="/images/portada/agenda-movil-oscura.webp" width="860" height="720">
+                    <source media="(max-width: 520px)" srcset="/images/portada/agenda-movil-clara.webp" width="860" height="720">
+                    <source media="(prefers-color-scheme: dark)" srcset="/images/portada/agenda-oscura.webp">
+                    <img src="/images/portada/agenda-clara.webp" width="1200" height="863" loading="lazy" decoding="async" alt="Agenda de la semana en Cuquora, con las citas de cada día y quién las atiende">
+                </picture>
             </div>
             <div class="saas-detail-content">
                 <span class="eyebrow">Agenda</span>
@@ -190,7 +195,10 @@
         <!-- Productos -->
         <section class="saas-detail-section saas-detail-reverse" id="inventario">
             <div class="saas-detail-media">
-                <img src="/images/face_serum.webp" loading="lazy" decoding="async" alt="Productos de cosmética ordenados en una estantería">
+                <picture>
+                    <source media="(prefers-color-scheme: dark)" srcset="/images/portada/inventario-oscuro.webp">
+                    <img src="/images/portada/inventario-claro.webp" width="1200" height="863" loading="lazy" decoding="async" alt="Inventario en Cuquora, con la foto, el precio y las unidades de cada producto">
+                </picture>
             </div>
             <div class="saas-detail-content">
                 <span class="eyebrow">Productos</span>

@@ -67,8 +67,11 @@ public class Product {
     public String getImageUrl() {
         String photo = getPhotoUrl();
         if (photo != null) return photo;
-        if ("Rostro".equals(category)) return "/images/face_serum.webp";
-        if ("Cabello".equals(category)) return "/images/hair_oil.webp";
-        return "/images/beauty_salon_hero.webp";
+        return switch (category == null ? "" : category) {
+            case "Rostro" -> "/images/productos/rostro.webp";
+            case "Cabello" -> "/images/productos/cabello.webp";
+            case "Uñas" -> "/images/productos/unas.webp";
+            default -> "/images/productos/cuerpo.webp";
+        };
     }
 }

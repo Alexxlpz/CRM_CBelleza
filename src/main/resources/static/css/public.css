@@ -341,8 +341,8 @@
 }
 
 /* ==========================================================================
-   Contacto: pantalla partida. En escritorio la foto ocupa la mitad izquierda
-   y el formulario la derecha; en móvil la foto queda como cabecera.
+   Contacto: pantalla partida. En escritorio el panel de color ocupa la mitad izquierda
+   y el formulario la derecha; en móvil queda como cabecera.
    ========================================================================== */
 .contact-split {
     flex: 1;
@@ -352,8 +352,8 @@
 
 .contact-panel {
     background:
-        linear-gradient(color-mix(in srgb, var(--ink-deep) 80%, transparent), color-mix(in srgb, var(--ink-deep) 80%, transparent)),
-        url('../images/beauty_salon_hero.webp') center / cover no-repeat;
+        radial-gradient(ellipse 100% 65% at center, color-mix(in srgb, var(--ink-deep) 76%, transparent) 0%, color-mix(in srgb, var(--ink-deep) 62%, transparent) 60%, transparent 100%),
+        url('../images/agua-contacto.webp') center / cover no-repeat;
     color: var(--on-ink);
     padding: 36px 24px;
 }
@@ -371,7 +371,7 @@
 }
 
 .contact-panel p {
-    color: var(--on-ink-muted);
+    color: var(--on-ink);
     line-height: 1.6;
     font-size: 16px;
 }
@@ -388,7 +388,7 @@
     display: flex;
     gap: 12px;
     align-items: flex-start;
-    color: var(--on-ink-muted);
+    color: var(--on-ink);
     line-height: 1.5;
 }
 

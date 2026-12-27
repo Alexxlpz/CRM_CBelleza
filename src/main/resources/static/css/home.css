@@ -10,9 +10,11 @@
     justify-content: center;
     text-align: center;
     padding: 75px 28px;
-    background: linear-gradient(135deg, rgba(var(--surface-rgb), 0.88) 0%, rgba(var(--surface-rgb), 0.82) 100%), url('../images/beauty_salon_hero.webp') center/cover no-repeat;
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
+    --veil: radial-gradient(ellipse 62% 78% at center, rgba(var(--surface-rgb), 0.86) 0%, rgba(var(--surface-rgb), 0.72) 55%, rgba(var(--surface-rgb), 0.12) 100%);
+    /* Pintura en agua con un velo en el centro para que el texto se lea; los bordes quedan a todo color */
+    background:
+        var(--veil),
+        url('../images/agua-clara.webp') center / cover no-repeat;
     border-radius: var(--border-radius-lg);
     border: 1px solid rgba(var(--surface-rgb), 0.85);
     box-shadow: 0 24px 60px rgba(var(--primary-rgb), 0.18);
@@ -21,15 +23,11 @@
     overflow: hidden;
 }
 
-.landing-hero::before {
-    content: '';
-    position: absolute;
-    top: -50%;
-    left: -50%;
-    width: 200%;
-    height: 200%;
-    background: radial-gradient(circle, rgba(var(--primary-rgb), 0.12) 0%, transparent 70%);
-    pointer-events: none;
+@media (prefers-color-scheme: dark) {
+    .landing-hero {
+        --veil: radial-gradient(ellipse 62% 78% at center, rgba(var(--surface-rgb), 0.78) 0%, rgba(var(--surface-rgb), 0.62) 55%, transparent 100%);
+        background-image: var(--veil), url('../images/agua-oscura.webp');
+    }
 }
 
 .landing-logo {
@@ -43,14 +41,11 @@
     font-weight: 800;
     color: var(--text-main);
     letter-spacing: -1.5px;
-    background: linear-gradient(135deg, var(--surface-inverse) 0%, var(--primary-dark) 60%, var(--primary) 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
 }
 
 .landing-subtitle {
     font-size: 18px;
-    color: var(--text-muted);
+    color: var(--text-main);
     max-width: 660px;
     margin-left: auto;
     margin-right: auto;
@@ -69,7 +64,7 @@
     margin-top: 28px;
     font-size: 13.5px;
     font-weight: 500;
-    color: var(--text-muted);
+    color: var(--text-main);
 }
 
 .hero-trust-row span {
@@ -86,7 +81,7 @@
 .hero-login-line {
     margin-top: 18px;
     font-size: 15px;
-    color: var(--text-muted);
+    color: var(--text-main);
 }
 
 .hero-login-line a {
@@ -147,7 +142,9 @@
 /* Feature bullets */
 
 @media (max-width: 600px) {
+    /* En el móvil el texto llega a los bordes: el velo cubre casi todo el ancho */
     .landing-hero {
+        --veil: radial-gradient(ellipse 110% 70% at center, rgba(var(--surface-rgb), 0.76) 0%, rgba(var(--surface-rgb), 0.68) 70%, rgba(var(--surface-rgb), 0.3) 100%);
         padding: 48px 18px;
     }
 
@@ -545,9 +542,9 @@
 }
 
 .saas-detail-media img {
+    display: block;
     width: 100%;
-    height: 340px;
-    object-fit: cover;
+    height: auto;
     border-radius: 14px;
     border: 1px solid var(--border-soft);
 }
