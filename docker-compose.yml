@@ -13,7 +13,7 @@ services:
     # Nombre fijo con el número de versión. En el NAS, «Construir» de Container Manager NO vuelve a compilar si la
     # imagen ya existe: arrancaría la versión vieja sin avisar. Al subir una versión nueva, cambia este número
     # (el mismo que <version> de pom.xml, sin -beta) y así se compila seguro.
-    image: cuquora-app:0.10.0
+    image: cuquora-app:0.12.0
     build:
       context: .
       dockerfile: Dockerfile
@@ -40,7 +40,8 @@ services:
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       CRM_ADMIN_EMAIL: ${CRM_ADMIN_EMAIL:-cuquora@hotmail.com}
       CRM_FROM_EMAIL: ${CRM_FROM_EMAIL:-cuquora@hotmail.com}
-      # Portal del creador: ruta secreta, tu correo personal (recibe el código) y contraseña. Vacías = no existe.
+      # Portal del creador: ruta secreta, tu correo personal (recibe el código) y contraseña.
+      # Obligatorias con el perfil prod (sin ellas la app no arranca); sin el perfil, vacías = no existe.
       CRM_ADMIN_PORTAL_PATH: ${CRM_ADMIN_PORTAL_PATH:-}
       CRM_ADMIN_PORTAL_EMAIL: ${CRM_ADMIN_PORTAL_EMAIL:-}
       CRM_ADMIN_PORTAL_PASSWORD: ${CRM_ADMIN_PORTAL_PASSWORD:-}
@@ -72,7 +73,7 @@ services:
       db:
         condition: service_healthy
       db-setup:
-        condition: service_completed_successfully
+        condition: service_healthy
       product-api:
         condition: service_started
     # Tope de memoria: Java usa como mucho el 75 % (Dockerfile), unos 768 MB con 1g. Así la app nunca se come la RAM
@@ -114,7 +115,7 @@ services:
 
   # Prepara los usuarios propios de la app (cuquora_app, dueño solo de las tablas de Cuquora) y de la API de productos
   # (productos_api, dueño solo del esquema «productos»): ninguna de las dos entra con el superusuario.
-  # Se ejecuta en cada «up», tarda un segundo y se para (docker/postgres/db-setup.sh).
+  # Se ejecuta en cada arranque, tarda un segundo y se queda en espera (docker/postgres/db-setup.sh).
   db-setup:
     image: postgres:16-alpine
     container_name: crm_cbelleza_db_setup
@@ -126,12 +127,21 @@ services:
       PRODUCT_API_DB_PASSWORD: ${PRODUCT_API_DB_PASSWORD:?Falta PRODUCT_API_DB_PASSWORD en .env}
     volumes:
       - ./docker/postgres/db-setup.sh:/db-setup.sh:ro
-    entrypoint: ["sh", "/db-setup.sh"]
+    # Al terminar se queda encendido sin hacer nada: UGOS (el NAS) marca el proyecto con error si un contenedor se para.
+    # «healthy» = usuarios listos; la app y la API de productos esperan a eso. Si el script falla, se reintenta.
+    init: true
+    entrypoint: ["sh", "-c", "rm -f /tmp/listo; sh /db-setup.sh && touch /tmp/listo && exec sleep infinity"]
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/listo"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
     depends_on:
       db:
         condition: service_healthy
     logging: *logs
-    restart: "no"
+    restart: unless-stopped
 
   # API de productos por código de barras (carpeta product-api/). Solo la usa la app, por la red interna de Docker
   # y con la clave PRODUCT_API_KEY: sin "ports", no se puede llegar a ella desde fuera.
@@ -156,7 +166,7 @@ services:
       TZ: ${TZ:-Europe/Madrid}
     depends_on:
       db-setup:
-        condition: service_completed_successfully
+        condition: service_healthy
     mem_limit: 384m
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8081/health || exit 1"]

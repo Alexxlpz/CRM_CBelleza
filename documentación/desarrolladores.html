@@ -40,7 +40,7 @@
             </ul>
         </nav>
         <div>
-            <span class="nav-badge-app">v0.10.0-beta</span>
+            <span class="nav-badge-app">v0.12.0-beta</span>
         </div>
     </header>
 
@@ -98,7 +98,7 @@
                     <a href="manual-acciones.html">Manual de Acciones</a>; las reglas para trabajar en el repositorio, en <code>CLAUDE.md</code>.
                 </p>
                 <div class="hero-meta-row">
-                    <div class="hero-meta-item"><span>Estado:</span><strong>0.10.0-beta + cambios sin publicar · 14 dic 2026 · en cuquora.com</strong></div>
+                    <div class="hero-meta-item"><span>Estado:</span><strong>0.12.0-beta · 28 dic 2026 · en cuquora.com</strong></div>
                     <div class="hero-meta-item"><span>Backend:</span><strong>Java 21 · Spring Boot 4.1 · JPA · Flyway</strong></div>
                     <div class="hero-meta-item"><span>Front:</span><strong>Thymeleaf + CSS propio + JS sin framework</strong></div>
                     <div class="hero-meta-item"><span>Datos:</span><strong>PostgreSQL 16 (H2 en dev; tests en PostgreSQL con Testcontainers)</strong></div>
@@ -188,7 +188,7 @@
                             <rect x="40" y="430" width="140" height="90" rx="10" class="bx b-off"/>
                             <text x="110" y="460" text-anchor="middle" class="tt">db-setup</text>
                             <text x="110" y="480" text-anchor="middle" class="ts">crea usuarios y</text>
-                            <text x="110" y="497" text-anchor="middle" class="ts">permisos y se para</text>
+                            <text x="110" y="497" text-anchor="middle" class="ts">permisos y espera</text>
                             <line x1="180" y1="475" x2="196" y2="475" class="ar dash" marker-end="url(#dga)"/>
 
                             <rect x="40" y="290" width="140" height="84" rx="10" class="bx b-off"/>
@@ -220,7 +220,7 @@
                         </svg>
                     </div>
                     <p class="swipe-hint">Desliza el dibujo hacia los lados para verlo entero →</p>
-                    <figcaption><strong>Cómo leerlo:</strong> nadie llega al servidor sin pasar por Cloudflare. Dentro de Docker, solo la app ve la API de productos y solo las dos aplicaciones ven PostgreSQL; cada una entra con su usuario y no puede tocar el esquema de la otra. <code>db-setup</code> se ejecuta en cada <code>up</code>, prepara usuarios y dueños de tablas y se para («Detenido» es lo normal).</figcaption>
+                    <figcaption><strong>Cómo leerlo:</strong> nadie llega al servidor sin pasar por Cloudflare. Dentro de Docker, solo la app ve la API de productos y solo las dos aplicaciones ven PostgreSQL; cada una entra con su usuario y no puede tocar el esquema de la otra. <code>db-setup</code> se ejecuta en cada <code>up</code>, prepara usuarios y dueños de tablas y se queda en espera.</figcaption>
                 </figure>
 
                 <div class="grid-2">
@@ -1666,7 +1666,7 @@
                             <text x="470" y="40" text-anchor="middle" class="tt">V11–V18</text>
                             <text x="650" y="40" text-anchor="middle" class="tt">V19–V25</text>
                             <text x="830" y="40" text-anchor="middle" class="tt">V26–V30</text>
-                            <text x="1000" y="40" text-anchor="middle" class="tt">V31–V49</text>
+                            <text x="1000" y="40" text-anchor="middle" class="tt">V31–V51</text>
                             <rect x="30" y="85" width="160" height="182" rx="10" class="bx b-client"/>
                             <text x="110" y="108" text-anchor="middle" class="lb">La base</text>
                             <text x="42" y="132" class="lbs">esquema inicial</text>
@@ -1719,7 +1719,7 @@
                         </svg>
                     </div>
                     <p class="swipe-hint">Desliza el dibujo hacia los lados para verlo entero →</p>
-                    <figcaption>Ficheros SQL en <code>src/main/resources/db/migration/</code>; la <code>V27</code> está en Java (<code>src/main/java/db/migration/</code>) porque reutiliza las reglas de <code>PhoneNumbers</code>. <strong>La siguiente libre es <code>V50</code>.</strong> La API de productos tiene sus propias migraciones (V1-V3) en su esquema.</figcaption>
+                    <figcaption>Ficheros SQL en <code>src/main/resources/db/migration/</code>; la <code>V27</code> está en Java (<code>src/main/java/db/migration/</code>) porque reutiliza las reglas de <code>PhoneNumbers</code>. <strong>La siguiente libre es <code>V52</code>.</strong> La API de productos tiene sus propias migraciones (V1-V3) en su esquema.</figcaption>
                 </figure>
 
                 <ul class="tasks">
@@ -1737,7 +1737,7 @@
                         <div class="section-icon">✅</div>
                         <div>
                             <h2>Tests</h2>
-                            <p style="margin: 0; font-size: 0.95rem;">765 tests en 84 clases (25 dic 2026), contra PostgreSQL 16 en Docker (Testcontainers) con los datos demo</p>
+                            <p style="margin: 0; font-size: 0.95rem;">788 tests en 88 clases (28 dic 2026), contra PostgreSQL 16 en Docker (Testcontainers) con los datos demo</p>
                         </div>
                     </div>
                 </div>
@@ -1913,7 +1913,7 @@
             <li><a href="evolucion-proyecto.html">Evolución & Commits</a></li>
         </ul>
         <p>© 2026 Cuquora CRM — Plataforma de Gestión para Centros de Estética y Bienestar.</p>
-        <p class="text-muted" style="font-size: 0.8rem;">Guía para desarrolladores al día del 19 de diciembre de 2026 (0.10.0-beta + cambios sin publicar), en HTML sin dependencias, dentro del repositorio CRM_CBelleza.</p>
+        <p class="text-muted" style="font-size: 0.8rem;">Guía para desarrolladores al día del 28 de diciembre de 2026 (0.12.0-beta), en HTML sin dependencias, dentro del repositorio CRM_CBelleza.</p>
     </footer>
 
 </body>

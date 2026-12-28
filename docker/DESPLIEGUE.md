@@ -20,8 +20,8 @@ No hace falta abrir puertos en el router ni en el servidor.
 - `PRODUCT_API_KEY`: `openssl rand -hex 32` (la comparten la app y la API de productos).
 - `PRODUCT_API_DB_PASSWORD`: `openssl rand -hex 24`. Es la contraseña del usuario propio de la API de productos en
   PostgreSQL (`productos_api`), que solo puede tocar el esquema `productos`. Lo crea y lo revisa en cada arranque el
-  servicio `db-setup` (`docker/postgres/db-setup.sh`), que se ejecuta un segundo y se para: en Container Manager sale
-  como «Detenido» y es lo normal.
+  servicio `db-setup` (`docker/postgres/db-setup.sh`), que tarda un segundo y se queda en
+  espera, sin hacer nada: así el NAS no marca el proyecto con error por tener un contenedor parado.
 - `POSTGRES_PASSWORD`: una contraseña larga nueva. Es la del superusuario de PostgreSQL: solo la usan `db-setup` y la copia de seguridad.
 - `APP_DB_PASSWORD`: `openssl rand -hex 24`. Es la contraseña del usuario propio de la app en PostgreSQL (`cuquora_app`),
   dueño solo de las tablas de Cuquora (no es superusuario). Lo crea y lo revisa `db-setup` en cada arranque.
@@ -39,7 +39,8 @@ No hace falta abrir puertos en el router ni en el servidor.
 
 ## 4. Google (si usas «Entrar con Google» o Google Calendar)
 Google Cloud Console > Credenciales > tu ID de cliente: añade las URI de redirección
-`https://cuquora.com/login/oauth2/code/google` y `https://cuquora.com/worker/google-calendar/callback`,
+`https://cuquora.com/login/oauth2/code/google`, `https://cuquora.com/worker/google-calendar/callback` y
+`https://cuquora.com/client/google-calendar/callback`,
 y en «Pantalla de consentimiento» el dominio autorizado y los enlaces a `/privacidad` y `/terminos`. Publica la app (sale de «Prueba»).
 
 ## 5. Arrancar
@@ -68,9 +69,9 @@ Así está montado cuquora.com.
 1. Copia al NAS `pom.xml`, `src/`, `Dockerfile`, `docker-compose.yml`, `docker/` y `product-api/` (sin su `target/`).
    El `Dockerfile` solo compila `pom.xml` y `src/`; el de `product-api/`, lo suyo.
    No hace falta `target/`, `.git`, `.idea` ni `documentación/`.
-2. El `.env` del NAS es tu `.env.produccion` renombrado a `.env`, con `COMPOSE_PROFILES=cloudflare`, `CLOUDFLARE_TUNNEL_TOKEN`,
+2. El `.env` del NAS es tu `.env.production` renombrado a `.env`, con `COMPOSE_PROFILES=cloudflare`, `CLOUDFLARE_TUNNEL_TOKEN`,
    `PRODUCT_API_KEY`, `PRODUCT_API_DB_PASSWORD` y `APP_DB_PASSWORD`. Si el NAS ya tiene su `.env`, añádele la línea
-   `APP_DB_PASSWORD=` de tu `.env.produccion` antes de construir: sin ella, el proyecto no arranca y lo dice.
+   `APP_DB_PASSWORD=` de tu `.env.production` antes de construir: sin ella, el proyecto no arranca y lo dice.
 3. Los datos de PostgreSQL van en `/volume1/docker-storage/cuquora/postgres` (lo dice `docker-compose.yml`).
 4. Si es una versión nueva, cambia antes el número de `image: cuquora-app:…` en `docker-compose.yml` (el de `<version>`
    de `pom.xml`, sin `-beta`), y el de `image: cuquora-product-api:…` si ha cambiado `product-api/` (el de
@@ -92,3 +93,19 @@ Así está montado cuquora.com.
    En «Configuración de tareas», marca enviar los detalles por correo **solo cuando el script termine de forma anormal**:
    así te llega un correo si una noche la copia falla. Pruébala una vez con «Ejecutar» y mira que aparezca el
    `.sql.gz.enc` en `backups/`. Cómo restaurar una copia cifrada: al principio de `docker/backup-db.sh`.
+
+## 8. Pasar de la 0.10.0 a la 0.12.0 (NAS UGREEN, por la interfaz gráfica)
+Los nombres de los botones pueden cambiar según la versión de UGOS.
+1. **Copia de seguridad antes de nada.** Docker > Contenedor > `crm_cbelleza_db` > Terminal:
+   `pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --clean --if-exists > /var/lib/postgresql/data/antes-0.12.0.sql`
+   y después `tail -n 5 /var/lib/postgresql/data/antes-0.12.0.sql`: tiene que decir «PostgreSQL database dump complete».
+   Las migraciones V37 a V51 no se deshacen: para volver a la 0.10.0 hace falta esta copia.
+2. Docker > Proyecto > el de Cuquora > **Detener**. No lo elimines ni toques `/volume1/docker-storage/cuquora/postgres`.
+3. En la carpeta del proyecto, cambia el nombre de `src` a `src-0.10.0` y sube `pom.xml`, `Dockerfile`, `.dockerignore`,
+   `docker-compose.yml`, `src/`, `docker/` y `product-api/` (sin `target/`), reemplazando lo que haya.
+4. En el `.env` del NAS añade `CRM_ADMIN_PORTAL_PATH`, `CRM_ADMIN_PORTAL_EMAIL` y `CRM_ADMIN_PORTAL_PASSWORD`, copiadas de
+   `.env.production`. **No sustituyas el `.env` entero**: `POSTGRES_PASSWORD` y `GOOGLE_TOKEN_KEY` tienen que ser las de allí.
+5. En la configuración del proyecto comprueba que pone `image: cuquora-app:0.12.0` y vuelve a desplegarlo **sin** marcar
+   «Descargar la última imagen»: las imágenes de Cuquora no están en internet, se compilan en el NAS.
+6. Registro de `crm_cbelleza_app`: «Producción: configuración revisada», «Portal del creador activo» y «Started».
+   Entra en `https://cuquora.com` y en el portal: tiene que llegarte el código por correo. Si todo va bien, borra `src-0.10.0`.

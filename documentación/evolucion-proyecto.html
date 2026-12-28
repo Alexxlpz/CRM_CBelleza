@@ -99,7 +99,7 @@
                     </div>
                     <div class="hero-meta-item">
                         <span>Commits Registrados:</span>
-                        <strong>123 commits (hasta el 18 dic 2026; 0.10.0-beta + cambios sin publicar)</strong>
+                        <strong>127 commits (hasta el 27 dic 2026; 0.12.0-beta)</strong>
                     </div>
                     <div class="hero-meta-item">
                         <span>Metodología:</span>
@@ -116,22 +116,22 @@
                         <div class="section-icon">🧭</div>
                         <div>
                             <h2>El proyecto de un vistazo</h2>
-                            <p style="margin: 0; font-size: 0.95rem;">Diez fases en cinco meses; pulsa una para ir a sus commits</p>
+                            <p style="margin: 0; font-size: 0.95rem;">Diez fases en seis meses; pulsa una para ir a sus commits</p>
                         </div>
                     </div>
                 </div>
 
                 <div class="stats">
-                    <div><b>123</b><span>commits</span></div>
+                    <div><b>127</b><span>commits</span></div>
                     <div><b>10</b><span>fases</span></div>
-                    <div><b>46</b><span>migraciones de base de datos</span></div>
+                    <div><b>51</b><span>migraciones de base de datos</span></div>
                     <div><b>714</b><span>tests (17 dic)</span></div>
-                    <div><b>0.10.0</b><span>beta, en cuquora.com</span></div>
+                    <div><b>0.12.0</b><span>beta, para cuquora.com</span></div>
                 </div>
 
                 <figure class="diagram">
                     <div class="diagram-scroll">
-                        <svg class="dg" viewBox="0 0 1100 280" role="img" aria-label="Línea de tiempo de las diez fases del proyecto, de julio a noviembre de 2026">
+                        <svg class="dg" viewBox="0 0 1100 280" role="img" aria-label="Línea de tiempo de las diez fases del proyecto, de julio a diciembre de 2026">
                             <line x1="40" y1="150" x2="1060" y2="150" class="ar" style="stroke-width:3"/>
                             <text x="123" y="176" text-anchor="middle" class="tm">pausa de agosto</text>
                             <a href="#fase-1"><circle cx="70" cy="150" r="9" class="bx b-off"/><line x1="70" y1="110" x2="70" y2="141" class="ar dash"/><rect x="20" y="40" width="100" height="70" rx="8" class="bx b-off"/><text x="70" y="58" text-anchor="middle" class="tz">17 JUL</text><text x="70" y="78" text-anchor="middle" class="lbs">Prototipo</text><text x="70" y="94" text-anchor="middle" class="lbs">y beta inicial</text></a>
@@ -163,6 +163,7 @@
                         <li><strong>Septiembre:</strong> reservas de verdad con huecos libres, agenda, Docker y PostgreSQL.</li>
                         <li><strong>Octubre:</strong> seguridad y aislamiento entre centros; después fichas, reseñas verificadas, horarios, análisis, alta de centros y tarjeta de puntos.</li>
                         <li><strong>Noviembre:</strong> cartel con QR, preparación para producción y la versión 0.9.0-beta publicada en cuquora.com.</li>
+                        <li><strong>Diciembre:</strong> confirmar asistencia, normas y horarios especiales, plazos de las reservas, portal del creador y la versión 0.12.0-beta.</li>
                     </ul>
                 </div>
             </section>
@@ -1670,6 +1671,75 @@
                         </div>
                     </div>
 
+                    <!-- 20 dic: arreglos de diseño -->
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-content">
+                            <div class="timeline-header">
+                                <span class="commit-hash">a8d9212</span>
+                                <span class="commit-date">📅 20 de Diciembre, 2026</span>
+                                <span class="commit-author">👤 alejandro</span>
+                            </div>
+                            <h4>Arreglos urgentes de diseño</h4>
+                            <ul class="text-secondary" style="margin-left: 1.5rem; font-size: 0.88rem;">
+                                <li>El día elegido de la agenda se lee aunque esté cerrado o bloqueado; ningún texto por debajo de 12 px.</li>
+                                <li>Zonas de toque de 44 px en el móvil y aviso de cookies más bajo, que ya no tapa el botón de entrar.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- 26 dic: plazos, rendimiento y seguridad -->
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-content">
+                            <div class="timeline-header">
+                                <span class="commit-hash">7e2ded2</span>
+                                <span class="commit-date">📅 26 de Diciembre, 2026</span>
+                                <span class="commit-author">👤 alejandro</span>
+                            </div>
+                            <h4>Plazo para contestar las solicitudes, rendimiento y seguridad</h4>
+                            <ul class="text-secondary" style="margin-left: 1.5rem; font-size: 0.88rem;">
+                                <li>Cada solicitud tiene un plazo, automático según lo que tarda de verdad el equipo (de 4 a 24 h) o elegido por el dueño; al vencer avisa a la clienta y al centro, y solo se rechaza sola 2 h antes de la cita. Antelación mínima para reservar (<code>V48</code>, <code>V50</code> y <code>V51</code>).</li>
+                                <li>El resumen del tratamiento, las fotos y los vídeos piden el consentimiento de salud, y el freno del login ya no se salta con rutas escritas en código (<code>/%6Cogin</code>).</li>
+                                <li>Google Calendar con plazos, en su propio hilo y sin transacción abierta. Panel, campana, análisis, buscador y huecos libres más rápidos (<code>AgendaCache</code>, índices <code>V47</code> y <code>V49</code>) y límite por IP en la API pública de centros.</li>
+                                <li>Todo se alcanza con el teclado y los tests se pasan solos en GitHub Actions.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- 27 dic: portada -->
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-content">
+                            <div class="timeline-header">
+                                <span class="commit-hash">6cf1b31</span>
+                                <span class="commit-date">📅 27 de Diciembre, 2026</span>
+                                <span class="commit-author">👤 alejandro</span>
+                            </div>
+                            <h4>Portada con capturas reales</h4>
+                            <ul class="text-secondary" style="margin-left: 1.5rem; font-size: 0.88rem;">
+                                <li>Capturas de la agenda y del inventario en claro y en oscuro, fondo de agua y pintura en la portada y en Contacto, e imágenes por categoría para los productos sin foto.</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- 28 dic: 0.12.0-beta -->
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-content">
+                            <div class="timeline-header">
+                                <span class="commit-hash">0.12.0-beta</span>
+                                <span class="commit-date">📅 28 de Diciembre, 2026</span>
+                                <span class="commit-author">👤 alejandro</span>
+                            </div>
+                            <h4>Versión 0.12.0-beta</h4>
+                            <ul class="text-secondary" style="margin-left: 1.5rem; font-size: 0.88rem;">
+                                <li>Reúne todo lo hecho desde el 25 de noviembre: 15 migraciones (<code>V37</code> a <code>V51</code>) y tres variables nuevas obligatorias en el <code>.env</code>, las del portal del creador.</li>
+                                <li>La 0.11.0 no existe: esa etiqueta estaba ocupada en GitHub por un commit de Dependabot.</li>
+                            </ul>
+                        </div>
+                    </div>
+
                 </div>
             </section>
 
@@ -1861,7 +1931,7 @@
             <li><a href="desarrolladores.html">Guía para Desarrolladores</a></li>
             <li><a href="evolucion-proyecto.html">Evolución & Commits</a></li>
         </ul>
-        <p>© 2026 Cuquora — Plataforma de Gestión para Centros de Estética y Bienestar · Documentación de la versión 0.9.0-beta.</p>
+        <p>© 2026 Cuquora — Plataforma de Gestión para Centros de Estética y Bienestar · Documentación de la versión 0.12.0-beta.</p>
     </footer>
 
 </body>

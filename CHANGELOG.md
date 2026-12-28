@@ -21,6 +21,16 @@ Al sacar una versión:
 
 ## [Sin publicar]
 
+### Cambiado
+
+- **`db-setup` se queda en espera al terminar** en vez de pararse, para que el NAS no marque el proyecto con error. La app y la API de productos esperan a que esté «healthy».
+
+## [0.12.0-beta] - 2026-12-28
+
+La 0.11.0 no existe: esa etiqueta quedó en GitHub sobre un commit suelto de Dependabot y no se reutiliza.
+
+**Para actualizar desde la 0.10.0** hay que añadir al `.env` del servidor `CRM_ADMIN_PORTAL_PATH`, `CRM_ADMIN_PORTAL_EMAIL` y `CRM_ADMIN_PORTAL_PASSWORD`: sin las tres la app no arranca. Se aplican solas las migraciones V37 a V51. Pasos en `docker/DESPLIEGUE.md`, apartado 8.
+
 ### Añadido
 
 - **Portal del creador.** Una página solo para el creador de Cuquora con las cifras de toda la web, por 7 días, 30 días o 12 meses y comparadas con el periodo anterior: clientes nuevos (los que crean su cuenta, también los que un centro había apuntado a mano y luego la activan), activos hoy (clientes y equipo por separado), en 7 y en 30 días, con su gráfica; citas pedidas (y cuántas desde la web) y visitas completadas; centros publicados, activos (con citas en los últimos 30 días) y pendientes; clientes apuntados a mano y trabajadores con la cuenta activada en centros publicados. «Clientes que trae cada centro» cuenta los clientes con cuenta cuya primera cita completada en Cuquora fue allí (en el periodo, cuántos de ellos llegaron por la web y en total) y cuántos de sus clientes repiten. Tiene también el camino de las cuentas nuevas (se registran, confirman el correo, piden cita, vienen), los centros publicados sin citas en 14 días con su teléfono, cómo acabaron las citas pedidas, de dónde vienen las reservas web, un CSV con todo y el registro de lo que se ha hecho en el portal (entradas, cierres por intentos, altas y reseñas; se guarda un año). Los días o meses de antes de empezar a contar salen «sin datos» y no entran en la media ni en la comparación; los días van en la hora del servidor. Es el único sitio donde se publican o rechazan las altas de centros (con mapa, zona horaria, cabinas, tarjeta de puntos, foto y equipo) y donde se ocultan o se dejan las reseñas denunciadas. No hay ningún botón, menú ni correo que lleve allí: solo se entra escribiendo la ruta secreta de `CRM_ADMIN_PORTAL_PATH`, con el correo y la contraseña de `CRM_ADMIN_PORTAL_EMAIL` y `CRM_ADMIN_PORTAL_PASSWORD` y un código de 6 cifras que llega a ese correo. Es una cuenta aparte de las de Cuquora: ni la de administración ni ninguna otra lo abre. Tras 5 fallos desde una conexión, esta se queda fuera 15 minutos; 20 fallos en una hora (sin contar los de conexiones ya bloqueadas) lo cierran 30 minutos para todos y avisan a ese correo, igual que 3 conexiones bloqueadas en un día. La sesión acaba a los 30 minutos sin abrir el portal y, en cualquier caso, a las 8 horas. En producción las tres variables son obligatorias: sin ellas la app no arranca. Para contar los activos se apunta el día (sin la hora ni lo que hizo) en que cada cuenta usa la app con la sesión iniciada; esos días van en «Descargar mis datos» y se borran con la cuenta. Las cuentas guardan desde ahora cuándo se crearon y cuándo se activaron (las anteriores cuentan en los totales, pero no como nuevas). Actualizada la política de privacidad. Migraciones V45 y V46.
@@ -57,7 +67,7 @@ Al sacar una versión:
 - **Freno a quien pide demasiadas búsquedas seguidas.** El buscador y el mapa de centros admiten 120 búsquedas por minuto desde una misma conexión y las horas libres de la reserva, 60: de sobra para buscar, mover el mapa o probar servicios, pero no para que un programa deje el servidor sin fuerzas. Pasado el límite, el buscador enseña «Has hecho muchas búsquedas seguidas. Espera un minuto y vuelve a intentarlo.» (si ya se veían centros en el mapa o en la lista, se quedan) y la reserva, «Has consultado muchas horas seguidas…», sin quedarse cargando. Se cambia con `crm.security.api-limits.search` y `.availability`.
 - **En el móvil los campos ya no hacen zoom al tocarlos**: en pantallas táctiles, campos, desplegables y cuadros de texto tienen letra de 16 px (Safari del iPhone acercaba la página con menos). En escritorio no cambia nada.
 - **El buscador lleva a la ficha pública**: quien busca sin haber iniciado sesión pasa a `/c/<nombre>` (información, carta, reseñas y «Solicitar cita», que pide entrar) en vez de chocar con la pantalla de inicio de sesión. Con sesión sigue yendo a la ficha con el calendario para reservar.
-- **La imagen de la app lleva el número de versión** (`image: cuquora-app:0.10.0` en `docker-compose.yml`): «Construir» en Container Manager del NAS no vuelve a compilar si la imagen ya existe, así que al cambiar el número en cada versión se compila seguro. El Docker local usa su propia imagen (`cuquora-local-app`) para no pisarla.
+- **La imagen de la app lleva el número de versión** (`image: cuquora-app:0.12.0` en `docker-compose.yml`): «Construir» en Container Manager del NAS no vuelve a compilar si la imagen ya existe, así que al cambiar el número en cada versión se compila seguro. El Docker local usa su propia imagen (`cuquora-local-app`) para no pisarla.
 - **Dependencias revisadas cada semana** con Dependabot (lunes a las 7:00): los dos `pom.xml`, los `Dockerfile` y `docker-compose.yml`. Las versiones menores y los parches llegan juntos y no se proponen saltos de versión mayor de PostgreSQL ni del JDK.
 - **Configuraciones de IntelliJ (`.run/`) para las dos máquinas**: usan el intérprete por defecto en vez de `powershell.exe`, así funcionan también en Linux. «Cuquora (dev + contenedores)» enciende antes PostgreSQL y la API de productos con «Solo BD y API de productos (sin la app)» (`docker-compose.intellij.yml`, puertos `127.0.0.1:5433` y `:8092`) y arranca la app con los perfiles `dev,containers` (`application-containers.properties`): se puede depurar contra PostgreSQL y los datos no se borran al reiniciar.
 - **La sesión dura una hora y no caduca mientras se usa la web**: al escribir, pulsar o volver a la pestaña, la página avisa al servidor (`/session/keep-alive`) y trae la clave CSRF nueva. Antes eran 30 minutos y una ficha o un resumen largos se perdían al guardar.
@@ -279,6 +289,7 @@ Primera versión numerada. Recoge todo lo hecho desde el 17 de julio de 2026
   tope de correos por centro, CSP y cabeceras de seguridad, cookies `HttpOnly`/`SameSite`/`Secure`.
 - Secretos solo en `.env`, nunca en el código.
 
-[Sin publicar]: https://github.com/Alexxlpz/CRM_CBelleza/compare/v0.10.0-beta...HEAD
+[Sin publicar]: https://github.com/Alexxlpz/CRM_CBelleza/compare/v0.12.0-beta...HEAD
+[0.12.0-beta]: https://github.com/Alexxlpz/CRM_CBelleza/compare/71e66fa...v0.12.0-beta
 [0.10.0-beta]: https://github.com/Alexxlpz/CRM_CBelleza/compare/v0.9.0-beta...v0.10.0-beta
 [0.9.0-beta]: https://github.com/Alexxlpz/CRM_CBelleza/releases/tag/v0.9.0-beta
