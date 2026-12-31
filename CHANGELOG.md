@@ -16,7 +16,7 @@ Mientras Cuquora esté en beta, las versiones son `0.x.y-beta`:
 Al sacar una versión:
 
 1. Pasa lo de «Sin publicar» a una sección nueva con su número y la fecha.
-2. Pon el mismo número en `<version>` de `pom.xml` y, sin `-beta`, en `image: cuquora-app:…` de `docker-compose.yml` (si no cambia, Container Manager del NAS no vuelve a compilar).
+2. Pon el mismo número en `<version>` de `pom.xml` y, sin `-beta`, en `image: cuquora-app:…` de `docker-compose.yml` (si no cambia, el NAS no vuelve a compilar).
 3. Haz el commit y una etiqueta: `git tag -a v0.10.1-beta -m "Cuquora 0.10.1-beta"`.
 
 ## [Sin publicar]

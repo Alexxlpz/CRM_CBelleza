@@ -95,11 +95,11 @@
                     </div>
                     <div class="hero-meta-item">
                         <span>En producción:</span>
-                        <strong>cuquora.com (NAS Synology + túnel de Cloudflare)</strong>
+                        <strong>cuquora.com (NAS UGREEN + túnel de Cloudflare)</strong>
                     </div>
                     <div class="hero-meta-item">
                         <span>Base de datos:</span>
-                        <strong>Migraciones V1 a V46</strong>
+                        <strong>Migraciones V1 a V51</strong>
                     </div>
                 </div>
             </section>
@@ -247,7 +247,7 @@
                     <div class="callout-content">
                         <strong>Novedades desde la documentación del 1 de noviembre</strong>
                         <ul style="margin: 0.4rem 0 0 1.2rem; font-size: 0.92rem;">
-                            <li><strong>En producción:</strong> la web se publica en <code>cuquora.com</code> desde un NAS Synology, a través de un túnel de Cloudflare (sin abrir puertos). Los pasos están en <code>docker/DESPLIEGUE.md</code> y en el <a href="index.html#produccion">Portal General</a>.</li>
+                            <li><strong>En producción:</strong> la web se publica en <code>cuquora.com</code> desde un NAS UGREEN, a través de un túnel de Cloudflare (sin abrir puertos). Los pasos están en <code>docker/DESPLIEGUE.md</code> y en el <a href="index.html#produccion">Portal General</a>.</li>
                             <li><strong>Correo:</strong> sale por Brevo como «Cuquora &lt;citas@cuquora.com&gt;», con versión HTML y en texto plano. Lo que alguien escribe a <code>citas@cuquora.com</code> lo reenvía Cloudflare Email Routing. Si un cliente contesta a un correo de su cita, le llega al dueño del centro. <a href="#correos">Ver correos</a>.</li>
                             <li><strong>Teléfono con prefijo aparte</strong> en el alta de centros, el registro de clientes y «Mi Centro»; se guarda como «+34 612 345 678». La migración V27 pone así los teléfonos de centros ya guardados. <a href="#formato-datos">Ver formato</a>.</li>
                             <li><strong>Alta de centros más estricta:</strong> se comprueba la letra o el dígito de control del CIF/NIF/NIE y las direcciones españolas tienen que llevar código postal.</li>
@@ -347,6 +347,14 @@
                                 <td>✅ Con el enlace</td>
                                 <td>✅ Con el enlace</td>
                                 <td>✅ Con el enlace</td>
+                            </tr>
+                            <tr>
+                                <td><code>/forgot-password, /reset-password/{token}</code></td>
+                                <td><span class="http-get">GET</span> <span class="http-post">POST</span></td>
+                                <td>«¿Olvidaste tu contraseña?»: pedir por correo un enlace de un solo uso (vale 1 hora) y poner la contraseña nueva. La respuesta es la misma exista o no la cuenta</td>
+                                <td>✅ Permitido</td>
+                                <td>✅ Permitido</td>
+                                <td>✅ Permitido</td>
                             </tr>
                             <tr>
                                 <td><code>/invitation/{token}, /{token}/renew</code></td>
@@ -562,6 +570,14 @@
                                 <td><code>/client/profile</code></td>
                                 <td><span class="http-get">GET</span> <span class="http-post">POST</span></td>
                                 <td>Datos personales y contraseña (para cambiarla se pide la actual)</td>
+                                <td>❌ Login</td>
+                                <td>✅ Permitido</td>
+                                <td>❌ Bloqueado</td>
+                            </tr>
+                            <tr>
+                                <td><code>/client/profile/data, /client/profile/delete</code></td>
+                                <td><span class="http-get">GET</span> <span class="http-post">POST</span></td>
+                                <td>«Descargar mis datos» (un JSON con todo lo que Cuquora guarda de la clienta) y «Borrar mi cuenta» (pide confirmación, vacía la cuenta y cierra la sesión)</td>
                                 <td>❌ Login</td>
                                 <td>✅ Permitido</td>
                                 <td>❌ Bloqueado</td>

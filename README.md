@@ -12,9 +12,9 @@ La aplicación está en español y en beta (0.12.0). La 1.0 llegará cuando se a
 
 ## Para el centro
 
-**Agenda.** Vista de mes y de semana, citas que se mueven arrastrándolas y bloqueos para descansos o cierres. Cada centro define su horario, con jornada partida si la tiene, y cuántas citas caben a la vez según sus cabinas.
+**Agenda.** Vista de mes y de semana, citas que se mueven arrastrándolas y bloqueos para descansos o cierres. Cada centro define su horario, con jornada partida si la tiene y días especiales como Nochebuena, y cuántas citas caben a la vez según sus cabinas.
 
-**Solicitudes.** Cuando un cliente pide cita, se acepta, se rechaza o se le proponen hasta tres horas distintas. Si el centro quiere, las reservas en huecos libres se confirman solas.
+**Solicitudes.** Cuando un cliente pide cita, se acepta, se rechaza o se le proponen hasta tres horas distintas. Si el centro quiere, las reservas en huecos libres se confirman solas. Cada solicitud tiene un plazo de respuesta y, si vence, se avisa al centro y a la clienta.
 
 **Clientes.** Cada cliente tiene una ficha técnica con los campos que decida el centro, y su historial de citas. Después de cada tratamiento se puede escribir un resumen interno; si incluye un aviso, como una alergia, sale arriba en la ficha y en sus próximas citas.
 
@@ -28,6 +28,8 @@ La aplicación está en español y en beta (0.12.0). La 1.0 llegará cuando se a
 - gestión del equipo con invitaciones por correo y permisos de dueño o trabajador
 - reseñas con respuesta del centro
 - enlace corto y cartel con QR para el mostrador, con los pasos para ponerlo en Google, Instagram y WhatsApp Business
+- de dónde vienen las reservas: Instagram, Google, WhatsApp, el cartel…
+- antelación mínima para reservar y plazo para cambiar o anular desde la web
 - normas del centro que la clienta lee antes de reservar
 - WhatsApp con el mensaje ya escrito desde la ficha, la agenda y el panel
 - «Primeros pasos» que guían a un centro nuevo hasta su primera reserva
@@ -99,7 +101,7 @@ Cada variable está comentada en ese mismo fichero. El correo, el inicio de sesi
 
 ## Tecnología
 
-Java 21, Spring Boot 4 (MVC, Security, Data JPA, Mail) y Thymeleaf. PostgreSQL en producción, H2 en desarrollo y tests, y Flyway para las migraciones.
+Java 21, Spring Boot 4 (MVC, Security, Data JPA, Mail) y Thymeleaf. PostgreSQL en producción y en los tests, H2 en desarrollo, y Flyway para las migraciones.
 
 La API de productos (`product-api/`) es un segundo Spring Boot en su propio contenedor: guarda nombre, descripción, categoría y foto de cada producto por su código de barras, se llena con lo que dan de alta los centros y, si no conoce un código, lo busca en Open Beauty Facts. Solo la llama la app, con clave y por la red interna de Docker; su [README](product-api/README.md) tiene los endpoints.
 
@@ -112,6 +114,7 @@ src/main/java/com/alexxlpz/crm_cbelleza/
   services/        reglas de negocio y validación
   entities/        modelo JPA
   security/        login, roles y permisos del dueño
+  adminportal/     portal del creador: cifras de toda la web, altas de centros y reseñas denunciadas
   mail/            correos de citas, invitaciones y altas
   googlecalendar/  sincronización de citas
   scheduler/       citas terminadas, propuestas caducadas y recordatorios
@@ -129,9 +132,9 @@ Todos los cambios de una cita pasan por `BookingService`, que bloquea por centro
 
 ## Qué falta
 
-Packs y bonos, vender escaneando el código de barras, recordatorios por WhatsApp y una pasada de limpieza visual a parte de la interfaz. Los cambios de cada versión están en [`CHANGELOG.md`](CHANGELOG.md).
+Packs y bonos, varios tratamientos en una misma visita, lista de espera, recordatorios por WhatsApp y una pasada de limpieza visual a parte de la interfaz. Los cambios de cada versión están en [`CHANGELOG.md`](CHANGELOG.md).
 
-La carpeta [`documentación/`](documentación/index.html) tiene una guía por roles y un manual de uso en HTML.
+La carpeta [`documentación/`](documentación/index.html) tiene una guía por roles, un manual de acciones, una guía para desarrolladores con diagramas y la evolución del proyecto, en HTML.
 
 ## Licencia
 

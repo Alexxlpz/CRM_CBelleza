@@ -218,7 +218,7 @@
 
                             <rect x="20" y="438" width="700" height="64" rx="10" class="bx b-infra"/>
                             <text x="370" y="465" text-anchor="middle" class="tt">PostgreSQL 16 (H2 en desarrollo)</text>
-                            <text x="370" y="485" text-anchor="middle" class="ts">esquema versionado con Flyway: migraciones V1 a V46</text>
+                            <text x="370" y="485" text-anchor="middle" class="ts">esquema versionado con Flyway: migraciones V1 a V51</text>
 
                             <line x1="370" y1="84" x2="370" y2="106" class="ar" marker-end="url(#dga)"/>
                             <line x1="370" y1="166" x2="370" y2="188" class="ar" marker-end="url(#dga)"/>
@@ -297,7 +297,7 @@
                             <tr>
                                 <td><strong>Persistencia & Datos</strong></td>
                                 <td><code>PostgreSQL 16</code> (Docker) o <code>H2</code> en memoria (desarrollo); los tests usan PostgreSQL 16 con Testcontainers</td>
-                                <td>Esquema creado por <strong>Flyway</strong> (<code>db/migration/V1</code> a <code>V46</code>; la V27 está en Java, en <code>src/main/java/db/migration</code>) con <code>ddl-auto=validate</code>; datos demo solo con <code>crm.seed-demo-data=true</code>.</td>
+                                <td>Esquema creado por <strong>Flyway</strong> (<code>db/migration/V1</code> a <code>V51</code>; la V27 está en Java, en <code>src/main/java/db/migration</code>) con <code>ddl-auto=validate</code>; datos demo solo con <code>crm.seed-demo-data=true</code>.</td>
                             </tr>
                         </tbody>
                     </table>
@@ -750,7 +750,7 @@ mvn test</code></pre>
                 <div class="tldr">
                     <div class="tldr-title">En 30 segundos</div>
                     <ul>
-                        <li>La web corre en un <strong>NAS Synology</strong> con Docker; nadie entra al NAS desde fuera.</li>
+                        <li>La web corre en un <strong>NAS UGREEN</strong> (UGOS) con Docker; nadie entra al NAS desde fuera.</li>
                         <li>Un <strong>túnel de Cloudflare</strong> sale del NAS hacia Cloudflare, que pone el HTTPS de <code>cuquora.com</code> y le pasa las visitas.</li>
                         <li>Los correos salen por <strong>Brevo</strong>; la base de datos se copia cada noche.</li>
                     </ul>
@@ -768,7 +768,7 @@ mvn test</code></pre>
                             <text x="360" y="164" text-anchor="middle" class="ts">DNS + HTTPS</text>
 
                             <rect x="540" y="20" width="540" height="300" rx="14" class="bx b-zone"/>
-                            <text x="810" y="44" text-anchor="middle" class="tz">NAS SYNOLOGY · DOCKER (cuquora-prod)</text>
+                            <text x="810" y="44" text-anchor="middle" class="tz">NAS UGREEN · DOCKER (cuquora-prod)</text>
                             <rect x="565" y="110" width="150" height="80" rx="10" class="bx b-infra"/>
                             <text x="640" y="143" text-anchor="middle" class="tt">cloudflared</text>
                             <text x="640" y="164" text-anchor="middle" class="ts">túnel de salida</text>
@@ -807,22 +807,22 @@ mvn test</code></pre>
                             <tr><th>Pieza</th><th>Qué hace</th></tr>
                         </thead>
                         <tbody>
-                            <tr><td><strong>NAS Synology</strong></td><td>Ejecuta la app y PostgreSQL con Docker (Container Manager). Los datos de la base de datos van en <code>volume1</code>.</td></tr>
+                            <tr><td><strong>NAS UGREEN</strong></td><td>Ejecuta la app, la API de productos y PostgreSQL con Docker, desde la app Docker de UGOS. Los datos de la base de datos van en <code>volume1</code>.</td></tr>
                             <tr><td><strong>Túnel de Cloudflare</strong></td><td>El contenedor <code>cloudflared</code> abre una conexión de salida hacia Cloudflare y le pasa las visitas de <code>cuquora.com</code> a <code>http://app:8080</code>. No hay que abrir puertos en el router y Cloudflare pone el HTTPS.</td></tr>
                             <tr><td><strong>Perfil <code>prod</code></strong></td><td>Activo por defecto en Docker. La app no arranca si falta algo importante en el <code>.env</code> (<code>SITE_URL</code> con https, claves largas, cookies seguras, sin H2 ni cuentas demo) y el log dice qué corregir.</td></tr>
                             <tr><td><strong>Brevo</strong></td><td>Envía todos los correos como «Cuquora &lt;citas@cuquora.com&gt;». El dominio está autenticado con SPF, DKIM y DMARC en el DNS de Cloudflare.</td></tr>
                             <tr><td><strong>Cloudflare Email Routing</strong></td><td>Reenvía a un buzón personal lo que alguien escriba a <code>citas@cuquora.com</code>. Las respuestas de los clientes a sus correos de citas no pasan por aquí: van al dueño del centro.</td></tr>
-                            <tr><td><strong>Copias de seguridad</strong></td><td><code>docker/backup-db.sh</code> hace un <code>pg_dump</code> cada noche y guarda 30 días.</td></tr>
+                            <tr><td><strong>Copias de seguridad</strong></td><td><code>docker/backup-db.sh</code> hace un <code>pg_dump</code> cada noche y guarda 30 días. Con <code>BACKUP_KEY_FILE</code>, la copia sale cifrada.</td></tr>
                         </tbody>
                     </table>
                 </div>
 
                 <h3 style="margin-top: 1.5rem;">Subir una versión nueva al NAS</h3>
-                <p>En el NAS no hay git: los archivos se copian a mano. El <code>Dockerfile</code> solo compila <code>pom.xml</code> y <code>src/</code>.</p>
+                <p>En el NAS no hay git: los archivos se copian a mano. El <code>Dockerfile</code> solo compila <code>pom.xml</code> y <code>src/</code>; el de <code>product-api/</code>, lo suyo. Antes de una versión con migraciones, haz una copia de la base de datos: pasos en <code>docker/DESPLIEGUE.md</code>, apartado 8.</p>
                 <ol class="text-secondary" style="margin-left: 1.5rem; font-size: 0.92rem;">
-                    <li>Copia al NAS <code>pom.xml</code>, <code>src/</code>, <code>docker-compose.yml</code> y <code>docker/</code>. No hace falta <code>target/</code>, <code>.git</code>, <code>.idea</code> ni la documentación.</li>
-                    <li>El <code>.env</code> del NAS es el <code>.env.produccion</code> del equipo, renombrado. Lleva además <code>COMPOSE_PROFILES=cloudflare</code> y <code>CLOUDFLARE_TUNNEL_TOKEN</code>. No se sube a git.</li>
-                    <li>En Container Manager, en el proyecto, «Acción» › «Construir». Las migraciones de Flyway se aplican solas al arrancar. En cada versión nueva, cambia antes el número de <code>image: cuquora-app:…</code> en <code>docker-compose.yml</code>: si la imagen ya existe, «Construir» no vuelve a compilar y arranca la versión vieja sin avisar.</li>
+                    <li>Copia al NAS <code>pom.xml</code>, <code>src/</code>, <code>Dockerfile</code>, <code>.dockerignore</code>, <code>docker-compose.yml</code>, <code>docker/</code> y <code>product-api/</code> (sin su <code>target/</code>). No hace falta <code>target/</code>, <code>.git</code>, <code>.idea</code> ni la documentación.</li>
+                    <li>El <code>.env</code> del NAS es el <code>.env.production</code> del equipo, renombrado. Lleva además <code>COMPOSE_PROFILES=cloudflare</code> y <code>CLOUDFLARE_TUNNEL_TOKEN</code>. No se sube a git. Si el NAS ya tiene su <code>.env</code>, añade solo las variables nuevas, sin sustituirlo entero.</li>
+                    <li>En Docker › Proyecto, vuelve a desplegar el de Cuquora sin marcar «Descargar la última imagen» (las imágenes se compilan en el NAS). Las migraciones de Flyway se aplican solas al arrancar. En cada versión nueva, cambia antes el número de <code>image: cuquora-app:…</code> en <code>docker-compose.yml</code>: si la imagen ya existe, el NAS no vuelve a compilar y arranca la versión vieja sin avisar.</li>
                     <li>Comprueba en el registro de la app «Producción: configuración revisada» y «Started», y en el de <code>cloudflared</code> «Registered tunnel connection».</li>
                 </ol>
                 <div class="callout callout-warning">

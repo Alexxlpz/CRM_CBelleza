@@ -16,10 +16,7 @@
 # cifradas no se pueden abrir. Sin BACKUP_KEY_FILE la copia sale como siempre, sin cifrar (.sql.gz).
 #
 # Cada noche a las 3:00:
-#   - Synology: Panel de control > Programador de tareas > Crear > Tarea programada > Script definido por el usuario,
-#     usuario root, y en «Ejecutar comando»:  cd /ruta/a/cuquora && sh docker/backup-db.sh
-#     En «Configuración de tareas», marca «Enviar detalles de ejecución por correo electrónico» y
-#     «Enviar detalles de ejecución solo cuando el script termine de forma anormal».
+#   - En el NAS (UGREEN): ver docker/DESPLIEGUE.md, apartado 7, paso 6.
 #   - Linux: «crontab -e» ->  0 3 * * * cd /ruta/a/cuquora && sh docker/backup-db.sh
 #
 # Restaurar (con la app parada: docker compose stop app):

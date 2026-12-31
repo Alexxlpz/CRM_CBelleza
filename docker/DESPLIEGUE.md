@@ -53,7 +53,7 @@ docker compose logs cloudflared  # debe decir «Registered tunnel connection»
 Si algo falta en el `.env`, la app no arranca y el log dice qué variable corregir. Los avisos `Producción: …` no paran el arranque, pero conviene resolverlos.
 
 ## 6. Después
-- Copia de seguridad cada noche: `crontab -e` → `0 3 * * * cd /ruta/a/CRM_CBelleza && sh docker/backup-db.sh` (en un Synology, con el Programador de tareas: ver el paso 6 del apartado 7). Si `pg_dump` falla, el script sale con error y no borra ninguna copia. Para guardar también una copia en otro disco: `BACKUP_COPY_DIR=/otra/carpeta sh docker/backup-db.sh`. Para cifrarla: `BACKUP_KEY_FILE=/ruta/a/la/clave` (ver el paso 6 del apartado 7).
+- Copia de seguridad cada noche: `crontab -e` → `0 3 * * * cd /ruta/a/CRM_CBelleza && sh docker/backup-db.sh` (en el NAS, ver el paso 6 del apartado 7). Si `pg_dump` falla, el script sale con error y no borra ninguna copia. Para guardar también una copia en otro disco: `BACKUP_COPY_DIR=/otra/carpeta sh docker/backup-db.sh`. Para cifrarla: `BACKUP_KEY_FILE=/ruta/a/la/clave` (ver el paso 6 del apartado 7).
 - Da de alta tu primer centro desde `/alta-centro`: `CRM_ADMIN_EMAIL` recibe el aviso y lo publicas desde el portal del creador (la ruta de `CRM_ADMIN_PORTAL_PATH`).
 - Google Search Console: añade el dominio y envía `https://cuquora.com/sitemap.xml`.
 - Imprime de nuevo los carteles con QR: el QR lleva la dirección de `SITE_URL`.
@@ -64,8 +64,8 @@ Si algo falta en el `.env`, la app no arranca y el log dice qué variable correg
 - Restaurar una copia de seguridad deja las tablas a nombre de `POSTGRES_USER`: al volver a arrancar, `db-setup` se las
   devuelve a `cuquora_app` y `productos_api` (por eso la app espera a que `db-setup` termine bien).
 
-## 7. En un NAS Synology (sin git)
-Así está montado cuquora.com.
+## 7. En el NAS UGREEN (sin git ni SSH)
+Así está montado cuquora.com: todo se hace desde la interfaz de UGOS. Los nombres de los botones pueden cambiar según su versión.
 1. Copia al NAS `pom.xml`, `src/`, `Dockerfile`, `docker-compose.yml`, `docker/` y `product-api/` (sin su `target/`).
    El `Dockerfile` solo compila `pom.xml` y `src/`; el de `product-api/`, lo suyo.
    No hace falta `target/`, `.git`, `.idea` ni `documentación/`.
@@ -75,23 +75,25 @@ Así está montado cuquora.com.
 3. Los datos de PostgreSQL van en `/volume1/docker-storage/cuquora/postgres` (lo dice `docker-compose.yml`).
 4. Si es una versión nueva, cambia antes el número de `image: cuquora-app:…` en `docker-compose.yml` (el de `<version>`
    de `pom.xml`, sin `-beta`), y el de `image: cuquora-product-api:…` si ha cambiado `product-api/` (el de
-   `product-api/pom.xml`). Si la imagen ya existe, «Construir» no vuelve a compilar y arranca la versión vieja sin
-   avisar; si ya pasó, borra esa imagen en Container Manager > Imagen y vuelve a construir. En el NAS se usa el mismo
+   `product-api/pom.xml`). Si la imagen ya existe, el NAS no vuelve a compilar y arranca la versión vieja sin
+   avisar; si ya pasó, borra esa imagen en Docker > Imagen y vuelve a desplegar. En el NAS se usa el mismo
    `docker-compose.yml` que en cualquier otro servidor (ya no hay `docker-compose-NAS.yml`).
-   Después, Container Manager > Proyecto > **Acción > Construir**. La primera vez baja todas las dependencias de Maven; las
+   Después, Docker > Proyecto > el de Cuquora y vuelve a desplegarlo, **sin** marcar «Descargar la última imagen». La primera vez baja todas las dependencias de Maven; las
    siguientes, mientras no cambie ningún `pom.xml`, se las saltan y solo compilan el código (mucho más rápido). Para cambiar solo el `.env` (por ejemplo `CRM_FROM_EMAIL`), edítalo y vuelve a construir.
 5. Mira el registro de la app («Producción: configuración revisada» y «Started») y el de `cloudflared` («Registered tunnel connection»).
-6. Copia de seguridad cada noche: Panel de control > **Programador de tareas** > Crear > Tarea programada > Script definido por el usuario.
+6. Copia de seguridad cada noche. **Por confirmar en UGOS**: hace falta una tarea programada que ejecute el comando de abajo;
+   si tu versión no la ofrece, haz la copia a mano como en el paso 1 del apartado 8 y descarga el archivo.
    Primero, una sola vez, crea la clave para cifrarlas (las copias llevan fichas técnicas, alergias y fotos de
-   tratamientos, que son datos de salud), por SSH y fuera de la carpeta de copias:
-   `mkdir -p /volume1/claves && openssl rand -base64 48 > /volume1/claves/cuquora-copias.key && chmod 600 /volume1/claves/cuquora-copias.key`.
+   tratamientos, que son datos de salud), en tu equipo:
+   `openssl rand -base64 48 > cuquora-copias.key`. Súbela al NAS a `/volume1/claves/`, una carpeta que solo pueda leer tu usuario
+   y que no sea la de las copias.
    Copia su contenido en tu gestor de contraseñas, **junto con el `.env` del NAS**: sin la clave las copias cifradas no
    se pueden abrir, y sin `GOOGLE_TOKEN_KEY` hay que volver a conectar todos los Google Calendar.
    Usuario `root`, cada día a las 3:00, y en «Ejecutar comando»:
    `cd /ruta/a/cuquora && BACKUP_KEY_FILE=/volume1/claves/cuquora-copias.key BACKUP_COPY_DIR=/ruta/a/otra/carpeta sh docker/backup-db.sh`
-   (mejor una carpeta de otro volumen o de un disco USB; también vale una carpeta que copie Hyper Backup).
-   En «Configuración de tareas», marca enviar los detalles por correo **solo cuando el script termine de forma anormal**:
-   así te llega un correo si una noche la copia falla. Pruébala una vez con «Ejecutar» y mira que aparezca el
+   (mejor una carpeta de otro volumen o de un disco USB; también vale una carpeta que ya copies a otro sitio).
+   Si la tarea permite avisar por correo cuando falla, actívalo (el script sale con error si la copia no se hace).
+   Pruébala una vez a mano y mira que aparezca el
    `.sql.gz.enc` en `backups/`. Cómo restaurar una copia cifrada: al principio de `docker/backup-db.sh`.
 
 ## 8. Pasar de la 0.10.0 a la 0.12.0 (NAS UGREEN, por la interfaz gráfica)

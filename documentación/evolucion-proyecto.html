@@ -99,7 +99,7 @@
                     </div>
                     <div class="hero-meta-item">
                         <span>Commits Registrados:</span>
-                        <strong>127 commits (hasta el 27 dic 2026; 0.12.0-beta)</strong>
+                        <strong>128 commits (hasta el 28 dic 2026; 0.12.0-beta)</strong>
                     </div>
                     <div class="hero-meta-item">
                         <span>Metodología:</span>
@@ -122,10 +122,10 @@
                 </div>
 
                 <div class="stats">
-                    <div><b>127</b><span>commits</span></div>
+                    <div><b>128</b><span>commits</span></div>
                     <div><b>10</b><span>fases</span></div>
                     <div><b>51</b><span>migraciones de base de datos</span></div>
-                    <div><b>714</b><span>tests (17 dic)</span></div>
+                    <div><b>788</b><span>tests (28 dic)</span></div>
                     <div><b>0.12.0</b><span>beta, para cuquora.com</span></div>
                 </div>
 
@@ -1501,7 +1501,7 @@
                             </div>
                             <h4>0.10.0-beta en cuquora.com, agenda por semanas y aviso al cambiar el horario</h4>
                             <ul class="text-secondary" style="margin-left: 1.5rem; font-size: 0.88rem;">
-                                <li>La 0.10.0-beta se despliega en el NAS (migraciones V28 a V36). La imagen de la app lleva el número de versión (<code>image: cuquora-app:0.10.0</code>) para que Container Manager vuelva a compilar.</li>
+                                <li>La 0.10.0-beta se despliega en el NAS (migraciones V28 a V36). La imagen de la app lleva el número de versión (<code>image: cuquora-app:0.10.0</code>) para que el NAS vuelva a compilar.</li>
                                 <li>La agenda solo carga lo que se ve (máx. 120 días) y responde <code>304</code> si nada ha cambiado: la página pasa de 213 a 64 KB.</li>
                                 <li>Cambiar el horario del centro o de un profesional enseña antes las citas que quedan fuera; «Guardar igualmente» rechaza las solicitudes y deja las confirmadas.</li>
                                 <li>«Citas hoy» cuadra con la lista «Hoy», sin zoom en los campos del iPhone y «Primeros pasos» sugiere aceptar citas solas. Tests: <code>CalendarRangeTests</code>, <code>HoursChangeTests</code>.</li>
@@ -1736,6 +1736,7 @@
                             <ul class="text-secondary" style="margin-left: 1.5rem; font-size: 0.88rem;">
                                 <li>Reúne todo lo hecho desde el 25 de noviembre: 15 migraciones (<code>V37</code> a <code>V51</code>) y tres variables nuevas obligatorias en el <code>.env</code>, las del portal del creador.</li>
                                 <li>La 0.11.0 no existe: esa etiqueta estaba ocupada en GitHub por un commit de Dependabot.</li>
+                                <li><code>db-setup</code> se queda en espera al terminar, para que el NAS no marque el proyecto con error. 788 tests.</li>
                             </ul>
                         </div>
                     </div>
@@ -1873,7 +1874,7 @@
                         <div class="step-num">1</div>
                         <div class="step-body">
                             <h4>Pasarela de Pagos Online (Stripe / Redsys)</h4>
-                            <p>Cobro de señal o pago íntegro por adelantado al momento de reservar online, reduciendo las tasas de inasistencia (no-show) prácticamente a cero. Si se cobra o se emiten tickets o facturas, hará falta cumplir Verifactu (obligatorio en 2027: registro encadenado con huella, QR verificable y envío a Hacienda).</p>
+                            <p>Aparcado: desde el 7 de diciembre está decidido que por ahora no habrá cobros dentro de la app. Lo previsto es un cierre de caja que solo apunte cómo pagó cada clienta. Si algún día se cobra o se emiten tickets o facturas, hará falta cumplir VeriFactu (obligatorio desde el 6 de octubre de 2028: registro encadenado con huella, QR verificable y envío a Hacienda).</p>
                         </div>
                     </div>
 
@@ -1913,7 +1914,7 @@
                         <div class="step-num">6</div>
                         <div class="step-body">
                             <h4>Varios Tratamientos por Cita</h4>
-                            <p>Vender escaneando el código ya está (13 nov). De la comparativa con la competencia queda reservar varios tratamientos en una misma cita (por ejemplo, manicura y pedicura seguidas). La lista de espera y los bonos se descartaron.</p>
+                            <p>Vender escaneando el código ya está (13 nov). De la comparativa con la competencia queda reservar varios tratamientos en una misma visita (por ejemplo, manicura y pedicura seguidas). La lista de espera y los bonos también están en el plan por sesiones de <code>PENDIENTES.md</code>.</p>
                         </div>
                     </div>
                 </div>
